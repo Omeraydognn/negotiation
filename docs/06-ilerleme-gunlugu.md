@@ -66,6 +66,7 @@ Toplam: **207 otomatik test, hepsi yeşil, 0 kural ihlali.**
 | card-rule-v2 | Kurallı ikiz | — | %99,9 | 0 | Faz 2 sonucu |
 | live baseline (regex) | LLM sesli, 24 CRM lead | 16 / 21 | **%79,2** | 0 | 5 kayıp: itiraz ya da onay anlaşılamadı, konuşma döngü korumasıyla kapandı |
 | + LLM anlama katmanı | LLM sesli | 16 / 21 | %79,2 | 0 | Okumaların 100'ü değişti ama kayıplar kapanış döngüsünden geliyor |
+| **tam yığın** (anlama + kapanış düzeltmeleri + ön-prova) | LLM sesli | **21 / 21** | **%100** | **0** | Gelir $4.848 → **$6.053**; mesaj sayısı 178 → 72; 252 ön-prova; 0 lead hatası |
 
 **Kök nedenler ve düzeltmeler:**
 1. "Kabul ediyorum, siparişi oluşturabilir misiniz?" SOFT sayılıyordu. Kabul ifadesi ve işlem talebi birlikteyse artık EXPLICIT.
