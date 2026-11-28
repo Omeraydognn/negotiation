@@ -210,10 +210,20 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
     )
     progress = str(PROJECT_ROOT / "data" / "reports" / "real_progress.json")
     (PROJECT_ROOT / "data" / "reports").mkdir(parents=True, exist_ok=True)
-    out = orch.run(real=True, change_note=note, confirm_real=confirm_real, lead_ids=lead_ids,
-                   real_poll_seconds=poll_seconds, resume=resume, real_max_minutes=max_minutes,
-                   progress_path=progress)
-    harvest = pool.harvest_run(store, out["run_id"], source="real")
+    try:
+        out = orch.run(real=True, change_note=note, confirm_real=confirm_real, lead_ids=lead_ids,
+                       real_poll_seconds=poll_seconds, resume=resume, real_max_minutes=max_minutes,
+                       progress_path=progress)
+    except KeyboardInterrupt:
+        # Ctrl+C must never lose real experience: harvest what this session did so far, then stop.
+        rid = orch.ctx.run_id if getattr(orch, "ctx", None) else None
+        if rid:
+            h = pool.harvest_run(store, rid, source="real", replace=True)
+            pool.save_global()
+            print(f"Interrupted - real experience harvested into the shared pool: {h.get('decisions_harvested')} "
+                  f"decisions ({pool.summary()})", file=sys.stderr)
+        raise
+    harvest = pool.harvest_run(store, out["run_id"], source="real", replace=True)
     pool.save_global()
     out["learning"] = {"pool": pool.summary(), "harvest": {k: v for k, v in harvest.items() if k != "lessons"}}
     out["llm"] = {"router": router.stats(),
@@ -269,6 +279,20 @@ def run_real_check() -> dict:
             "sample_lead": {k: v for k, v in leads[0].model_dump(mode="json").items() if k != "extra"} if leads else None,
             "schema_dump": str(dump_path),
             "api_requests_used": api.request_count}
+
+
+def harvest_real_sessions() -> dict:
+    """Harvest every REAL session recorded locally into the shared pool (no sandbox calls)."""
+    settings = get_settings()
+    store = Store(settings.db_path)
+    pool = ExperiencePool.load_global()
+    done = {}
+    for r in store.list_runs():
+        if r.get("is_real"):
+            h = pool.harvest_run(store, r["run_id"], source="real", replace=True)
+            done[r["run_id"]] = h.get("decisions_harvested")
+    pool.save_global()
+    return {"harvested": done, "pool": pool.summary()}
 
 
 def run_preflight_report(personas: int = 24, seed: int = 1) -> dict:
@@ -424,6 +448,7 @@ def main() -> None:
     rp.add_argument("--no-llm", action="store_true", help="Rule brain only (no LLM compose)")
     rp.add_argument("--workers", type=int, default=None)
     sub.add_parser("real-check", help="READ-ONLY GET checks against the real sandbox (no writes)")
+    sub.add_parser("harvest-real", help="Harvest locally recorded real sessions into the shared pool (offline)")
     pf = sub.add_parser("preflight", help="Offline per-lead dossier + rehearsal plans")
     pf.add_argument("--personas", type=int, default=24)
     pf.add_argument("--seed", type=int, default=1)
@@ -433,6 +458,8 @@ def main() -> None:
         _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse, use_llm=args.use_llm))
     elif args.cmd == "learn":
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
+    elif args.cmd == "harvest-real":
+        _print(harvest_real_sessions())
     elif args.cmd == "real-check":
         _print(run_real_check())
     elif args.cmd == "preflight":

@@ -85,15 +85,25 @@ class ExperiencePool:
         self.learned_params: dict[str, float] = {"budget_anchor_ratio": 1.0}
         # Price-move outcomes per "segment|market": hold=[success, trials], concede=[success, trials, regret]
         self.price_moves: dict[str, dict[str, list[float]]] = {}
+        self.contributions: dict[str, dict[str, list[float]]] = {}  # per real session (re-harvest after resume)
 
     def harvest_run(self, store: Store, run_id: str, per_lead: dict[str, dict] | None = None, *,
-                    source: str = "mock-rule", weight: float | None = None) -> dict[str, Any]:
+                    source: str = "mock-rule", weight: float | None = None,
+                    replace: bool = False) -> dict[str, Any]:
         """Extract situation->strategy->outcome records and distil missed-sale lessons from a run.
 
         `source` namespaces the run (local/learn/llm/real stores all reuse ids like `run_001`) and
         sets the evidence weight: real sandbox > LLM-voiced customers > rule twins.
         """
         harvest_id = f"{source}:{run_id}"
+        if replace and harvest_id in self.runs_harvested:
+            # A real session can be harvested again after a resume: retract its previous contribution.
+            for k, v in self.contributions.pop(harvest_id, {}).items():
+                ck, _, st = k.partition("::")
+                slot = self.stats[(ck, st)]
+                for i in range(3):
+                    slot[i] -= v[i]
+            self.runs_harvested.remove(harvest_id)
         if harvest_id in self.runs_harvested:
             return {"run_id": run_id, "decisions_harvested": 0, "unique_state_actions": len(self.stats),
                     "lessons": [], "skipped": "already_harvested"}
@@ -125,6 +135,10 @@ class ExperiencePool:
             slot[0] += w * int(won)
             slot[1] += w
             slot[2] += w * amt_cents
+            contrib = self.contributions.setdefault(harvest_id, {}).setdefault(f"{ckey}::{strategy}", [0.0, 0.0, 0.0])
+            contrib[0] += w * int(won)
+            contrib[1] += w
+            contrib[2] += w * amt_cents
             harvested += 1
 
         new_lessons: list[Lesson] = []
@@ -325,6 +339,7 @@ class ExperiencePool:
             "stats": {f"{ck}::{st}": val for (ck, st), val in self.stats.items()},
             "lessons": [asdict(l) for l in self.lessons],
             "price_moves": self.price_moves,
+            "contributions": {k: v for k, v in self.contributions.items() if k.startswith("real:")},
             "learned_params": self.learned_params,
         }
         store.kv_set(key, json.dumps(payload, ensure_ascii=False))
@@ -342,6 +357,8 @@ class ExperiencePool:
             rev_c = int(val[2]) if len(val) > 2 else 0
             pool.stats[(ck, st)] = [float(val[0]), float(val[1]), float(val[2]) if len(val) > 2 else 0.0]
         pool.lessons = [Lesson(**l) for l in data.get("lessons", [])]
+        pool.contributions = {k: {kk: [float(x) for x in vv] for kk, vv in v.items()}
+                              for k, v in (data.get("contributions") or {}).items()}
         pool.price_moves = {k: {m: [float(x) for x in v] for m, v in d.items()}
                             for k, d in (data.get("price_moves") or {}).items()}
         for k, v in (data.get("learned_params") or {}).items():
