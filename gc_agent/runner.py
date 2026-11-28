@@ -208,6 +208,24 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
     return out
 
 
+def run_real_check() -> dict:
+    """READ-ONLY real sandbox check (GET only, no writes): identity, run clock, lead schema parse."""
+    settings = get_settings()
+    if settings.is_mock_sandbox or not settings.sandbox_api_key:
+        sys.exit("Real SANDBOX_BASE_URL / SANDBOX_API_KEY not configured in .env.")
+    api = SandboxAPI(settings.sandbox_base_url, settings.sandbox_api_key, is_mock=False)
+    me = api.me()
+    cur = api.current_run()
+    leads = api.leads()
+    seg = Counter(l.segment for l in leads)
+    unparsed = [l.lead_id for l in leads if not l.segment or not l.consent.allowed_channels() and l.deal_stage != "not_interested"]
+    return {"team": me.get("team_id"), "run": cur, "lead_count": len(leads), "segments": dict(seg),
+            "markets": dict(Counter((l.market or l.region or "?") for l in leads)),
+            "no_channel_or_segment": unparsed[:30],
+            "sample_lead": leads[0].model_dump(mode="json") if leads else None,
+            "api_requests_used": api.request_count}
+
+
 def run_preflight_report(personas: int = 24, seed: int = 1) -> dict:
     """Offline: dossier + rehearsal plan for every lead of the local replica (no sandbox calls)."""
     from gc_agent.agent.planner import PreflightPlanner
@@ -360,6 +378,7 @@ def main() -> None:
     rp.add_argument("--resume", action="store_true", help="Continue the latest local session of this run")
     rp.add_argument("--no-llm", action="store_true", help="Rule brain only (no LLM compose)")
     rp.add_argument("--workers", type=int, default=None)
+    sub.add_parser("real-check", help="READ-ONLY GET checks against the real sandbox (no writes)")
     pf = sub.add_parser("preflight", help="Offline per-lead dossier + rehearsal plans")
     pf.add_argument("--personas", type=int, default=24)
     pf.add_argument("--seed", type=int, default=1)
@@ -369,6 +388,8 @@ def main() -> None:
         _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse, use_llm=args.use_llm))
     elif args.cmd == "learn":
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
+    elif args.cmd == "real-check":
+        _print(run_real_check())
     elif args.cmd == "preflight":
         _print(run_preflight_report(args.personas, args.seed))
     elif args.cmd == "live-local":

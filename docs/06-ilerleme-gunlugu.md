@@ -52,3 +52,25 @@ Toplam: **207 otomatik test, hepsi yeşil, 0 kural ihlali.**
 2. **`stalled:opened` döngüsü (41 kayıp → 0):** Uygunluk reddi (`409 ELIGIBILITY_NOT_MET`) veya tükenen bilet nedeniyle `/quotes` `None` döndüğünde lead aşaması kapanmadığı için her saat tekrar teklif deneniyordu; artık uygunsuz/dolu durumda lead temiz şekilde `declined` aşamasına geçiyor.
 3. **İngilizce stop-word dil tespiti:** Kısa İngilizce cümlelerde (`"I'm an angel investor; I want to meet good startups and see deal flow."`) İngilizce zamir/fiiller sayılmadığı için Türkçe cevap dönebiliyordu; `_EN_WORD_RE` genişletildi.
 4. **Sesli görüşme tur tavanı (`MAX_VOICE_TURNS`) son cümle kaybı (`sc_13` testi yakaladı):** Görüşme `open_ == True` iken tur sınırına ulaştığında müşterinin son turdaki onayı/opt-out'u işlenmeden kapanıyordu; son tur her koşulda `handle_inbound(..., can_reply=False)` ile işleniyor.
+
+---
+
+## Faz 3 — Canlı LLM Müşterilere Hazırlık (28 Kasım Akşam)
+
+**Sorun:** Kurallı ikizlerle alınan %99,9 sonuç yanıltıcıydı; ajan, kendi yazdığımız cümlelere göre ayarlanmıştı. Gerçek sandbox'ın müşterileri ise LLM.
+
+**Yeni test ortamı `live-local`:** Kararları ve doğruluk etiketlerini yine kurallı ikiz veriyor, ama müşterinin her cümlesini bir LLM serbestçe yeniden yazıyor.
+
+| Sürüm | Müşteri | Satış / satılabilir | Doğru sonuç | İhlal | Not |
+|---|---|---|---|---|---|
+| card-rule-v2 | Kurallı ikiz | — | %99,9 | 0 | Faz 2 sonucu |
+| live baseline (regex) | LLM sesli, 24 CRM lead | 16 / 21 | **%79,2** | 0 | 5 kayıp: itiraz ya da onay anlaşılamadı, konuşma döngü korumasıyla kapandı |
+| + LLM anlama katmanı | LLM sesli | 16 / 21 | %79,2 | 0 | Okumaların 100'ü değişti ama kayıplar kapanış döngüsünden geliyor |
+
+**Kök nedenler ve düzeltmeler:**
+1. "Kabul ediyorum, siparişi oluşturabilir misiniz?" SOFT sayılıyordu. Kabul ifadesi ve işlem talebi birlikteyse artık EXPLICIT.
+2. "Teşekkürler, siparişimi bekliyorum" gibi örtük evetlerde ajan teklifin tamamını tekrar anlatıyordu. Artık tek bir net onay sorusu soruyor ve sunucunun kaydettiği müşteri onayını açık "evet" olarak sayıyor (H4 korunuyor).
+3. LLM'in SOFT okuması onay sorusunun 20'den fazla kez tekrarlanmasına yol açıyordu. Onay sorusu en fazla 2 kez, net onay istemi en fazla 2 kez soruluyor.
+4. Gerçek koşu yalnızca bir kez proaktif tur çalıştırıp 15 sn dinliyordu. Artık sandbox saatine göre periyodik takip yapan uzun soluklu bir döngü var.
+5. Deneyim havuzu her ortamda ayrı DB'deydi; gerçek koşu boş havuzla başlayacaktı. Artık tek, ağırlıklı, ortak bir havuz var.
+6. Idempotency anahtarlarında run_id yoktu; reset sonrası ikinci koşu eski cevapları tekrar alabilirdi. Artık anahtar her koşuya özgü bir tuzla üretiliyor ve her koşu ayrı bir oturum nesli olarak kaydediliyor.
