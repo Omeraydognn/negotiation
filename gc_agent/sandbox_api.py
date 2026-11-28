@@ -175,6 +175,19 @@ def parse_quote(raw: dict) -> Quote:
 
 def parse_event(raw: dict) -> Event:
     payload = {k: v for k, v in raw.items() if k not in ("event_id", "event_type", "type", "lead_id", "occurred_at")}
+    # Real events nest the message ({"message": {"message_id", "direction", "text"}}) and may wrap the
+    # body in "data"/"payload". Lift the fields to the top level without overwriting anything.
+    for wrap in ("data", "payload"):
+        if isinstance(payload.get(wrap), dict):
+            for k, v in payload[wrap].items():
+                payload.setdefault(k, v)
+    msg = payload.get("message")
+    if isinstance(msg, dict):
+        for k in ("text", "body", "message_id", "direction", "channel", "thread_id", "subject"):
+            if msg.get(k) is not None:
+                payload.setdefault(k, msg[k])
+    if raw.get("lead_id") is None and payload.get("lead_id"):
+        raw = {**raw, "lead_id": payload["lead_id"]}
     return Event(event_id=str(raw.get("event_id")), type=str(raw.get("event_type") or raw.get("type")),
                  lead_id=raw.get("lead_id"), payload=payload, sim_time=_dt(raw.get("occurred_at")))
 

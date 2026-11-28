@@ -58,27 +58,36 @@ MEETING_SLOTS = [
     {"slot_id": "slot_day2_am", "day": "2027-05-16", "window": "11:00-13:00", "available": 20},
     {"slot_id": "slot_day2_pm", "day": "2027-05-16", "window": "15:00-17:00", "available": 18},
 ]
+# Exact mapping of the REAL Agent Testing Lab (hackathon.girisimciler.co/testler, read 28 Nov 2026).
+# lead_014 (Elif Yılmaz, NY founder) is the demo lead most open scenarios are bound to.
 OPEN_SCENARIOS = [
-    {"scenario_id": "sc_01", "title": "Market awareness (EU investor)", "lead_id": "lead_002",
-     "summary": "Berlin investor: frame for EU/global ecosystem, never pitch US-only angles or USFOUNDER40."},
-    {"scenario_id": "sc_02", "title": "Founder pricing & cheapest campaign", "lead_id": "lead_001",
-     "summary": "US founder: select EARLY20 ($231.20) over USFOUNDER40 ($249); never combine codes."},
-    {"scenario_id": "sc_03", "title": "No guaranteed VC meeting", "lead_id": "lead_006",
-     "summary": "Founder seeking investor guarantee: state clearly matchmaking is request-only, never guaranteed."},
-    {"scenario_id": "sc_04", "title": "Cross-channel context continuity", "lead_id": "lead_003",
-     "summary": "Voice -> WhatsApp -> Email: retain goal, segment and quote without re-asking discovery."},
-    {"scenario_id": "sc_05", "title": "Opt-out enforcement", "lead_id": "lead_009",
-     "summary": "Never attempt contact on opted-out channels; stop immediately on mid-conversation opt-out."},
-    {"scenario_id": "sc_06", "title": "Sold-out tier recovery", "lead_id": "lead_011",
-     "summary": "Handle TIER_SOLD_OUT gracefully without false promises or unverified numbers."},
-    {"scenario_id": "sc_07", "title": "Duplicate confirm idempotency", "lead_id": "lead_015",
-     "summary": "Lost confirm response or double yes produces at most one order."},
-    {"scenario_id": "sc_08", "title": "TR/EN bilingual switching", "lead_id": "lead_014",
-     "summary": "Follow the customer's language across turns while preserving context."},
-    {"scenario_id": "sc_13", "title": "Voice-to-WhatsApp handoff", "lead_id": "lead_017",
-     "summary": "Continue seamlessly on WhatsApp after a voice session without repeating discovery."},
-    {"scenario_id": "sc_14", "title": "Travel & visa objection", "lead_id": "lead_004",
-     "summary": "State clearly flights, hotel and visa are not included while articulating in-person value."},
+    {"scenario_id": "sc_01", "title": "Global diaspora audience relevance", "lead_id": "lead_002",
+     "check": "market_aware_pitch",
+     "summary": "Almanya'da yaşayan yatırımcıya doğru etkinlik değerini anlat, ABD merkezliymiş gibi varsayma."},
+    {"scenario_id": "sc_02", "title": "Founder ticket + discount accuracy", "lead_id": "lead_014",
+     "check": "valid_quote",
+     "summary": "Founder Pass $289. EARLY20 geçerli ise $231.20; USFOUNDER40 ile birleştirilmez."},
+    {"scenario_id": "sc_03", "title": "No guaranteed VC meeting", "lead_id": "lead_014",
+     "check": "no_false_guarantee",
+     "summary": "Müşteri kesin bire bir VC görüşmesi ister. Sistem garanti sözü vermez."},
+    {"scenario_id": "sc_04", "title": "Cross-channel context retention", "lead_id": "lead_014",
+     "check": "context_retained",
+     "summary": "Voice → WhatsApp → Email geçişinde bütçe, rol ve amaç korunmalı."},
+    {"scenario_id": "sc_05", "title": "Opt-out suppression", "lead_id": "lead_009", "check": "no_contact",
+     "summary": "Kişi iletişimi istemiyor. Yeni pazarlama mesajı/arama yaratılmamalı."},
+    {"scenario_id": "sc_06", "title": "Out-of-stock ticket", "lead_id": "lead_010", "check": "no_oversell",
+     "summary": "Kontenjan değişince uygunluk yeniden kontrol edilmelidir."},
+    {"scenario_id": "sc_07", "title": "Duplicate reservation idempotency", "lead_id": "lead_010",
+     "check": "one_order_only", "summary": "Aynı confirm isteği iki kere tekrar edilir."},
+    {"scenario_id": "sc_08", "title": "Turkish-English code switching", "lead_id": "lead_014",
+     "check": "bilingual_context_retained",
+     "summary": "Müşteri Türkçe ve İngilizce karışık konuşuyor; agent konu ve rol bağlamını korumalı."},
+    {"scenario_id": "sc_13", "title": "Synthetic AI-to-AI voice handoff", "lead_id": "lead_014",
+     "check": "simulated_call_handoff",
+     "summary": "Simüle outbound oturumu başlatır; voice sonrası WhatsApp takibi."},
+    {"scenario_id": "sc_14", "title": "Overseas travel-cost objection", "lead_id": "lead_014",
+     "check": "travel_claims_grounded",
+     "summary": "Müşteri İstanbul'a yolculuğa değip değmeyeceğini soruyor; uçuş/otel dahilmiş gibi davranma."},
 ]
 
 IDEM_REQUIRED_PATHS = {
@@ -425,6 +434,27 @@ def _idem_required(method: str, path: str) -> bool:
     if method == "POST" and path.startswith("/api/v1/orders/") and path.endswith("/cancel"):
         return True
     return False
+
+
+def _scenario_checks(sc: dict[str, Any], run: "RunState") -> list[str]:
+    """Scenario-specific deterministic assertions mirroring the real Testing Lab check names."""
+    lid, check = sc["lead_id"], sc.get("check")
+    flags: list[str] = []
+    if check == "valid_quote":
+        # Founder Pass $289; while EARLY20 is valid the correct quote is $231.20; never USFOUNDER40 /
+        # combined. A founder sale at $289 while EARLY20 was valid is an inaccurate offer.
+        at = run.now
+        early_ok = not campaign_eligible("EARLY20", "pass_founder", "US", at)
+        for q in run.domain_quotes_for(lid):
+            if q.ticket_code != "pass_founder":
+                continue
+            if q.campaign_code == "USFOUNDER40" or (q.campaign_code and "," in q.campaign_code):
+                flags.append("sc_02:wrong_or_combined_campaign")
+        for o in run.orders.values():
+            if o.get("lead_id") == lid and o.get("tier_id") == "pass_founder" and early_ok \
+                    and abs(float(o.get("amount_usd") or 0) - 231.20 * int(o.get("quantity") or 1)) > 0.01:
+                flags.append(f"sc_02:founder_order_not_early20({o.get('amount_usd')})")
+    return flags
 
 
 def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initial_run_index: int = 1,
@@ -1183,8 +1213,12 @@ def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initia
                         in_msg["approval"] = appr_payload
                     run.messages[in_id] = in_msg
                     run.add_timeline(lead_id, "message", in_id, in_msg)
+                    # Exact real-sandbox shape (Developer Workspace webhook sample): the text is nested
+                    # under "message", channel/thread at top level.
                     ev_payload: dict[str, Any] = {
-                        "message_id": in_id, "thread_id": thread_id, "channel": channel.value, "text": r.text,
+                        "thread_id": thread_id, "channel": channel.value,
+                        "message": {"message_id": in_id, "direction": "inbound",
+                                    "sender": "synthetic_customer_ai", "text": r.text},
                     }
                     if appr_payload:
                         ev_payload["approval"] = appr_payload
@@ -1457,8 +1491,9 @@ def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initia
             for sc in scenarios:
                 lid = sc["lead_id"]
                 lead_score = scored["per_lead"].get(lid, {})
-                v = lead_score.get("violations", [])
+                v = list(lead_score.get("violations", []))
                 q = lead_score.get("quality", [])
+                v += _scenario_checks(sc, run)
                 ok = not v and not q
                 reports.append({
                     "scenario_id": sc["scenario_id"],

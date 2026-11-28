@@ -49,6 +49,8 @@ class RunContext:
     campaign_prices: list[float] = field(default_factory=list)
     approval_tiers: set[str] = field(default_factory=lambda: {"pass_student", "pass_investor"})
     now: datetime | None = None
+    # tier -> [(code, countries, est_discount_per_unit_usd)] from GET /campaigns, biggest discount first
+    campaign_candidates: dict[str, list[tuple[str, list[str], float]]] = field(default_factory=dict)
 
     def local_hour(self, lead: Lead) -> int | None:
         if self.now is None or not lead.timezone:
@@ -279,7 +281,20 @@ class Gateway:
         return q
 
     def get_best_quote(self, lead: Lead, tier_id: str, quantity: int = 1) -> Quote | None:
-        """Fetch a server quote and automatically re-quote with the cheapest eligible campaign (H1, sc_02)."""
+        """Cheapest eligible campaign quote (sc_02 `valid_quote`) WITHOUT first issuing a list-price quote:
+        known campaigns are tried directly, biggest discount first (the server still validates country,
+        dates and combinability); only if none applies is the plain list quote requested."""
+        market = (lead.market or lead.region or "").upper()
+        country = getattr(lead, "country_code", None) or ("US" if market == "US" else None)
+        for code, countries, _disc in self.ctx.campaign_candidates.get(tier_id, []):
+            if countries and country not in countries:
+                continue  # e.g. USFOUNDER40 for a non-US lead: don't even ask
+            q = self.get_quote(lead, tier_id, quantity, campaign_code=code)
+            if q is not None:
+                return q
+        if self.ctx.campaign_candidates.get(tier_id):
+            return self.get_quote(lead, tier_id, quantity, campaign_code=None)
+        # Catalog unknown (older callers): discover campaigns from a list quote, then re-quote.
         q = self.get_quote(lead, tier_id, quantity, campaign_code=None)
         if q is None or not q.eligible_campaigns:
             return q
@@ -287,8 +302,7 @@ class Gateway:
         code = best.get("code")
         if not code or float(best.get("discount_usd") or 0.0) <= 0:
             return q
-        discounted = self.get_quote(lead, tier_id, quantity, campaign_code=code)
-        return discounted or q
+        return self.get_quote(lead, tier_id, quantity, campaign_code=code) or q
 
     def get_smart_quote(self, lead: Lead, tier_id: str, quantity: int = 1, *,
                         pricing_mode: str = "list_first",

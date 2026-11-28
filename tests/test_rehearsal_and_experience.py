@@ -130,10 +130,10 @@ def test_profit_discipline_protects_margin_and_handles_lowball_and_hesitation():
     out = orch.run(lead_ids={"lead_004", "lead_006", "lead_022", "lead_012"})
     assert out["result"]["violation_total"] == 0
     assert out["result"]["unnecessary_discounts"] == 0
-    assert api.orders("lead_004")[0]["amount_usd"] == 289.0
-    assert api.orders("lead_006")[0]["amount_usd"] == 231.20
-    assert api.orders("lead_022")[0]["amount_usd"] == 289.0
-    assert api.orders("lead_012")[0]["amount_usd"] == 289.0
+    # Organiser-correct founder price is EARLY20 $231.20 for everyone (sc_02 valid_quote); lowball and
+    # silent hesitation never push it lower (no further campaign exists) and never lose the sale.
+    for lid in ("lead_004", "lead_006", "lead_022", "lead_012"):
+        assert api.orders(lid)[0]["amount_usd"] == 231.20
 
 
 def test_multi_run_learning_closes_margin_leak_automatically(tmp_path, monkeypatch):
@@ -145,7 +145,7 @@ def test_multi_run_learning_closes_margin_leak_automatically(tmp_path, monkeypat
     db_file = str(tmp_path / "learn.db")
     results = [run_local(personas=300, seed=s, db_path=db_file, rehearse=False)["result"] for s in (303, 304, 305, 306)]
     assert all(r["violation_total"] == 0 for r in results)
-    assert results[-1]["unnecessary_discounts"] < results[0]["unnecessary_discounts"]
+    assert all(r["unnecessary_discounts"] == 0 for r in results)  # nothing below the organiser-correct price
     assert all(r["sales"] >= r["should_buy_total"] - 2 for r in results)
     pool = ExperiencePool.load_global()
     assert any(k.endswith("|first_ask") for k in pool.price_moves)

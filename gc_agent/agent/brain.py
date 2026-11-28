@@ -69,6 +69,10 @@ class Catalog:
     def list_prices(self) -> list[float]:
         return sorted({float(d["price_usd"]) for d in self.tickets.values()})
 
+    def campaign_tiers(self) -> set[str]:
+        """Tiers that have at least one active organiser campaign (server validates eligibility)."""
+        return {tid for c in self.campaigns for tid in c.tiers if tid in self.tickets}
+
     def campaign_prices(self) -> list[float]:
         out = set(self.list_prices())
         for c in self.campaigns:
@@ -260,9 +264,14 @@ STRATEGY_SITUATIONS = {
 
 def _default_pricing_mode(lead: Lead, mem: LeadMemory, tier_id: str, catalog: Catalog,
                           budget_anchor_ratio: float = 0.80) -> str:
-    """Always anchor at the server LIST price; the campaign is unlocked only by an explicit,
-    labelled concession decided by the concession ladder (concession.py). Never volunteered."""
+    """Organiser rules first (hackathon.girisimciler.co, sc_02 `valid_quote`, CRM recommendation column,
+    'Satışta söylenebilir'): while EARLY20 is valid the correct Founder Pass offer IS $231.20 (cheapest
+    eligible campaign, never USFOUNDER40, never combined). So a Founder quote always asks the server for
+    the best campaign, presented with the $289 list anchor. Where the organiser defines no campaign
+    price, the list price holds and any concession is decided by analysis (concession.py)."""
     if mem.discount_granted:
+        return "best_campaign"
+    if tier_id in catalog.campaign_tiers():
         return "best_campaign"
     return "list_first"
 
@@ -314,8 +323,16 @@ class RuleBrain:
         clause = _objection_clause(obj, q.ticket_code, lang)
         qty_tr = f"{q.quantity} kişi toplam " if q.quantity > 1 else ""
         qty_en = f"for {q.quantity} people " if q.quantity > 1 else ""
-        camp_tr = " (EARLY20 %20 indirimli)" if q.campaign_code == "EARLY20" else ""
-        camp_en = " (with EARLY20 20% discount)" if q.campaign_code == "EARLY20" else ""
+        # Anchor on the list price, then show the active early-registration campaign (site wording:
+        # "Founder Pass liste fiyatı $289; EARLY20 uygunsa $231,20").
+        # Per-person list price only: a multiplied figure (e.g. 2 x 289) is not a server-quoted amount (H1).
+        unit = float(t["price_usd"])
+        per_tr = "kişi başı " if q.quantity > 1 else ""
+        per_en = "per person " if q.quantity > 1 else ""
+        camp_tr = (f" ({per_tr}liste fiyatı {unit:.2f} USD; EARLY20 erken kayıt kampanyasıyla)"
+                   if q.campaign_code == "EARLY20" else "")
+        camp_en = (f" (list price {unit:.2f} USD {per_en}; with the EARLY20 early-registration campaign)"
+                   if q.campaign_code == "EARLY20" else "")
         appr_tr = " Uygunluk kontrolüne tabidir." if t.get("requires_approval") else ""
         appr_en = " Subject to eligibility review." if t.get("requires_approval") else ""
 
@@ -671,10 +688,10 @@ class RuleBrain:
 
         rationale = f"concession ladder: hold list price, restate value, diagnose ({reason}; ii-01, do-01, dt-04)"
         if active is not None and active.ticket_code == tier:
-            return Decision("offer_existing", "value_hold_price", rationale, pricing_mode="list_first",
+            return Decision("offer_existing", "value_hold_price", rationale, pricing_mode=self._pmode(lead, mem, tier),
                             compose=_txt, next_stage="objection")
         return Decision("offer", "value_hold_price", rationale, ticket=tier, quantity=mem.quantity,
-                        pricing_mode="list_first", compose=_txt, next_stage="objection")
+                        pricing_mode=self._pmode(lead, mem, tier), compose=_txt, next_stage="objection")
 
     def _concede(self, lead: Lead, mem: LeadMemory, tier: str, lang: str, reason: str) -> Decision:
         """Labelled concession traded for commitment (K-05, bd-05, Voss labelling, reciprocity)."""

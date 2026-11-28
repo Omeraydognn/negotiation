@@ -82,6 +82,19 @@ class Orchestrator:
             return f"{server_run_id}~g{nums[-1]}"
         return f"{server_run_id}~g{(nums[-1] + 1) if nums else 1}"
 
+    def _campaign_candidates(self) -> dict[str, list[tuple[str, list[str], float]]]:
+        out: dict[str, list[tuple[str, list[str], float]]] = {}
+        for c in self.catalog.campaigns:
+            for tid in c.tiers:
+                if tid not in self.catalog.tickets:
+                    continue
+                base = float(self.catalog.tickets[tid]["price_usd"])
+                disc = base * (c.discount_percent or 0) / 100.0 if c.discount_percent else float(c.discount_usd or 0)
+                out.setdefault(tid, []).append((c.code, list(c.countries or []), round(disc, 2)))
+        for tid in out:
+            out[tid].sort(key=lambda x: -x[2])
+        return out
+
     def _check_real_budget(self) -> None:
         """The organiser's real-run limit is unknown (maybe 21, maybe not). Act as if it were real:
         every fresh real execution is counted locally and refused past the budget unless the user
@@ -119,6 +132,7 @@ class Orchestrator:
             campaign_prices=self.catalog.campaign_prices(),
             approval_tiers=self.catalog.approval_tiers(),
             now=now,
+            campaign_candidates=self._campaign_candidates(),
         )
         self.gw = Gateway(self.ctx)
         self._start_time = now
@@ -567,7 +581,9 @@ class Orchestrator:
             {"kind": d.kind, "strategy": d.strategy, "pricing_mode": d.pricing_mode,
              "rationale": d.rationale, "brain": self.brain.name, "stage_before": mem.stage,
              "buyer_style": d.meta.get("buyer_style"), "card_ids": d.meta.get("card_ids", []),
-             "rehearsal": d.meta.get("rehearsal")},
+             "rehearsal": d.meta.get("rehearsal"), "price_analysis": d.meta.get("price_analysis"),
+             "card_titles": d.meta.get("card_titles", [])[:3], "llm_backend": d.meta.get("llm_backend"),
+             "channel": channel.value},
             lead_id=lead.lead_id,
         )
         mem.strategies.append(d.strategy)
