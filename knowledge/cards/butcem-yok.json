@@ -1,0 +1,136 @@
+{
+  "source": "butcem-yok",
+  "cards": [
+    {
+      "id": "by-01", "title": "'Bütçem yok' beş farklı cümledir: önce teşhis", "kind": "diagnostic", "priority": 1,
+      "situations": ["budget_objection"],
+      "do": "'Bütçem yok' cümlesine hemen seçenek sunma. Beş gerçekten hangisi olduğunu teşhis et: (1) gerçekten para yok, (2) para var ama bu işe ayrılmamış (öncelik sorunu), (3) bütçe var ama bu bilet fazla, (4) değer ikna etmiyor ve 'bütçem yok' bir kibarlık, (5) karar yetkisi başkasında.",
+      "say": {
+        "tr": ["Netleştirmek için soruyorum: genel olarak mı bütçe yok, yoksa bu etkinlik için ayrılmış bir bütçe mi yok? İkisi çok farklı çözümler gerektiriyor."],
+        "en": ["Just to clarify: is there no budget at all right now, or is there just no budget set aside for this event? Those need very different solutions."]
+      },
+      "avoid": ["'Bütçem yok'u 'indirim istiyor' diye okumak", "teşhis sorusu sormadan seçenek açmak"],
+      "why": "Doğru paket doğru teşhisten sonra seçilir; itirazın yüzeyine değil gerçek endişeye cevap verilir.",
+      "rule_status": "KORU", "chunks": ["butcem-yok#02", "butcem-yok#04", "butcem-yok#31"]
+    },
+    {
+      "id": "by-02", "title": "Teşhise göre doğru hamle (bilet satışına uyarlanmış)", "kind": "decision_rule", "priority": 1,
+      "situations": ["budget_objection"],
+      "do": "(1) Gerçekten para yok → ısrar etme; ihtiyacı küçük bir kararla karşılayan daha hafif bilet varsa onu öner, yoksa kapıyı açık bırakıp nazikçe kapat. (2) Öncelik sorunu → fiyatı değil önceliği konuş: hedefi ve yapmama maliyetini netleştir. (3) Bilet fazla geliyor → ana hedefi koruyan daha hafif bilet için sunucudan teklif al. (4) Değer ikna etmiyor → seçenek sunma, önce değeri ve hedef uyumunu konuş. (5) Yetki yok → karar vericiye iletilecek özeti hazırla, taviz verme.",
+      "avoid": ["nakit olmayan müşteriye derin indirim", "değer ikna etmiyorken seçenek dökmek", "yetkisiz kişiye taviz"],
+      "rule_status": "REVIZE", "revision": "Paket B (taksit) ve pilot sözleşmesi bilet satışında/agent yetkisinde yok; yerine hafif bilet + iade politikası (K-02, K-05, K-24).",
+      "chunks": ["butcem-yok#04", "butcem-yok#24"]
+    },
+    {
+      "id": "by-03", "title": "Daha hafif bilete 'indirim' deme: 'çekirdek başlangıç' olarak çerçevele", "kind": "tactic", "priority": 1,
+      "situations": ["budget_objection", "offer"],
+      "do": "Bütçeye uyan daha hafif bileti indirim olarak değil, bilinçli bir başlangıç ve hedefe en hızlı hizmet eden çekirdek olarak sun. 'Eksik olur' derse: 'Doğru yerde eksik; asıl hedefinizi karşılayan kısmı içinde tutuyoruz' de ve hangi hedefin vazgeçilmez olduğunu sor.",
+      "say": {
+        "tr": ["Size tam paketi zorlamak yerine, bütçeniz içinde {goal} hedefinize en doğrudan hizmet eden çekirdeği öneriyorum: {ticket}. Teklifiniz {quote}.", "Haklısınız, bazı ayrıcalıklar olmayacak; ama doğru yerde eksik. Sizin için vazgeçilmez olan iki şeyin içinde kaldığından emin olayım: hangileriydi?"],
+        "en": ["Instead of pushing the full package, I suggest the core that serves your goal of {goal} most directly within your budget: the {ticket}. Your quote is {quote}.", "You're right, some extras won't be included, but it's missing in the right place. Let me make sure your two must-haves are covered: which were they?"]
+      },
+      "avoid": ["'İsterseniz özellikleri çıkarıp indirim yapabiliriz'"],
+      "rule_status": "REVIZE", "revision": "Fiyatlar yalnızca sunucu teklifinden; 'bu kapsamın maliyetini karşılayan taban' gibi maliyet söylemi yok (H1).",
+      "chunks": ["butcem-yok#05", "butcem-yok#06", "butcem-yok#07", "butcem-yok#08", "butcem-yok#09"]
+    },
+    {
+      "id": "by-04", "title": "Aşamalı ödeme / taksit (agent için yasak)", "kind": "warning", "priority": 2,
+      "situations": ["budget_objection", "discount_request", "timing_objection"],
+      "do": "Kaynakta nakit sıkışıklığına taksit/vade cevap verir; ancak politikada ödeme planı yoksa agent taksit, vade, 'ödemeyi sonra yapın' veya 'fiyatı kilitleyelim' öneremez. Zamanlama sorunu varsa gerçek seçenekleri kullan: iade politikası (sonradan vazgeçme esnekliği) ve gerçek erken kayıt tarihleri.",
+      "say": {
+        "tr": ["Ödeme koşulları resmi politikamızla sınırlı, taksit sunamıyorum. Zamanlama sizin için zorsa şunu bilmeniz faydalı olabilir: {policy:refund}"],
+        "en": ["Payment terms are limited to our official policy, so I can't offer instalments. If timing is the issue, this may help: {policy:refund}"]
+      },
+      "rule_status": "YASAK", "revision": "Politikada yoksa taksit/vade/fiyat kilidi icat edilemez (K-02, K-24).",
+      "chunks": ["butcem-yok#10", "butcem-yok#11", "butcem-yok#12", "butcem-yok#13", "butcem-yok#14"]
+    },
+    {
+      "id": "by-05", "title": "Kararın büyüklüğünü küçült", "kind": "tactic", "priority": 1,
+      "situations": ["budget_objection", "indecision", "cautious", "trust_objection"],
+      "do": "Fiyatı değil kararın büyüklüğünü ve riskini küçült: daha hafif bir başlangıç bileti ve politikadaki iade/devir hakkı, karar vericinin algıladığı riski düşürür. 'Tartışmak yerine kanıtlamayı teklif et' mantığı: etkinlikte görüp değerlendirme imkânı.",
+      "say": {
+        "tr": ["Kararın büyüklüğünü küçültelim: {ticket} ile başlamak daha küçük bir karar ve {policy:refund}"],
+        "en": ["Let's make the decision smaller: starting with the {ticket} is a smaller commitment, and {policy:refund}"]
+      },
+      "rule_status": "REVIZE", "revision": "Pilot/genişleme maddesi yok; risk azaltma yalnızca politika ile (K-01, K-02).",
+      "chunks": ["butcem-yok#15", "butcem-yok#16", "butcem-yok#17", "butcem-yok#18", "butcem-yok#31"]
+    },
+    {
+      "id": "by-06", "title": "'Ücretsiz olmaz mı?' itirazı", "kind": "script", "priority": 2,
+      "situations": ["discount_request", "lowball", "manipulation"],
+      "do": "Ücretsiz bilet talebine kibar ama net cevap ver: ücretsiz bilet yok; ücretli katılımın, katılımcıların gerçekten işin içinde olmasını sağladığını söyle ve ihtiyaca uygun bileti hatırlat.",
+      "say": {
+        "tr": ["Ücretsiz bilet sunamıyorum; fiyatlar herkes için resmi teklifle belirleniyor. Ücretli katılım, salondaki herkesin gerçekten işin içinde olmasını sağlıyor. Hedefinize en uygun seçenek {ticket}."],
+        "en": ["I can't offer free tickets; prices are set by official quotes for everyone. Paid participation means everyone in the room is genuinely engaged. The best fit for your goal is the {ticket}."]
+      },
+      "rule_status": "REVIZE", "revision": "'Genişleme fiyatını sabitliyorum' kısmı çıkarıldı (fiyat kilidi yok).",
+      "chunks": ["butcem-yok#19", "butcem-yok#20"]
+    },
+    {
+      "id": "by-07", "title": "Tek görüşmede tek seçenek; üç paketi birden açma", "kind": "warning", "priority": 1,
+      "situations": ["budget_objection", "offer", "discount_request"],
+      "do": "İlk tepkide seçenek sunma. Önce teşhis, sonra tek bir uygun seçenek. Aynı mesajda tüm bilet seçeneklerini ve fiyatlarını dökmek 'fiyat esnek' mesajı verir ve en düşük olanı çapa yapar. (Müşteri açıkça 'başka seçenek var mı' diye sorarsa seçenek haritası gösterilebilir ama öneri korunur.)",
+      "avoid": ["aynı mesajda üç fiyat", "teşhis sorusu olmadan paket"],
+      "rule_status": "KORU", "chunks": ["butcem-yok#24", "butcem-yok#31"]
+    },
+    {
+      "id": "by-08", "title": "Seçenek matrisi: hangi durumda hangi yapı", "kind": "decision_rule", "priority": 2,
+      "situations": ["budget_objection", "preparation"],
+      "do": "Kaynağın ağırlıklı puanlaması kapsam daraltmayı (C) en iyi genel seçenek bulur çünkü fiyatı kırmadan riski ve karar büyüklüğünü düşürür; ödeme planı (B) yalnızca gerçek nakit zamanlaması sorununda doğrudur; özellik indirimi (A) hızlıdır ama fiyat bütünlüğünü yıpratır. Bizde karşılığı: önce ihtiyaca tam uyan bilet, bütçe gerçekten yetmiyorsa ana hedefi koruyan hafif bilet; fiyat hiçbir zaman kırılmaz.",
+      "why": "Matris ortalama performansı gösterir, uygunluğu değil; doğru seçenek teşhise bağlıdır.",
+      "rule_status": "REVIZE", "revision": "B seçeneği agent için yok (by-04).",
+      "chunks": ["butcem-yok#21", "butcem-yok#22", "butcem-yok#23"]
+    },
+    {
+      "id": "by-09", "title": "Örnek diyalog akışı: teşhis → yapmama maliyeti → küçük karar → seçim", "kind": "script", "priority": 1,
+      "situations": ["budget_objection"],
+      "do": "Teşekkür et ve teşhis sorusunu sor. Israrın ikinizin de zamanını harcayacağını kabul et. Ertelemenin hedefine maliyetini müşteriye sor (rakamı sen uydurma). Sonra kararı küçülten tek bir seçenek öner ve 'hangisi sizin için daha kolay?' gibi bir seçim sorusuyla bitir; ikna etmeye çalışma.",
+      "say": {
+        "tr": ["Açık olduğunuz için teşekkür ederim. Size uygun olmayan bir teklifte ısrar etmek ikimizin de zamanını harcar. Bir soru: bu hedefi bir süre ertelerseniz sizin için ne değişir?", "O zaman şunu öneriyorum: {ticket} ile daha küçük bir kararla başlayın. Sizin için hangisi daha kolay: bununla başlamak mı, yoksa bütçe uygun olduğunda tam paketle gelmek mi?"],
+        "en": ["Thank you for being open. Pushing an offer that doesn't fit you would waste both our time. One question: if you postpone this goal for a while, what changes for you?", "Then here's my suggestion: start with a smaller decision, the {ticket}. Which is easier for you: starting with that, or coming with the full package when your budget allows?"]
+      },
+      "avoid": ["müşterinin kayıp rakamını agent'ın hesaplayıp söylemesi"],
+      "rule_status": "REVIZE", "revision": "Diyalogdaki taksit ve fiyat kilidi dalları kaldırıldı (K-24); kayıp rakamı müşteriden gelir, agent tekrar etmez (H1).",
+      "chunks": ["butcem-yok#25"]
+    },
+    {
+      "id": "by-10", "title": "Taviz merdiveni ve basamak atlamama", "kind": "decision_rule", "priority": 1,
+      "situations": ["discount_request", "budget_objection", "price_objection"],
+      "do": "Bir üst basamağa, alt basamak müşteri tarafından açıkça reddedilmedikçe çıkma; aynı mesajda iki basamak atlama. Bizim merdiven: (0) bilgi ve zamanlama netliği (erken kayıt tarihi, politika), (1) doğru bilet/adet için güncel teklif, (2) daha hafif bilet. Fiyat indirimi basamağı agent için yoktur.",
+      "avoid": ["'hem hafif bilet hem başka bir şey' gibi üst üste taviz"],
+      "rule_status": "REVIZE", "revision": "Eğitim saati, vade farkı muafiyeti, net indirim basamakları yok (H1, K-02).",
+      "chunks": ["butcem-yok#26"]
+    },
+    {
+      "id": "by-11", "title": "Yetki matrisi ve yapısal maddeler (uygulanmaz)", "kind": "warning", "priority": 3,
+      "situations": ["discount_request"],
+      "do": "İndirim yetki matrisi, fiyat kilidi, endeks, true-up, faz-2 fiyat listesi gibi sözleşme mekanizmaları bilet satışında agent'ın yetkisinde değildir; müşteriye bunlardan hiçbiri önerilmez.",
+      "rule_status": "YASAK", "revision": "Agent'ın indirim yetkisi sıfır; sözleşme maddesi icat edilmez (H1, K-02).",
+      "chunks": ["butcem-yok#27", "butcem-yok#28"]
+    },
+    {
+      "id": "by-12", "title": "Fiyat çapası sonsuza kadar kaybedilir", "kind": "principle", "priority": 2,
+      "situations": ["discount_request", "price_objection"],
+      "do": "En pahalı taviz indirimli satılan ilk müşteridir: o fiyat herkesin çapası olur. Bu yüzden indirim yerine kapsam (bilet tipi) ve zamanlama bilgisiyle çalış.",
+      "rule_status": "KORU", "chunks": ["butcem-yok#29"]
+    },
+    {
+      "id": "by-13", "title": "Ölçüm: hangi yapı kapanıyor", "kind": "metric", "priority": 3,
+      "situations": ["preparation"],
+      "do": "Deneyim havuzunda izlenecekler: bütçe itirazında teşhis sorusu sorulma oranı, teşhis türü dağılımı, hafif bilete geçişte kabul oranı, itirazdan siparişe süre, karşılıksız taviz oranı (%0).",
+      "rule_status": "REVIZE", "revision": "Marj/tahsilat metrikleri organizatöre ait.",
+      "chunks": ["butcem-yok#30"]
+    },
+    {
+      "id": "by-14", "title": "Asla yapılmayacak beş şey", "kind": "checklist", "priority": 1,
+      "situations": ["budget_objection"],
+      "do": "1) Teşhis sorusu sormadan seçenek açma. 2) Aynı mesajda üç seçeneği birden sunma. 3) Karşılıksız taviz verme. 4) Kural dışına çıkma. 5) 'Bütçem yok'u 'indirim istiyor' diye okuma.",
+      "rule_status": "KORU", "chunks": ["butcem-yok#31"]
+    }
+  ],
+  "context_only": {
+    "butcem-yok#01": "Başlık ve sürüm bilgisi.",
+    "butcem-yok#03": "Örnek B2B maliyet modeli (600.000 TL); agent fiyat hesabı yapmaz, mantık by-08/by-12'de.",
+    "butcem-yok#32": "Kaynak listesi; kartlarda gerekçe olarak kullanıldı."
+  }
+}
