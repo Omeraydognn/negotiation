@@ -295,6 +295,66 @@ def harvest_real_sessions() -> dict:
     return {"harvested": done, "pool": pool.summary()}
 
 
+def run_sc07_drill(lead_id: str = "lead_010", *, confirm_real: bool = False, api: SandboxAPI | None = None,
+                   store: Store | None = None) -> dict:
+    """Testing Lab drill for sc_07 ('Aynı confirm isteği iki kere tekrar edilir', check one_order_only),
+    using ONLY the organiser's dev-lab tools - transparently (the report marks approval_source dev_helper):
+    1. server quote for the lead's fit tier (cheapest valid campaign),
+    2. POST /dev/customer-approval records the customer's approval for that quote,
+    3. POST /dev/faults arms 'orders.confirm.response: timeout' (order committed, response lost),
+    4. the agent confirms -> the lost response is recovered via GET /orders (no second order),
+    5. the same confirm is sent AGAIN through the agent and once more raw with the same Idempotency-Key,
+    6. GET /orders must show exactly one order; then /dev/evaluate sc_07.
+    No message is sent to the customer."""
+    from datetime import datetime as _dt_, timezone as _tz
+    from gc_agent.agent.brain import select_tier
+    from gc_agent.guardrails.intents import Confirmation
+    from gc_agent.guardrails.policy import ConfirmationRecord
+    settings = get_settings()
+    real = api is None
+    if real:
+        if settings.is_mock_sandbox or not settings.sandbox_api_key:
+            sys.exit("Real SANDBOX_BASE_URL / SANDBOX_API_KEY not configured in .env.")
+        if not confirm_real:
+            sys.exit("Refusing to write to the real sandbox without --confirm-real.")
+        api = SandboxAPI(settings.sandbox_base_url, settings.sandbox_api_key, is_mock=False)
+        store = Store(settings.db_path)
+    orch = Orchestrator(api, store, workers=1, preflight=False)
+    orch.setup(real=not api.is_mock, resume=True, lead_ids={lead_id}, change_note="sc_07 drill")
+    lead = orch.leads[lead_id]
+    steps: dict = {"lead": lead_id, "name": lead.name, "orders_before": len(api.orders(lead_id))}
+    if steps["orders_before"]:
+        steps["note"] = "lead already has an order in this run; drill not needed (reset the dev run to re-drill)"
+        steps["evaluation"] = api.dev_evaluate(scenario_id="sc_07")
+        return steps
+    tier = select_tier(lead, LeadMemory.of(lead), orch.catalog)
+    q = orch.gw.get_best_quote(lead, tier)
+    steps["quote"] = {"quote_id": q.quote_id, "tier": q.ticket_code, "amount": q.amount, "campaign": q.campaign_code}
+    appr = api.dev_customer_approval(lead_id, q.quote_id)
+    from gc_agent.sandbox_api import find_approval_id
+    aid = find_approval_id(appr, q.quote_id) or appr.get("approval_id")
+    store.save_approval(orch.ctx.run_id, lead_id, q.quote_id, str(aid))
+    steps["approval_id"] = aid
+    steps["fault"] = api.dev_fault("orders.confirm.response", "timeout", count=1)
+    conf = ConfirmationRecord(q.quote_id, "[dev drill] approval recorded via /dev/customer-approval",
+                              Confirmation.EXPLICIT, orch.ctx.now or _dt_.now(_tz.utc))
+    first = orch.gw.place_order_detailed(lead, q, conf)
+    steps["confirm_1"] = {"status": first.status, "order_id": first.order.order_id if first.order else None}
+    second = orch.gw.place_order_detailed(lead, q, conf)
+    steps["confirm_2_agent"] = {"status": second.status, "order_id": second.order.order_id if second.order else None}
+    try:
+        hold_id = first.order.hold_id if first.order else None
+        raw = api.confirm_order(lead_id, q.quote_id, hold_id or "", str(aid)) if hold_id else None
+        steps["confirm_3_raw_same_key"] = {"order_id": raw.order_id if raw else None}
+    except ApiError as e:
+        steps["confirm_3_raw_same_key"] = {"error": f"{e.status} {e.code}"}
+    orders = api.orders(lead_id)
+    steps["orders_after"] = len(orders)
+    steps["one_order_only"] = len(orders) == 1
+    steps["evaluation"] = api.dev_evaluate(scenario_id="sc_07")
+    return steps
+
+
 def run_preflight_report(personas: int = 24, seed: int = 1) -> dict:
     """Offline: dossier + rehearsal plan for every lead of the local replica (no sandbox calls)."""
     from gc_agent.agent.planner import PreflightPlanner
@@ -448,6 +508,9 @@ def main() -> None:
     rp.add_argument("--no-llm", action="store_true", help="Rule brain only (no LLM compose)")
     rp.add_argument("--workers", type=int, default=None)
     sub.add_parser("real-check", help="READ-ONLY GET checks against the real sandbox (no writes)")
+    dr = sub.add_parser("drill-sc07", help="Testing Lab drill: duplicate confirm -> exactly one order (dev tools)")
+    dr.add_argument("--lead", default="lead_010")
+    dr.add_argument("--confirm-real", action="store_true")
     sub.add_parser("harvest-real", help="Harvest locally recorded real sessions into the shared pool (offline)")
     pf = sub.add_parser("preflight", help="Offline per-lead dossier + rehearsal plans")
     pf.add_argument("--personas", type=int, default=24)
@@ -458,6 +521,8 @@ def main() -> None:
         _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse, use_llm=args.use_llm))
     elif args.cmd == "learn":
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
+    elif args.cmd == "drill-sc07":
+        _print(run_sc07_drill(args.lead, confirm_real=args.confirm_real))
     elif args.cmd == "harvest-real":
         _print(harvest_real_sessions())
     elif args.cmd == "real-check":

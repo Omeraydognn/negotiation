@@ -595,6 +595,38 @@ class Orchestrator:
         import os
         return timedelta(minutes=days * float(os.getenv("GC_REAL_DAY_MINUTES", "20")))
 
+    def _bilingual_receipt(self, lead: Lead, mem: LeadMemory, q: Quote, status: str, lang: str,
+                           channel: Channel) -> None:
+        """After a sale held in Turkish, send ONE English order summary (diaspora customers often need an
+        English copy; the programme is TR/EN). Transactional, sent once, written channel only, consent-gated."""
+        if lang != "tr" or mem.bilingual_receipt:
+            return
+        ch = Channel.EMAIL if lead.consent.allows(Channel.EMAIL) else (
+            channel if channel != Channel.VOICE and lead.consent.allows(channel) else
+            (Channel.WHATSAPP if lead.consent.allows(Channel.WHATSAPP) else None))
+        if ch is None:
+            return
+        name = self.catalog.tickets[q.ticket_code]["name"]
+        camp = " with the EARLY20 early-registration campaign" if q.campaign_code == "EARLY20" else ""
+        state = ("pending organizer approval (not yet confirmed)" if status == "pending_approval"
+                 else "placed (mock booking)")
+        text = (f"Order summary (English copy): {name}, {q.quantity} person(s), total {q.amount:.2f} USD{camp}. "
+                f"Status: {state}. Flights, hotel and visa are not included; matchmaking is an application and "
+                f"meetings are not guaranteed. You can reply in Turkish or English anytime.")
+        try:
+            if ch == Channel.EMAIL:
+                r = self.gw.send_message(lead, ch, text, proactive=False,
+                                         subject="Global Connect 2027 - order summary / sipariş özeti")
+            else:
+                r = self._send(lead, ch, text, None, proactive=False)
+        except Exception as exc:  # noqa: BLE001 - a receipt must never break the sale flow
+            self.store.audit(self.ctx.run_id, "receipt.failed", {"error": str(exc)[:200]}, lead_id=lead.lead_id)
+            return
+        if r is not None and getattr(r, "sent", False):
+            mem.bilingual_receipt = True
+            mem.save_into(lead)
+            self.store.upsert_lead(self.ctx.run_id, lead)
+
     def _post_voice_gap(self) -> timedelta:
         """Post-call WhatsApp follow-up (sc_13). 2 h of campaign time; on a real-time sandbox clock a few
         real minutes so the hand-off actually happens inside the run."""
@@ -698,8 +730,11 @@ class Orchestrator:
                         crm_note = f"Order {out.order.order_id} confirmed_mock"
                     self._save(lead, mem, crm=True, note=crm_note)
                     if not lead.consent.allows(channel) or not can_reply:
+                        self._bilingual_receipt(lead, mem, q, out.status, lang, channel)
                         return None
-                    return self._send(lead, channel, text, call_id, proactive=False, end_call=True)
+                    res = self._send(lead, channel, text, call_id, proactive=False, end_call=True)
+                    self._bilingual_receipt(lead, mem, q, out.status, lang, channel)
+                    return res
 
                 if out.status == "sold_out":
                     self.catalog.tickets[q.ticket_code]["sold_out"] = True

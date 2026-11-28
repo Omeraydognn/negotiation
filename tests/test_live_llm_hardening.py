@@ -200,3 +200,13 @@ def test_real_run_budget_refuses_past_limit(tmp_path, monkeypatch):
         Orchestrator(api, store).run(real=True, confirm_real=True, real_max_minutes=0.01)
     # resuming the same execution after a crash is always allowed
     Orchestrator(api, store).run(real=True, confirm_real=True, real_max_minutes=0.01, resume=True)
+
+
+def test_sc07_drill_duplicate_confirm_yields_exactly_one_order(tmp_path):
+    from gc_agent.runner import run_sc07_drill
+    app = create_app(persona_count=24, seed=1)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_d", http=http, sleep=lambda _: None, is_mock=True)
+    out = run_sc07_drill("lead_010", api=api, store=Store(tmp_path / "d.db"))
+    assert out["orders_after"] == 1 and out["one_order_only"] is True
+    assert out["confirm_1"]["order_id"] and out["confirm_2_agent"]["order_id"] == out["confirm_1"]["order_id"]
