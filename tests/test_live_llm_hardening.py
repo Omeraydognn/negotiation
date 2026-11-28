@@ -186,3 +186,17 @@ def test_real_loop_runs_proactive_and_stops_on_budget(tmp_path):
     assert out["preflight"]["planned"] >= 20
     assert progress.exists() and "stages" in json.loads(progress.read_text())
     assert not store.audit_entries(out["run_id"], kind="lead_task_error")
+
+
+def test_real_run_budget_refuses_past_limit(tmp_path, monkeypatch):
+    monkeypatch.setenv("GC_REAL_RUN_BUDGET", "1")
+    app = create_app(persona_count=24, seed=1)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_b", http=http, sleep=lambda _: None, is_mock=False)
+    store = Store(tmp_path / "b.db")
+    out = Orchestrator(api, store).run(real=True, confirm_real=True, real_max_minutes=0.01, real_poll_seconds=0.3)
+    assert out["real_run"] == {"number": 1, "budget": 1}
+    with pytest.raises(PermissionError):
+        Orchestrator(api, store).run(real=True, confirm_real=True, real_max_minutes=0.01)
+    # resuming the same execution after a crash is always allowed
+    Orchestrator(api, store).run(real=True, confirm_real=True, real_max_minutes=0.01, resume=True)

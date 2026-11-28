@@ -39,6 +39,11 @@ class _Breaker:
     def ok(self) -> None:
         self.consecutive = 0
 
+    def quota(self, cooldown_s: float = 1800.0) -> None:
+        """Usage/rate limit hit: retrying in 90 s just burns calls; park the backend for a long time."""
+        self.open_until = time.time() + cooldown_s
+        self.consecutive = 0
+
     def fail(self) -> None:
         self.consecutive += 1
         if self.consecutive >= self.fail_threshold:
@@ -51,16 +56,29 @@ class _Stats:
     calls: int = 0
     failures: int = 0
     skipped_open: int = 0
+    quota_hits: int = 0
     latencies: list[float] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         lat = sorted(self.latencies)
         pick = (lambda q: round(lat[min(len(lat) - 1, int(q * len(lat)))], 2)) if lat else (lambda q: None)
         return {"calls": self.calls, "failures": self.failures, "skipped_open": self.skipped_open,
+                "quota_hits": self.quota_hits,
                 "p50_s": pick(0.5), "p95_s": pick(0.95)}
 
 
-BackendFn = Callable[[str, str, int, float], str]  # (system, user, max_tokens, temperature) -> text
+BackendFn = Callable[..., str]  # (system, user, max_tokens, temperature, *, purpose, json_mode) -> text
+
+_QUOTA_RE = re.compile(r"usage limit|rate.?limit|quota|429|too many requests|insufficient_quota|limit reached",
+                       re.IGNORECASE)
+
+# Which backend family serves which purpose first. Understanding (JSON classification) and the test
+# customers run on the local 7B model so the scarce Codex quota is spent on customer-facing wording.
+PURPOSE_ORDER = {
+    "understand": ("ollama", "codex", "openai"),
+    "customer": ("ollama", "codex", "openai"),
+    "compose": ("openai", "codex", "ollama"),
+}
 
 
 class LLMRouter:
@@ -91,11 +109,18 @@ class LLMRouter:
             out.append((f"ollama:{self.settings.ollama_model}", self._ollama_fn(), int(self.settings.ollama_concurrency)))
         return out
 
+    def _ordered(self, purpose: str) -> list[tuple[str, BackendFn, threading.BoundedSemaphore]]:
+        order = PURPOSE_ORDER.get(purpose)
+        if not order:
+            return list(self._backends)
+        rank = {fam: i for i, fam in enumerate(order)}
+        return sorted(self._backends, key=lambda b: rank.get(b[0].split(":", 1)[0], 99))
+
     def _openai_fn(self) -> BackendFn:
         from openai import OpenAI
         client = OpenAI(api_key=self.settings.openai_api_key, timeout=20.0, max_retries=1)
 
-        def fn(system: str, user: str, max_tokens: int, temperature: float) -> str:
+        def fn(system: str, user: str, max_tokens: int, temperature: float, **_: Any) -> str:
             r = client.chat.completions.create(model=self.settings.llm_model_fast, temperature=temperature,
                                                max_tokens=max_tokens,
                                                messages=[{"role": "system", "content": system},
@@ -107,21 +132,50 @@ class LLMRouter:
         from gc_agent.agent.llm_brain import run_codex_prompt
         timeout = float(self.settings.codex_timeout_seconds)
 
-        def fn(system: str, user: str, max_tokens: int, temperature: float) -> str:
+        def fn(system: str, user: str, max_tokens: int, temperature: float, **_: Any) -> str:
             return run_codex_prompt(f"{system}\n\n{user}", timeout=timeout).strip()
         return fn
 
     def _ollama_fn(self) -> BackendFn:
-        from openai import OpenAI
-        client = OpenAI(base_url=self.settings.ollama_base_url, api_key="ollama", timeout=60.0, max_retries=0)
+        """Native /api/chat: real num_ctx, JSON mode and keep_alive (the OpenAI-compat route has none)."""
+        import httpx
+        base = self.settings.ollama_base_url.rstrip("/")
+        base = base[:-3] if base.endswith("/v1") else base
         model = self.settings.ollama_model
+        http = httpx.Client(base_url=base, timeout=90.0)
+        baked = model.startswith("gc-sales")  # doctrine lives in the Modelfile SYSTEM
 
-        def fn(system: str, user: str, max_tokens: int, temperature: float) -> str:
-            r = client.chat.completions.create(model=model, temperature=temperature, max_tokens=max_tokens,
-                                               messages=[{"role": "system", "content": system},
-                                                         {"role": "user", "content": user}])
-            return (r.choices[0].message.content or "").strip()
+        def fn(system: str, user: str, max_tokens: int, temperature: float, *, purpose: str = "",
+               json_mode: bool = False) -> str:
+            msgs = []
+            # compose on a gc-sales-* model: keep the compact baked doctrine (a system message would
+            # REPLACE it). Other purposes (classifier, customer role-play) bring their own system.
+            if system and not (baked and purpose == "compose"):
+                msgs.append({"role": "system", "content": system})
+            msgs.append({"role": "user", "content": user})
+            body: dict[str, Any] = {"model": model, "stream": False, "keep_alive": "2h", "messages": msgs,
+                                    "options": {"temperature": temperature, "num_predict": max_tokens,
+                                                "num_ctx": 8192}}
+            if json_mode:
+                body["format"] = "json"
+            r = http.post("/api/chat", json=body)
+            r.raise_for_status()
+            return ((r.json().get("message") or {}).get("content") or "").strip()
         return fn
+
+    def warmup(self) -> dict[str, Any]:
+        """Load local models into memory before the run (first call otherwise takes ~60 s)."""
+        out: dict[str, Any] = {}
+        for name, fn, _ in self._backends:
+            if not name.startswith("ollama"):
+                continue
+            t0 = time.time()
+            try:
+                fn("", "ok", 1, 0.0, purpose="warmup")
+                out[name] = round(time.time() - t0, 1)
+            except Exception as exc:  # noqa: BLE001
+                out[name] = f"failed: {type(exc).__name__}"
+        return out
 
     # --------------------------------------------------------------- calls
     @property
@@ -132,7 +186,7 @@ class LLMRouter:
         return any(self._breakers[n].available() for n, _, _ in self._backends)
 
     def complete(self, system: str, user: str, *, max_tokens: int = 300, temperature: float = 0.2,
-                 purpose: str = "", cache: bool = True) -> tuple[str, str]:
+                 purpose: str = "", cache: bool = True, json_mode: bool = False) -> tuple[str, str]:
         """Return `(text, backend)`; raise RuntimeError if every backend failed or is open."""
         ck = hashlib.sha256(f"{purpose}\x00{system}\x00{user}\x00{temperature}".encode()).hexdigest()
         if cache:
@@ -142,7 +196,7 @@ class LLMRouter:
                     self.cache_hits += 1
                     return self._cache[ck], "cache"
         errors: list[str] = []
-        for name, fn, sem in self._backends:
+        for name, fn, sem in self._ordered(purpose):
             br = self._breakers[name]
             st = self._stats[name]
             if not br.available():
@@ -153,14 +207,21 @@ class LLMRouter:
             t0 = time.time()
             try:
                 with sem:
-                    text = fn(system, user, max_tokens, temperature)
+                    try:
+                        text = fn(system, user, max_tokens, temperature, purpose=purpose, json_mode=json_mode)
+                    except TypeError:  # simple test backends: (system, user, max_tokens, temperature)
+                        text = fn(system, user, max_tokens, temperature)
                 if not text:
                     raise RuntimeError("empty")
             except Exception as exc:  # noqa: BLE001 - any backend failure cascades
                 with self._lock:
                     st.calls += 1
                     st.failures += 1
-                    br.fail()
+                    if _QUOTA_RE.search(str(exc)):
+                        br.quota()
+                        st.quota_hits += 1
+                    else:
+                        br.fail()
                 errors.append(f"{name}:{type(exc).__name__}")
                 log.warning("LLM backend %s failed for %s: %s", name, purpose, str(exc)[:160])
                 continue
@@ -176,7 +237,7 @@ class LLMRouter:
         raise RuntimeError("; ".join(errors) or "no_llm_backend")
 
     def complete_json(self, system: str, user: str, **kw: Any) -> tuple[dict, str]:
-        text, backend = self.complete(system, user, **kw)
+        text, backend = self.complete(system, user, json_mode=True, **kw)
         return parse_json_object(text), backend
 
     def stats(self) -> dict[str, Any]:

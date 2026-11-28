@@ -82,11 +82,26 @@ class Orchestrator:
             return f"{server_run_id}~g{nums[-1]}"
         return f"{server_run_id}~g{(nums[-1] + 1) if nums else 1}"
 
+    def _check_real_budget(self) -> None:
+        """The organiser's real-run limit is unknown (maybe 21, maybe not). Act as if it were real:
+        every fresh real execution is counted locally and refused past the budget unless the user
+        explicitly raises GC_REAL_RUN_BUDGET. Resuming a crashed execution never counts."""
+        import os
+        budget = int(os.getenv("GC_REAL_RUN_BUDGET", "21"))
+        used = self.store.count_real_runs()
+        if used >= budget:
+            raise PermissionError(f"Real-run budget reached ({used}/{budget}). Set GC_REAL_RUN_BUDGET only if the "
+                                  "organisers confirm more runs are allowed, or use --resume.")
+        self.real_run_number = used + 1
+        self.real_run_budget = budget
+
     def setup(self, *, real: bool = False, change_note: str = "", lead_ids: set[str] | None = None,
               resume: bool = False) -> str:
         me = self.api.me()
         self.server_run_id = str(me["run_id"])
         run_id = self._session_key(self.server_run_id, resume)
+        if real and not resume:
+            self._check_real_budget()
         self.api.key_salt = run_id
         self.store.start_run(run_id, is_real=real, agent_version=self.agent_version, change_note=change_note)
         tickets = self.api.tickets()
@@ -179,6 +194,8 @@ class Orchestrator:
 
         summary: dict[str, Any] = {
             "preflight": getattr(self, "preflight_stats", None),
+            "real_run": ({"number": self.real_run_number, "budget": self.real_run_budget}
+                         if getattr(self, "real_run_number", None) else None),
             "stats": self.stats.__dict__ | {"seconds": round(time.time() - self.stats.started, 2)},
             "status_counts": self.store.status_counts(run_id),
         }

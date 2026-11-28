@@ -28,7 +28,7 @@ class Settings:
     llm_model_main: str = field(default_factory=lambda: os.getenv("LLM_MODEL_MAIN", "gpt-4.1"))
     llm_model_fast: str = field(default_factory=lambda: os.getenv("LLM_MODEL_FAST", "gpt-4.1-mini"))
     ollama_base_url: str = field(default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"))
-    ollama_model: str = field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "gc-sales-pro"))
+    ollama_model: str = field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "gc-sales-7b"))
     codex_timeout_seconds: float = field(default_factory=lambda: float(os.getenv("CODEX_TIMEOUT_SECONDS", "25")))
     codex_concurrency: int = field(default_factory=lambda: int(os.getenv("CODEX_CONCURRENCY", "4")))
     ollama_concurrency: int = field(default_factory=lambda: int(os.getenv("OLLAMA_CONCURRENCY", "2")))
