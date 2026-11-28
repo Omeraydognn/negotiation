@@ -227,20 +227,29 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
 
 
 def run_real_check() -> dict:
-    """READ-ONLY real sandbox check (GET only, no writes): identity, run clock, lead schema parse."""
+    """READ-ONLY real sandbox check (GET only, no writes): identity, run clock, lead schema parse.
+    Raw list + detail JSON of one lead are saved to data/reports/real_lead_schema.json."""
     settings = get_settings()
     if settings.is_mock_sandbox or not settings.sandbox_api_key:
         sys.exit("Real SANDBOX_BASE_URL / SANDBOX_API_KEY not configured in .env.")
     api = SandboxAPI(settings.sandbox_base_url, settings.sandbox_api_key, is_mock=False)
     me = api.me()
     cur = api.current_run()
-    leads = api.leads()
-    seg = Counter(l.segment for l in leads)
-    unparsed = [l.lead_id for l in leads if not l.segment or not l.consent.allowed_channels() and l.deal_stage != "not_interested"]
-    return {"team": me.get("team_id"), "run": cur, "lead_count": len(leads), "segments": dict(seg),
-            "markets": dict(Counter((l.market or l.region or "?") for l in leads)),
-            "no_channel_or_segment": unparsed[:30],
-            "sample_lead": leads[0].model_dump(mode="json") if leads else None,
+    raw_list = api.raw_leads(limit=2)
+    raw_detail = api._request("GET", f"/leads/{raw_list[0].get('lead_id')}") if raw_list else None
+    out_dir = PROJECT_ROOT / "data" / "reports"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "real_lead_schema.json").write_text(
+        json.dumps({"list_item": raw_list[:1], "detail": raw_detail}, ensure_ascii=False, indent=1))
+    leads = api.leads(enrich=True)
+    missing = {f: [l.lead_id for l in leads if getattr(l, f) in (None, "")]
+               for f in ("market", "city", "timezone", "budget_usd", "key_objection", "deal_stage")}
+    return {"team": me.get("team_id"), "run": cur, "lead_count": len(leads),
+            "segments": dict(Counter(l.segment for l in leads)),
+            "markets": dict(Counter((l.market or "?") for l in leads)),
+            "missing_fields": {k: (len(v), v[:5]) for k, v in missing.items()},
+            "sample_lead": {k: v for k, v in leads[0].model_dump(mode="json").items() if k != "extra"} if leads else None,
+            "schema_dump": str(out_dir / "real_lead_schema.json"),
             "api_requests_used": api.request_count}
 
 

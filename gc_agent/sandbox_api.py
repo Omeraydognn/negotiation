@@ -118,39 +118,76 @@ def _consent_from(raw: dict) -> tuple[Consent, dict[str, str]]:
     return c, reasons
 
 
+EU_UK_COUNTRIES = {"DE", "NL", "GB", "UK", "FR", "CH", "SE", "AT", "BE", "IT", "ES", "DK", "NO", "FI", "IE",
+                   "PL", "PT", "CZ", "LU"}
+
+
+def _first(raw: dict, *paths: str) -> Any:
+    """First non-null value among dotted paths (real schema nests fields, e.g. location.city)."""
+    for path in paths:
+        cur: Any = raw
+        for part in path.split("."):
+            cur = cur.get(part) if isinstance(cur, dict) else None
+            if cur is None:
+                break
+        if cur is not None and cur != "":
+            return cur
+    return None
+
+
+def market_of(country: str | None, market: str | None = None) -> str | None:
+    if market:
+        return str(market)
+    c = (country or "").upper()
+    if not c:
+        return None
+    if c == "US":
+        return "US"
+    return "EU_AND_UK" if c in EU_UK_COUNTRIES else "OTHER"
+
+
 def parse_lead(raw: dict) -> Lead:
     consent, reasons = _consent_from(raw)
     name = raw.get("name") or raw.get("full_name") or " ".join(x for x in (raw.get("first_name"), raw.get("last_name")) if x) \
         or raw.get("lead_id") or raw.get("id")
-    lang = (raw.get("preferred_language") or raw.get("language") or "").lower()
-    pref = raw.get("preferred_channel")
-    budget = raw.get("budget_usd", raw.get("budget"))
+    lang = str(_first(raw, "preferred_language", "language", "crm.preferred_language") or "").lower()
+    pref = _first(raw, "preferred_channel", "crm.preferred_channel")
+    budget = _first(raw, "budget_usd", "budget", "crm.budget_usd", "crm.budget", "qualification.budget_usd",
+                    "budget_fit.budget_usd")
     if isinstance(budget, dict):
-        budget = budget.get("usd") or budget.get("amount")
+        budget = budget.get("usd") or budget.get("amount") or budget.get("amount_usd") or budget.get("max_usd")
+    country = _first(raw, "country", "location.country", "address.country")
+    market = market_of(country, _first(raw, "market", "location.market"))
+    objection = _first(raw, "key_objection", "crm.key_objection", "objection", "objections.0")
+    if isinstance(objection, dict):
+        objection = objection.get("label") or objection.get("code") or objection.get("text")
     known = {"lead_id", "id", "name", "full_name", "first_name", "last_name", "market", "city", "country", "segment",
              "budget_usd", "budget", "key_objection", "deal_stage", "version", "preferred_language", "language",
-             "permissions", "consent", "consents", "channels", "timezone", "preferred_channel", "notes", "company", "role"}
+             "permissions", "consent", "consents", "channels", "timezone", "preferred_channel", "notes", "company",
+             "role", "location"}
+    also = [str(x).lower() for x in (raw.get("also_speaks") or [])]
     return Lead(
         lead_id=str(raw.get("lead_id") or raw.get("id")),
         name=str(name),
-        region=_region(raw.get("market")),
-        market=raw.get("market"),
-        city=raw.get("city"),
-        country=raw.get("country"),
-        timezone=raw.get("timezone"),
+        region=_region(market),
+        market=market,
+        city=_first(raw, "city", "location.city"),
+        country=country,
+        timezone=_first(raw, "timezone", "time_zone", "location.time_zone", "location.timezone"),
         language="en" if lang.startswith("en") else "tr",
         company=raw.get("company"),
         role=raw.get("role"),
-        segment=normalise_segment(raw.get("segment")),
-        budget_usd=float(budget) if isinstance(budget, (int, float)) else None,
-        key_objection=raw.get("key_objection"),
-        deal_stage=raw.get("deal_stage"),
+        segment=normalise_segment(_first(raw, "segment", "crm.segment")),
+        budget_usd=float(budget) if isinstance(budget, (int, float)) or (isinstance(budget, str) and budget.replace(".", "", 1).isdigit()) else None,
+        key_objection=objection,
+        deal_stage=_first(raw, "deal_stage", "stage", "crm.deal_stage", "pipeline.stage"),
         version=str(raw["version"]) if raw.get("version") is not None else None,
         notes=raw.get("notes") if isinstance(raw.get("notes"), str) else None,
         consent=consent,
         consent_reasons=reasons,
         preferred_channel=Channel(pref) if pref in ("voice", "whatsapp", "email") else None,
-        extra={"raw_unknown": {k: v for k, v in raw.items() if k not in known}},
+        extra={"raw_unknown": {k: v for k, v in raw.items() if k not in known},
+               "interested_tier": raw.get("interested_tier"), "also_speaks": also},
     )
 
 
@@ -161,6 +198,20 @@ def _region(market: Any) -> str:
     if "EU" in m or "UK" in m:
         return "EU"
     return "OTHER"
+
+
+def merge_lead(base: Lead, detail: Lead) -> Lead:
+    """Fill fields the list endpoint omits (budget, objection, stage...) from the detail endpoint."""
+    upd = {}
+    for f in ("market", "region", "city", "country", "timezone", "segment", "budget_usd", "key_objection",
+              "deal_stage", "version", "preferred_channel", "company", "role", "notes"):
+        if getattr(base, f, None) in (None, "", "OTHER") and getattr(detail, f, None) not in (None, ""):
+            upd[f] = getattr(detail, f)
+    if not upd:
+        return base
+    extra = dict(base.extra)
+    extra["detail_raw_unknown"] = detail.extra.get("raw_unknown")
+    return base.model_copy(update={**upd, "extra": extra})
 
 
 def parse_quote(raw: dict) -> Quote:
@@ -334,8 +385,25 @@ class SandboxAPI:
         return res.get("data", res if isinstance(res, list) else [])
 
     # ----------------------------------------------------------------- CRM
-    def leads(self) -> list[Lead]:
-        return [parse_lead(x) for x in self._paginate("/leads")]
+    def leads(self, *, enrich: bool = False) -> list[Lead]:
+        """`enrich=True`: fetch GET /leads/{id} for leads whose list entry misses CRM fields
+        (budget / key objection / deal stage), so the agent never sells blind."""
+        out = [parse_lead(x) for x in self._paginate("/leads")]
+        if not enrich:
+            return out
+        res = []
+        for l in out:
+            if l.budget_usd is None or l.key_objection is None or l.deal_stage is None:
+                try:
+                    l = merge_lead(l, self.lead(l.lead_id))
+                except ApiError:
+                    pass
+            res.append(l)
+        return res
+
+    def raw_leads(self, limit: int = 2) -> list[dict]:
+        res = self._request("GET", "/leads", params={"limit": limit})
+        return res.get("data", []) if isinstance(res, dict) else res
 
     def lead(self, lead_id: str) -> Lead:
         raw = self._request("GET", f"/leads/{lead_id}")

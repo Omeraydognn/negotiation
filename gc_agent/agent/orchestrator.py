@@ -136,7 +136,7 @@ class Orchestrator:
         )
         self.gw = Gateway(self.ctx)
         self._start_time = now
-        for lead in self.api.leads():
+        for lead in self.api.leads(enrich=not self.api.is_mock):
             if lead_ids is None or lead.lead_id in lead_ids:
                 self._init_lead(lead)
         if self.preflight:
