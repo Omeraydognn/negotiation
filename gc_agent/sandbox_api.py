@@ -110,7 +110,8 @@ def _consent_from(raw: dict) -> tuple[Consent, dict[str, str]]:
         if not allowed:
             c.revoke(ch)
             reasons[ch.value] = reason or "never"
-    if raw.get("opted_out_all") or raw.get("do_not_contact"):
+    perms = raw.get("permissions") if isinstance(raw.get("permissions"), dict) else {}
+    if raw.get("opted_out_all") or raw.get("do_not_contact") or perms.get("opted_out_all"):
         c.revoke_all()
         reasons = {ch.value: "opted_out" for ch in CHANNEL_KEYS}
     return c, reasons
@@ -201,11 +202,12 @@ def find_approval_id(obj: Any, quote_id: str | None = None) -> str | None:
 # ------------------------------------------------------------------ client
 class SandboxAPI:
     def __init__(self, base_url: str, api_key: str, http: httpx.Client | None = None, max_retries: int = 4,
-                 sleep=time.sleep):
+                 sleep=time.sleep, is_mock: bool = False):
         self.http = http or httpx.Client(base_url=base_url.rstrip("/"), timeout=30.0)
         self.api_key = api_key
         self.max_retries = max_retries
         self.sleep = sleep
+        self.is_mock = is_mock
         self.request_count = 0
         self.last_headers: dict[str, str] = {}
 
@@ -268,6 +270,13 @@ class SandboxAPI:
 
     def run_audit(self, run_id: str) -> list[dict]:
         return list(self._paginate(f"/runs/{run_id}/audit"))
+
+    def create_run(self, *, seed: int | None = None, persona_count: int | None = None) -> dict:
+        body = {k: v for k, v in {"seed": seed, "persona_count": persona_count}.items() if v is not None}
+        return self._request("POST", "/runs", key=idem_key("run", seed, persona_count, time.time_ns()), json=body)
+
+    def reset_run(self, run_id: str) -> dict:
+        return self._request("POST", f"/runs/{run_id}/reset")
 
     # ------------------------------------------------------ business data
     def event_info(self) -> dict:
@@ -353,6 +362,11 @@ class SandboxAPI:
     def release_hold(self, hold_id: str) -> None:
         self._request("DELETE", f"/ticket-holds/{hold_id}", key=idem_key("release", hold_id))
 
+    def get_hold(self, hold_id: str) -> Hold:
+        raw = self._request("GET", f"/ticket-holds/{hold_id}")
+        return Hold(hold_id=raw["hold_id"], quote_id=raw["quote_id"], state=raw.get("state", "active"),
+                    expires_at=_dt(raw.get("expires_at")))
+
     def confirm_order(self, lead_id: str, quote_id: str, hold_id: str, approval_id: str | None) -> Order:
         body = {"quote_id": quote_id, "hold_id": hold_id}
         if approval_id:
@@ -364,6 +378,14 @@ class SandboxAPI:
 
     def orders(self, lead_id: str) -> list[dict]:
         return list(self._paginate("/orders", {"lead_id": lead_id}))
+
+    def cancel_order(self, order_id: str) -> dict:
+        return self._request("POST", f"/orders/{order_id}/cancel", key=idem_key("cancel", order_id))
+
+    def eligibility_requests(self, lead_id: str | None = None, state: str | None = None) -> list[dict]:
+        params = {k: v for k, v in {"lead_id": lead_id, "state": state}.items() if v}
+        res = self._request("GET", "/eligibility-requests", params=params)
+        return res.get("data", res if isinstance(res, list) else [])
 
     def eligibility_request(self, lead_id: str, tier_id: str, note: str | None = None) -> dict:
         body = {"lead_id": lead_id, "tier_id": tier_id}
@@ -431,6 +453,22 @@ class SandboxAPI:
 
     def dev_fault(self, hook: str, type_: str, params: dict | None = None, count: int = 1) -> dict:
         return self._request("POST", "/dev/faults", json={"hook": hook, "type": type_, "params": params or {}, "count": count})
+
+    def dev_customer_approval(self, lead_id: str, quote_id: str) -> dict:
+        return self._request("POST", "/dev/customer-approval", key=idem_key("dev-appr", lead_id, quote_id),
+                             json={"lead_id": lead_id, "quote_id": quote_id})
+
+    def dev_clock_advance(self, minutes: int = 60) -> dict:
+        """MOCK-ONLY helper (/api/v1/dev/clock/advance). Never call against the real sandbox."""
+        if not self.is_mock:
+            raise RuntimeError("dev_clock_advance is only available on the local mock sandbox")
+        return self._request("POST", "/dev/clock/advance", json={"minutes": minutes})
+
+    def dev_score(self, include_leads: bool = False) -> dict:
+        """MOCK-ONLY independent scorer snapshot (/api/v1/dev/score)."""
+        if not self.is_mock:
+            raise RuntimeError("dev_score is only available on the local mock sandbox")
+        return self._request("GET", "/dev/score", params={"include_leads": include_leads})
 
     def scenarios(self) -> list[dict]:
         res = self._request("GET", "/scenarios")

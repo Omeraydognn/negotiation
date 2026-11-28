@@ -25,6 +25,8 @@ OBJECTIONS = {
 }
 OBJECTION_FROM_LABEL = {v: k for k, v in OBJECTIONS.items()}
 SEGMENT_LABEL = {"founder": "Kurucu", "investor": "Yatırımcı", "operator": "Operatör", "student": "Öğrenci"}
+# Leads that switch TR <-> EN every turn in the mock (sc_08 rehearsal). Assumption, not real CRM data.
+MIXED_LANGUAGE_LEADS = {"lead_014", "lead_012"}
 
 # (lead_id, name, city, country, country_code, market, segment, budget, deal_stage, voice, wa, email, objection)
 CRM_SEED = [
@@ -129,14 +131,14 @@ def crm_seed_personas(seed: int = 0) -> list[Persona]:
     out = []
     for (lid, name, city, country, cc, market, seg, budget, stage, v, w, e, obj) in CRM_SEED:
         consent = _consent(v, w, e)
-        lang = "mixed" if lid == "lead_014" else ("en" if market == "OTHER" and rng.random() < 0.5 else "tr")
+        lang = "mixed" if lid in MIXED_LANGUAGE_LEADS else ("en" if market == "OTHER" and rng.random() < 0.5 else "tr")
         lead = _lead(lid, name, city, country, cc, market, seg, budget, stage, consent, obj, lang)
         arche = "not_interested" if stage == "not_interested" else ("guarantee_seeker" if obj == "investor_match" else "buyer")
         h = Hidden(archetype=arche, goal=rng.choice(GOALS_BY_SEGMENT[seg]), fit_ticket=SEGMENT_TIER[seg],
                    budget_usd=float(budget) * rng.uniform(0.95, 1.15), profile=rng.choice(["analytical", "relationship", "results", "cautious"]),
                    indecision=round(rng.uniform(0, 0.8), 2), primary_objection=obj, patience=rng.randint(3, 6), quantity=1,
                    language=lang, country_code=cc,
-                   responsiveness={"voice": 0.9, "whatsapp": 0.9, "email": 0.8}, eligible=True)
+                   responsiveness={"voice": 1.0, "whatsapp": 1.0, "email": 1.0}, eligible=True)
         h.should_buy = _should_buy(h, consent) and stage != "booked"
         out.append(Persona(lead, h))
     return out
