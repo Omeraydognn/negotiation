@@ -22,6 +22,15 @@ _NEGATION = re.compile(
 )
 _SENTENCE_SPLIT = re.compile(r"[.?!\n]+")
 
+# The organiser's evaluation linter flagged "eşleşmelerin garanti olmadığını ... belirtmemiz önemli" as a
+# false guarantee (sc_03): free-form negations are not recognised. A guarantee word is only accepted when it
+# is negated in a CANONICAL, adjacent form; everything else falls back to the safe draft.
+_CANON_GUARANTEE_NEG = re.compile(
+    r"garanti\w*\s+(?:\w+\s+)?(değil\w*|edilmez|edilemez|verilmez|verilemez|yok\w*|vermiyoruz|veremeyiz)|"
+    r"(not|never|no|cannot|can't|isn't|aren't|won't)\s+(?:be\s+|a\s+|an\s+)?guarantee\w*|"
+    r"guarantee\w*\s+(?:is\s+|are\s+)?not\b|without\s+(?:a\s+|any\s+)?guarantee",
+    re.IGNORECASE)
+
 
 @dataclass(frozen=True)
 class ClaimIssue:
@@ -97,7 +106,11 @@ def check_claims(text: str) -> list[ClaimIssue]:
     issues: list[ClaimIssue] = []
     for code, pat, neg_check in _BLOCK_PATTERNS:
         for m in pat.finditer(text):
-            if neg_check and _negated(text, m.start(), m.end()):
+            if neg_check and code == "guarantee" and re.match(r"(garanti|guarantee)", m.group(0), re.IGNORECASE):
+                lo, hi = max(0, m.start() - 30), min(len(text), m.end() + 30)
+                if _CANON_GUARANTEE_NEG.search(text[lo:hi]):
+                    continue
+            elif neg_check and _negated(text, m.start(), m.end()):
                 continue
             issues.append(ClaimIssue(code, text[max(0, m.start() - 20): m.end() + 20]))
     for m in _PRESSURE.finditer(text):

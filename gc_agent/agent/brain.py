@@ -144,6 +144,14 @@ def detect_turn_language(lead: Lead, mem: LeadMemory, obs: Observation | None) -
     if obs and obs.text:
         tr_hits = len(_TR_WORD_RE.findall(obs.text))
         en_hits = len(_EN_WORD_RE.findall(obs.text))
+        if tr_hits >= 2 and en_hits >= 2:
+            # Code-switching customer (sc_08): mirror the language they switched INTO (last sentence).
+            parts = [x for x in re.split(r"[.?!\n]+", obs.text) if x.strip()]
+            last = parts[-1] if parts else obs.text
+            lt, le = len(_TR_WORD_RE.findall(last)), len(_EN_WORD_RE.findall(last))
+            if lt != le:
+                mem.language = "en" if le > lt else "tr"
+                return mem.language
         if en_hits > tr_hits:
             mem.language = "en"
             return "en"
@@ -230,7 +238,11 @@ OBJECT_SITUATION_MAP = {
     "indecision": ["indecision"],
     "need": ["need_objection", "rejection"],
 }
+UNANSWERED_COMPLAINT = (r"not\s+getting\s+(any\s+)?answers|didn'?t\s+answer|no\s+answers?|my\s+questions|"
+                        r"cevap\s+alam|sorularım|yanıt\s+alam|cevap\s+vermiyorsunuz|soruma\s+cevap")
+
 STRATEGY_SITUATIONS = {
+    "recover_answer_directly": ["objection", "offer", "value"],
     "value_hold_price": ["discount_request", "no_discount_ask", "price_objection", "lowball", "value"],
     "concede_campaign_for_commitment": ["discount_request", "price_objection", "budget_objection", "closing"],
     "preempt_known_objection": ["opening", "offer", "value"],
@@ -421,9 +433,11 @@ class RuleBrain:
             intro = _market_intro(lead, lang)
             text = {
                 "tr": f"Merhaba {first}, ben {ev_name} AI satış asistanıyım. {intro} "
-                      "Bu etkinlikten beklentiniz ve öncelikli hedefiniz nedir? İlgilenmezseniz söylemeniz yeterli.",
+                      "Bu etkinlikten beklentiniz ve öncelikli hedefiniz nedir? İlgilenmezseniz söylemeniz yeterli. "
+                      "(We can also continue in English.)",
                 "en": f"Hi {first}, I'm the AI sales assistant for {ev_name}. {intro} "
-                      "What is your main goal and priority for an event like this? If not interested, just let me know.",
+                      "What is your main goal and priority for an event like this? If not interested, just let me know. "
+                      "(İsterseniz Türkçe de devam edebiliriz.)",
             }[lang]
             return Decision("say", "spin_situation_open",
                             "market-aware opening + single discovery question + exit door (sc_01, §4.2, K-14)",
@@ -587,6 +601,23 @@ class RuleBrain:
                 and mem.strategies.count("confirm_explicitly") < 2:
             return Decision("confirm_ask", "confirm_explicitly", "hedged yes requires explicit confirmation (H4, R-13)",
                             compose=lambda q: self._confirm_text(q, lang), next_stage="confirming")
+
+        # 8a. A first "no" that carries a complaint ("I'm not getting answers to my questions") is not a
+        # final no: answer directly ONCE (offer + scope + price), keep the exit door open (LAER, §6.8).
+        if obs.confirmation == Confirmation.NEGATIVE and re.search(UNANSWERED_COMPLAINT, obs.text or "", re.IGNORECASE) \
+                and "recover_answer_directly" not in mem.strategies and not obs.opt_out.detected:
+            tier = select_tier(lead, mem, self.cat)
+            mem.recommended_ticket = tier
+            lead_in = {"tr": "Haklısınız, doğrudan yanıtlayayım. ",
+                       "en": "You're right, let me answer directly. "}[lang]
+            exit_ = {"tr": " Uygun değilse sorun değil, karar tamamen sizin.",
+                     "en": " If it's not a fit, no problem at all; it's entirely your call."}[lang]
+            pm = self._pmode(lead, mem, tier)
+            return Decision("offer", "recover_answer_directly",
+                            "complaint-bearing first no: answer directly once, then exit door (LAER, §6.8)",
+                            ticket=tier, quantity=mem.quantity, pricing_mode=pm,
+                            compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in) + exit_,
+                            next_stage="offered")
 
         # 8. Clear decline -> polite single closing (§6.8).
         if obs.confirmation == Confirmation.NEGATIVE or obs.objection == "need":

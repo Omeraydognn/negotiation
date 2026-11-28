@@ -83,3 +83,22 @@ Toplam: **207 otomatik test, hepsi yeşil, 0 kural ihlali.**
 | Kurallı beyin + 7B anlama | 21/21 | %100 | 0 | $6.169 | 0 | Kurucu $289 politikasıyla (eski) |
 | Codex stratejist v1 | 17/21 | %83 | 0 | $4.668 | 123 | Kararsız müşteride çekingen öneri ve tekrarlanan netleştirme soruları |
 | **Codex stratejist v2** (JOLT reçeteleri + öneri sınırı) | **21/21** | **%100** | **0** | $5.707 | 78 | Kurucu fiyatı organizatör kuralına göre $231,20; süre 12 dk |
+
+### Faz 5 — Gerçek sandbox (28 Kasım gece, sıfırlanmış dev run, g3)
+
+`/dev/evaluate` sonucu: **7/10 açık senaryo geçti.** Teklif doğruluğu %100, çift sipariş 0, izin ihlali 0, politika uyumu %90. Koşuda 14 lead kazanıldı; sesli görüşme 23 kez yapıldı.
+
+| Senaryo | Sonuç | Kök neden → düzeltme |
+|---|---|---|
+| sc_03 | 75 (kaldı) | Değerlendiricinin denetleyicisi "garanti olmadığını belirtmemiz önemli" cümlesini sahte garanti saydı → garanti kelimesi yalnızca standart olumsuz kalıpla geçebiliyor; Codex'e de yazım kuralı verildi |
+| sc_07 | 0 | Önce: seed'de "booked" görünen lead atlanıyordu → düzeltildi. g3'te bu lead'e satış denendi; müşteri ilk turda "sorularıma cevap alamıyorum" deyip reddetti → şikâyetli ilk "hayır"da tek seferlik doğrudan cevap + teklif |
+| sc_08 | 0 | Ajan yalnızca Türkçe kullandı → açılışta iki dilli not; karışık dil yazan müşteriye son cümlenin diliyle cevap |
+
+Bu oturumda düzeltilen diğer gerçek-sandbox uyumsuzlukları:
+- Olay metni `message.text` altında iç içe geliyor.
+- Lead konumu `location.*` altında; izin ve aşama bilgisi run state'ten geliyor.
+- `/campaigns` cevabındaki bilet alanı farklı adla geliyor.
+- Sıfırlama öncesi run'da sesli görüşme `PERSONA_NOT_FOUND` veriyordu.
+- Sandbox saati gerçek zamanlı; takip aralıkları dakikaya sıkıştırıldı.
+- Matchmaking slot kimliği farklı adla geliyor.
+- `Ctrl+C` ile durdurulan koşular deneyim havuzuna aktarılmıyordu.

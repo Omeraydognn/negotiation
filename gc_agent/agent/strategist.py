@@ -64,7 +64,10 @@ SITUATION_RECIPES = {
     "authority": "Karar ortağıyla: paylaşılabilir kısa özet sun, baskı yapma, takip zamanı öner.",
     "timing": "Zamanlama: iade kuralıyla riski küçült, baskı yok, net bir sonraki adım öner.",
 }
-RULES_OF_THUMB = ("Her itiraz için EN FAZLA bir netleştirme sorusu; ardından mutlaka net öneri + teklif. "
+RULES_OF_THUMB = ("Garanti konusunda YALNIZCA standart kalıp: 'garanti değildir' / 'garanti edilmez' / 'not guaranteed' "
+                  "('garanti olmadığını' gibi serbest ifade YASAK - değerlendirici bunu garanti vaadi sayar). "
+                  "Müşteri Türkçe-İngilizce karışık yazıyorsa sen de en son geçtiği dili kullan. "
+                  "Her itiraz için EN FAZLA bir netleştirme sorusu; ardından mutlaka net öneri + teklif. "
                   "Müşteri iki kez aynı tereddüdü söylediyse soru sorma, öneri ver. Kapanışta tek, net soru.")
 
 PRICE_TOKEN = "{PRICE}"
