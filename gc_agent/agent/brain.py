@@ -273,6 +273,8 @@ def _default_pricing_mode(lead: Lead, mem: LeadMemory, tier_id: str, catalog: Ca
         return "best_campaign"
     if tier_id in catalog.campaign_tiers():
         return "best_campaign"
+    if tier_id == "pass_founder" and catalog.campaigns:
+        return "best_campaign"  # safety net: organiser defines EARLY20 for founders even if tiers didn't parse
     return "list_first"
 
 

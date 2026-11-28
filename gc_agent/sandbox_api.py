@@ -226,6 +226,42 @@ def merge_lead(base: Lead, detail: Lead) -> Lead:
     return base.model_copy(update={**upd, "extra": extra})
 
 
+def _campaign_tiers(c: dict) -> list[str]:
+    """Tier ids a campaign applies to, tolerant of the real schema's naming (tiers / tier_ids /
+    tier_id / applies_to / eligible_tiers / conditions.tiers, as strings or objects)."""
+    vals: list[Any] = []
+    for key in ("tiers", "tier_ids", "tier_id", "eligible_tiers", "applies_to", "applicable_tiers", "ticket_types"):
+        v = c.get(key)
+        if v:
+            vals.append(v)
+    for nest in ("conditions", "rules", "eligibility", "scope"):
+        n = c.get(nest)
+        if isinstance(n, dict):
+            for key in ("tiers", "tier_ids", "tier_id", "eligible_tiers", "applies_to"):
+                if n.get(key):
+                    vals.append(n[key])
+    out: list[str] = []
+
+    def _add(x: Any) -> None:
+        if isinstance(x, str) and x.startswith("pass_"):
+            out.append(x)
+        elif isinstance(x, dict):
+            _add(x.get("tier_id") or x.get("id") or x.get("code"))
+            if isinstance(x.get("tiers"), list):
+                for y in x["tiers"]:
+                    _add(y)
+        elif isinstance(x, (list, tuple)):
+            for y in x:
+                _add(y)
+    for v in vals:
+        _add(v)
+    if not out:  # last resort: the campaign text names the tier ("Early Founder", "US Founder Welcome")
+        blob = " ".join(str(c.get(k) or "") for k in ("name", "description", "code")).lower()
+        if "founder" in blob:
+            out.append("pass_founder")
+    return sorted(set(out))
+
+
 def parse_quote(raw: dict) -> Quote:
     return Quote(
         quote_id=raw["quote_id"], lead_id=raw.get("lead_id", ""), ticket_code=raw.get("tier_id", ""),
@@ -382,7 +418,7 @@ class SandboxAPI:
         res = self._request("GET", "/campaigns")
         out = []
         for c in res.get("data", res if isinstance(res, list) else []):
-            out.append(Campaign(code=c.get("code"), name=c.get("name", ""), tiers=list(c.get("tiers") or c.get("tier_ids") or []),
+            out.append(Campaign(code=c.get("code"), name=c.get("name", ""), tiers=_campaign_tiers(c),
                                 countries=list(c.get("countries") or c.get("residence") or []),
                                 discount_percent=c.get("discount_percent"), discount_usd=c.get("discount_usd"),
                                 valid_from=_dt(c.get("valid_from")), valid_to=_dt(c.get("valid_to")),
