@@ -274,7 +274,8 @@ class RuleBrain:
 
     def _attach_cards(self, d: Decision, *, channel: Channel | None = None,
                       extra_situations: list[str] | None = None,
-                      buyer_style: str | None = None) -> Decision:
+                      buyer_style: str | None = None,
+                      query: str = "") -> Decision:
         sits = list(STRATEGY_SITUATIONS.get(d.strategy, ["any"]))
         if extra_situations:
             for s in extra_situations:
@@ -282,14 +283,18 @@ class RuleBrain:
                     sits.append(s)
         if buyer_style and buyer_style not in sits:
             sits.append(buyer_style)
-        bundle = self.cards.retrieve(sits, channel=channel, limit=4)
+        # Only run BM25 excerpt search when query text is present to keep 1,000-persona sweeps fast
+        bundle = self.cards.retrieve(sits, channel=channel, query=query, limit=4,
+                                     excerpt_limit=(2 if query else 0))
         d.meta["situations"] = sits
         d.meta["pricing_mode"] = d.pricing_mode
         d.meta["buyer_style"] = buyer_style
         d.meta["card_ids"] = bundle.card_ids
         d.meta["card_titles"] = bundle.card_titles
         d.meta["card_do"] = bundle.do_list()
+        d.meta["card_why"] = bundle.why_list()
         d.meta["card_avoid"] = bundle.avoid_list()
+        d.meta["research_excerpts"] = list(bundle.excerpts)
         return d
 
     # ----------------------------------------------------------- texts
@@ -407,7 +412,8 @@ class RuleBrain:
             extra.append("discount_request")
         if obs.silence_hesitation:
             extra.append("silence")
-        return self._attach_cards(d, channel=obs.channel, extra_situations=extra, buyer_style=mem.buyer_style)
+        return self._attach_cards(d, channel=obs.channel, extra_situations=extra,
+                                  buyer_style=mem.buyer_style, query=obs.text)
 
     def _decide_reply_inner(self, lead: Lead, mem: LeadMemory, obs: Observation, sim_day: int,
                             active: Quote | None) -> Decision:

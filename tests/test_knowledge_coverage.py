@@ -93,3 +93,17 @@ def test_retriever_and_orchestrator_audit_card_ids():
     decisions = store.audit_entries(out["run_id"], lead_id="lead_001", kind="decision")
     assert decisions
     assert any(d["data"].get("card_ids") for d in decisions)
+
+
+def test_bm25_corpus_excerpts_and_master_playbook_present():
+    from gc_agent.agent.llm_brain import AGENTS_MD_PATH, PLAYBOOK_PATH, load_master_playbook
+    from gc_agent.knowledge.retriever import CorpusBM25, sanitize_research_excerpt
+
+    assert PLAYBOOK_PATH.exists() and len(load_master_playbook()) > 5000
+    assert AGENTS_MD_PATH.exists() and len(AGENTS_MD_PATH.read_text(encoding="utf-8")) > 5000
+
+    bm25 = CorpusBM25.default()
+    hits = bm25.search("indirim istemeyen müşteride sessizlik ve fiyat çapası", limit=3)
+    assert len(hits) == 3
+    masked = sanitize_research_excerpt("Örnek 799.800 TL teklif ve %18 artış sağlandı.")
+    assert "799.800" not in masked and "%18" not in masked and "[örnek-rakam]" in masked

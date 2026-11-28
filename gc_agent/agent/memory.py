@@ -40,6 +40,7 @@ class LeadMemory:
     discount_granted: bool = False
     lowball_seen: int = 0
     buyer_style: str | None = None
+    recent_turns: list[str] = field(default_factory=list)
     language: str | None = None
 
     @staticmethod

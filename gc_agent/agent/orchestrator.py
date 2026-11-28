@@ -262,6 +262,7 @@ class Orchestrator:
         mem.unanswered = 0
         mem.turns += 1
         mem.channel = channel.value
+        mem.recent_turns = (mem.recent_turns + [f"[{channel.value}|customer] {text[:240]}"])[-6:]
         obs = observe(text, channel)
         self.store.audit(self.ctx.run_id, "observe", {"channel": channel.value, "text": text, **obs.as_dict()},
                          lead_id=lead.lead_id)
@@ -523,6 +524,7 @@ class Orchestrator:
             mem.stage = d.next_stage
         if not text:
             return None
+        mem.recent_turns = (mem.recent_turns + [f"[{channel.value}|agent] {text[:240]}"])[-6:]
         mem.save_into(lead)
         result = self._send(lead, channel, text, call_id, proactive=proactive, end_call=d.end_conversation)
         mem.__dict__.update(LeadMemory.of(lead).__dict__)

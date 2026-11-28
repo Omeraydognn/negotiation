@@ -196,8 +196,9 @@ def _print(out: dict | list) -> None:
     print(json.dumps(clean, indent=2, ensure_ascii=False))
 
 
-def run_llm_check() -> dict:
-    """Live smoke check of `LLMBrain` (Codex CLI -> Ollama -> RuleBrain + Guardrails) on a mock lead."""
+def run_llm_check(both: bool = False) -> dict:
+    """Live smoke check of `LLMBrain` (Codex CLI & Ollama `gc-sales-pro` + 10-book Playbook + Guardrails)."""
+    from dataclasses import replace
     from gc_agent.agent.understanding import observe
     from gc_agent.domain.models import Channel
     settings = get_settings()
@@ -206,22 +207,32 @@ def run_llm_check() -> dict:
     api = SandboxAPI("http://testserver/api/v1", "sbx_team_check", http=http, sleep=lambda _: None, is_mock=True)
     cat = Catalog.build(api.tickets(), api.policies(), api.event_info(), api.campaigns())
     lead = next(l for l in api.leads() if l.lead_id == "lead_004")  # Amsterdam founder, travel objection
-    brain = LLMBrain(cat, settings=settings)
-    mem = LeadMemory(goals=["investors"], discovery_asked=True)
-    obs = observe("Uçak ve otel bilete dahil mi, İstanbul'a gelmeye değer mi?", Channel.WHATSAPP)
-    decision = brain.decide_reply(lead, mem, obs, sim_day=0, active=None)
-    q = api.quote("lead_004", decision.ticket or "pass_founder", step=1)
-    reply_text = decision.compose(q) if decision.compose else (decision.text or "")
-    return {
-        "configured_llm_mode": settings.llm_mode,
-        "llm_used": decision.meta.get("llm_used", False),
-        "llm_backend": decision.meta.get("llm_backend"),
-        "llm_fallback": decision.meta.get("llm_fallback"),
-        "pricing_mode": decision.pricing_mode,
-        "quoted_usd": q.amount,
-        "cards_applied": decision.meta.get("card_titles", []),
-        "agent_reply": reply_text,
-    }
+
+    modes = ["codex", "ollama"] if both else [settings.llm_mode]
+    outputs = {}
+    for m in modes:
+        st = replace(settings, llm_mode=m)
+        brain = LLMBrain(cat, settings=st)
+        mem = LeadMemory(
+            goals=["investors"], discovery_asked=True,
+            recent_turns=["[whatsapp|agent] Merhaba Can, Amsterdam ekosisteminden kurucularla İstanbul'da buluşuyoruz. Öncelikli hedefiniz nedir?",
+                          "[whatsapp|customer] Yatırımcılarla tanışmak istiyorum ama uçak ve otel masrafı düşündürüyor."],
+        )
+        obs = observe("Uçak ve otel bilete dahil mi, İstanbul'a gelmeye gerçekten değer mi?", Channel.WHATSAPP)
+        decision = brain.decide_reply(lead, mem, obs, sim_day=0, active=None)
+        q = api.quote("lead_004", decision.ticket or "pass_founder", step=1)
+        reply_text = decision.compose(q) if decision.compose else (decision.text or "")
+        outputs[m] = {
+            "llm_used": decision.meta.get("llm_used", False),
+            "llm_backend": decision.meta.get("llm_backend"),
+            "llm_fallback": decision.meta.get("llm_fallback"),
+            "pricing_mode": decision.pricing_mode,
+            "quoted_usd": q.amount,
+            "cards_applied": decision.meta.get("card_titles", []),
+            "research_excerpts_count": len(decision.meta.get("research_excerpts", [])),
+            "agent_reply": reply_text,
+        }
+    return outputs if both else next(iter(outputs.values()))
 
 
 def main() -> None:
@@ -238,7 +249,8 @@ def main() -> None:
     tr.add_argument("--personas", type=int, default=1000)
     tr.add_argument("--seed", type=int, default=1001)
     tr.add_argument("--no-rehearse", action="store_true")
-    sub.add_parser("llm-check")
+    lc = sub.add_parser("llm-check")
+    lc.add_argument("--both", action="store_true", help="Test both Codex and Ollama gc-sales-pro live")
     rp = sub.add_parser("real")
     rp.add_argument("--confirm-real", action="store_true")
     rp.add_argument("--evaluate", action="store_true")
@@ -251,7 +263,7 @@ def main() -> None:
     elif args.cmd == "learn":
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
     elif args.cmd == "llm-check":
-        _print(run_llm_check())
+        _print(run_llm_check(both=args.both))
     else:
         lids = {x.strip() for x in args.leads.split(",") if x.strip()} or None
         _print(run_real(args.note, args.confirm_real, evaluate=args.evaluate,

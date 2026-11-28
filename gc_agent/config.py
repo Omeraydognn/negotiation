@@ -27,7 +27,7 @@ class Settings:
     llm_model_main: str = field(default_factory=lambda: os.getenv("LLM_MODEL_MAIN", "gpt-4.1"))
     llm_model_fast: str = field(default_factory=lambda: os.getenv("LLM_MODEL_FAST", "gpt-4.1-mini"))
     ollama_base_url: str = field(default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"))
-    ollama_model: str = field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "qwen2.5:14b"))
+    ollama_model: str = field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "gc-sales-pro"))
     codex_timeout_seconds: float = field(default_factory=lambda: float(os.getenv("CODEX_TIMEOUT_SECONDS", "25")))
     db_path: Path = field(default_factory=lambda: PROJECT_ROOT / os.getenv("DB_PATH", "data/agent.db"))
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 _NEGATION = re.compile(
     r"\b(değil|değildir|olmadığ\w*|edilmez|edilemez|edilmiyor|etmiyoruz|edem\w*|"
     r"verem\w*|vermiyoruz|sunam\w*|sunmuyoruz|sağlanmaz|sağlamıyoruz|sağlayam\w*|yapam\w*|"
-    r"hariç\w*|yok|olmaz|"
+    r"hariç\w*|yok\w*|olmaz|"
     r"not|no|never|cannot|can't|isn't|aren't|won't|doesn't|don't|without|exclud\w*)\b",
     re.IGNORECASE,
 )
