@@ -146,7 +146,22 @@ class Orchestrator:
                 self._init_lead(lead)
         if self.preflight:
             self._preflight_all()
+        if resume and not self.api.is_mock and now:
+            self._clamp_followups(now)
         return run_id
+
+    def _clamp_followups(self, now: datetime) -> None:
+        """On resume, follow-ups that an older build scheduled in real hours/days are pulled into the
+        compressed real-clock schedule so the resumed run actually follows up."""
+        limit = now + self._gap(1)
+        for lead in self.leads.values():
+            mem = LeadMemory.of(lead)
+            if mem.stage in ("won", "declined", "dnc") or not mem.next_contact_at:
+                continue
+            if datetime.fromisoformat(mem.next_contact_at) > limit:
+                mem.next_contact_at = (now + self._post_voice_gap()).isoformat()
+                mem.save_into(lead)
+                self.store.upsert_lead(self.ctx.run_id, lead)
 
     def _preflight_all(self) -> None:
         """Dossier + dozens of twin rehearsals per lead BEFORE the first message (planner.py)."""
@@ -470,7 +485,7 @@ class Orchestrator:
             if decision.next_stage == "declined":
                 mem.stage = "declined"
             elif self.ctx.now:
-                mem.next_contact_at = (self.ctx.now + timedelta(hours=2)).isoformat()
+                mem.next_contact_at = (self.ctx.now + self._post_voice_gap()).isoformat()
             self._save(lead, mem)
             return None
 
@@ -556,7 +571,7 @@ class Orchestrator:
                     mem.tried_channels.append(channel.value)
             if mem.preferred_followup and channel == Channel.VOICE:
                 # Post-voice WhatsApp follow-up within 2 hours (sc_13)
-                mem.next_contact_at = (now + timedelta(hours=2)).isoformat()
+                mem.next_contact_at = (now + self._post_voice_gap()).isoformat()
             else:
                 gap = FOLLOWUP_GAPS_DAYS[min(mem.proactive_contacts, len(FOLLOWUP_GAPS_DAYS) - 1)]
                 mem.next_contact_at = (now + self._gap(gap if result and result.sent else 1)).isoformat()
@@ -570,6 +585,14 @@ class Orchestrator:
             return timedelta(days=days)
         import os
         return timedelta(minutes=days * float(os.getenv("GC_REAL_DAY_MINUTES", "20")))
+
+    def _post_voice_gap(self) -> timedelta:
+        """Post-call WhatsApp follow-up (sc_13). 2 h of campaign time; on a real-time sandbox clock a few
+        real minutes so the hand-off actually happens inside the run."""
+        if self.api.is_mock:
+            return timedelta(hours=2)
+        import os
+        return timedelta(minutes=float(os.getenv("GC_REAL_POST_VOICE_MINUTES", "5")))
 
     def _pick_channel(self, lead: Lead, mem: LeadMemory) -> Channel | None:
         allowed = lead.consent.allowed_channels()
