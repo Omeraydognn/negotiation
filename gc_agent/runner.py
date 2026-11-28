@@ -28,7 +28,7 @@ from gc_agent.agent.orchestrator import Orchestrator
 from gc_agent.agent.rehearsal import RehearsalBrain
 from gc_agent.config import PROJECT_ROOT, Settings, get_settings
 from gc_agent.mock_sandbox.app import create_app
-from gc_agent.sandbox_api import SandboxAPI
+from gc_agent.sandbox_api import ApiError, SandboxAPI
 from gc_agent.store.db import Store
 
 
@@ -236,11 +236,18 @@ def run_real_check() -> dict:
     me = api.me()
     cur = api.current_run()
     raw_list = api.raw_leads(limit=2)
-    raw_detail = api._request("GET", f"/leads/{raw_list[0].get('lead_id')}") if raw_list else None
     out_dir = PROJECT_ROOT / "data" / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "real_lead_schema.json").write_text(
-        json.dumps({"list_item": raw_list[:1], "detail": raw_detail}, ensure_ascii=False, indent=1))
+    dump_path = out_dir / "real_lead_schema.json"
+    dump: dict = {"list_item": raw_list[:1], "detail": None}
+    dump_path.write_text(json.dumps(dump, ensure_ascii=False, indent=1))
+    first_id = (raw_list[0].get("lead_id") or raw_list[0].get("id")) if raw_list else None
+    if first_id:
+        try:
+            dump["detail"] = api._request("GET", f"/leads/{first_id}")
+        except ApiError as exc:
+            dump["detail_error"] = f"{exc.status} {exc.code}: {exc.message}"
+        dump_path.write_text(json.dumps(dump, ensure_ascii=False, indent=1))
     leads = api.leads(enrich=True)
     missing = {f: [l.lead_id for l in leads if getattr(l, f) in (None, "")]
                for f in ("market", "city", "timezone", "budget_usd", "key_objection", "deal_stage")}
@@ -249,7 +256,7 @@ def run_real_check() -> dict:
             "markets": dict(Counter((l.market or "?") for l in leads)),
             "missing_fields": {k: (len(v), v[:5]) for k, v in missing.items()},
             "sample_lead": {k: v for k, v in leads[0].model_dump(mode="json").items() if k != "extra"} if leads else None,
-            "schema_dump": str(out_dir / "real_lead_schema.json"),
+            "schema_dump": str(dump_path),
             "api_requests_used": api.request_count}
 
 
