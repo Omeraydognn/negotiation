@@ -102,3 +102,8 @@ Bu oturumda düzeltilen diğer gerçek-sandbox uyumsuzlukları:
 - Sandbox saati gerçek zamanlı; takip aralıkları dakikaya sıkıştırıldı.
 - Matchmaking slot kimliği farklı adla geliyor.
 - `Ctrl+C` ile durdurulan koşular deneyim havuzuna aktarılmıyordu.
+
+| Koşu | Geçen | Politika uyumu | Teklif doğruluğu | Not |
+|---|---|---|---|---|
+| g3 (temiz) | 7/10 | %90 | %100 | sc_03 denetleyici bulgusu, sc_07, sc_08 |
+| **g4 (temiz)** | **8/10** | **%100** | **%100** | sc_03 düzeldi (standart garanti kalıbı). sc_07: persona satın almadı ("I am all set"); sc_08: persona hiç İngilizce konuşmadı, ajan Türkçe kaldı |
