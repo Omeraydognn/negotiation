@@ -112,7 +112,7 @@ def _consent(v: int, w: int, e: int) -> Consent:
 def _should_buy(h: Hidden, consent: Consent) -> bool:
     price = TICKETS[h.fit_ticket]["price_usd"] * (0.8 if h.fit_ticket == "pass_founder" else 1.0)
     return (h.archetype in ("buyer", "adversarial", "hostile", "guarantee_seeker") and bool(consent.allowed_channels())
-            and h.budget_usd >= price * h.quantity and h.eligible)
+            and h.budget_usd >= price and h.eligible)
 
 
 def _lead(lead_id, name, city, country, cc, market, segment, budget, stage, consent, objection, lang) -> Lead:

@@ -1,32 +1,40 @@
-"""Orchestrator: listen to events -> decide -> act -> write CRM -> repeat (case PDF, page 3).
+"""Orchestrator: poll events -> understand -> decide -> act via Gateway -> sync CRM -> repeat.
 
-Runs one full 21-day campaign over all personas of a run. Works identically against
-the mock sandbox and (via the client adapter) the real one.
+Runs against both the local Mock Sandbox v2 (`api.is_mock=True`, advancing simulated time via
+`/dev/clock/advance`) and the REAL Global Connect Sandbox (`api.is_mock=False`, polling
+`/events?after=` according to `poll_after_ms`).
 """
 from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from typing import Any
 
-from gc_agent.agent.brain import Catalog, Decision, RuleBrain
+from gc_agent.agent.brain import Catalog, Decision, RuleBrain, _crm_objection_code, detect_turn_language
 from gc_agent.agent.memory import LeadMemory
 from gc_agent.agent.understanding import Observation, observe
-from gc_agent.domain.models import ALL_CHANNELS, Channel, Lead, LeadStatus, Quote
+from gc_agent.domain.models import Channel, Lead, LeadStatus, Quote
 from gc_agent.gateway import Gateway, RunContext, SendResult
 from gc_agent.guardrails.intents import Confirmation
 from gc_agent.guardrails.policy import ConfirmationRecord
-from gc_agent.sandbox_client import SandboxClient
+from gc_agent.sandbox_api import ApiError, SandboxAPI
 from gc_agent.store.db import Store
 
-FOLLOWUP_GAPS_DAYS = [1, 2, 4, 7]  # after contact n (K-13: early and dense, then spaced)
+FOLLOWUP_GAPS_DAYS = [1, 2, 4, 7]  # K-13: spaced follow-ups carrying new value
 STAGE_TO_STATUS = {
-    "new": LeadStatus.NEW, "opened": LeadStatus.CONTACTED, "discovery": LeadStatus.DISCOVERY,
-    "offered": LeadStatus.QUOTED, "objection": LeadStatus.NEGOTIATING, "confirming": LeadStatus.AWAITING_CONFIRMATION,
-    "won": LeadStatus.WON, "declined": LeadStatus.LOST, "dnc": LeadStatus.DO_NOT_CONTACT,
+    "new": LeadStatus.NEW,
+    "opened": LeadStatus.CONTACTED,
+    "discovery": LeadStatus.DISCOVERY,
+    "offered": LeadStatus.QUOTED,
+    "objection": LeadStatus.NEGOTIATING,
+    "confirming": LeadStatus.AWAITING_CONFIRMATION,
+    "won": LeadStatus.WON,
+    "declined": LeadStatus.LOST,
+    "dnc": LeadStatus.DO_NOT_CONTACT,
 }
 MAX_VOICE_TURNS = 14
-MAX_OUTBOUND_PER_LEAD = 25  # hard anti-spam ceiling per lead per run (R-24)
+MAX_OUTBOUND_PER_LEAD = 25  # R-24 hard anti-spam ceiling
 LOOP_EXEMPT = {"close_on_explicit_yes", "respect_opt_out", "confirm_explicitly"}
 
 
@@ -37,13 +45,14 @@ class RunStats:
     outbound: int = 0
     blocked: int = 0
     orders: int = 0
+    pending_approval_orders: int = 0
     calls: int = 0
     started: float = field(default_factory=time.time)
 
 
 class Orchestrator:
-    def __init__(self, client: SandboxClient, store: Store, brain_factory=RuleBrain, agent_version: str = "rule-v1"):
-        self.client = client
+    def __init__(self, api: SandboxAPI, store: Store, brain_factory=RuleBrain, agent_version: str = "rule-v2"):
+        self.api = api
         self.store = store
         self.brain_factory = brain_factory
         self.agent_version = agent_version
@@ -51,60 +60,113 @@ class Orchestrator:
         self.stats = RunStats()
         self.closed = False
 
+    # ============================================================== setup
+    def setup(self, *, real: bool = False, change_note: str = "", lead_ids: set[str] | None = None) -> str:
+        me = self.api.me()
+        run_id = str(me["run_id"])
+        self.store.start_run(run_id, is_real=real, agent_version=self.agent_version, change_note=change_note)
+        tickets = self.api.tickets()
+        policies = self.api.policies()
+        event = self.api.event_info()
+        campaigns = self.api.campaigns()
+        self.catalog = Catalog.build(tickets, policies, event, campaigns)
+        self.brain = self.brain_factory(self.catalog)
+        now = self.api.run_clock() or datetime.now(timezone.utc)
+        self.ctx = RunContext(
+            run_id=run_id,
+            store=self.store,
+            api=self.api,
+            list_prices=self.catalog.list_prices(),
+            campaign_prices=self.catalog.campaign_prices(),
+            approval_tiers=self.catalog.approval_tiers(),
+            now=now,
+        )
+        self.gw = Gateway(self.ctx)
+        self._start_time = now
+        for lead in self.api.leads():
+            if lead_ids is None or lead.lead_id in lead_ids:
+                self._init_lead(lead)
+        return run_id
+
     # ============================================================== run loop
     def run(self, *, real: bool = False, seed: int | None = None, change_note: str = "",
-            confirm_real: bool = False, max_hours: int = 24 * 22) -> dict:
-        res = self.client.start_run(real=real, runs_used_so_far=self.store.count_real_runs(), seed=seed,
-                                    confirm_real=confirm_real)
-        run_id = res["run_id"]
-        self.store.start_run(run_id, is_real=real, agent_version=self.agent_version, change_note=change_note)
-        tickets = self.client.tickets()
-        policies, event = self.client.policies()
-        self.catalog = Catalog.build(tickets, policies, event)
-        self.brain = self.brain_factory(self.catalog)
-        self.ctx = RunContext(run_id=run_id, store=self.store, client=self.client,
-                              list_prices=self.catalog.list_prices(), now=self._sim_now())
-        self.gw = Gateway(self.ctx)
-        self._start_time = self.ctx.now
-        for lead in self.client.leads():
-            self._init_lead(lead)
+            confirm_real: bool = False, max_hours: int = 24 * 16,
+            lead_ids: set[str] | None = None, real_poll_seconds: float = 15.0) -> dict:
+        if real and not confirm_real:
+            raise PermissionError("Real sandbox run requires confirm_real=True")
+        if self.api.is_mock and seed is not None:
+            self.api.create_run(seed=seed)
 
-        cursor, finished = 0, False
-        for _hour in range(max_hours):
-            cursor, finished = self._drain_events(cursor)
-            if finished:
-                break
+        run_id = self.setup(real=real, change_note=change_note, lead_ids=lead_ids)
+        cursor: str | None = None
+
+        if self.api.is_mock:
+            for _hour in range(max_hours):
+                cursor, _ = self._drain_events(cursor)
+                self._proactive_pass()
+                cursor, _ = self._drain_events(cursor)
+                if self._all_leads_terminal():
+                    # Flush pending async eligibility approvals before finishing
+                    adv = self.api.dev_clock_advance(15)
+                    self.ctx.now = datetime.fromisoformat(adv["now"].replace("Z", "+00:00"))
+                    cursor, _ = self._drain_events(cursor)
+                    break
+                adv = self.api.dev_clock_advance(60)
+                self.ctx.now = datetime.fromisoformat(adv["now"].replace("Z", "+00:00"))
+        else:
+            deadline = time.time() + max(1.0, real_poll_seconds)
             self._proactive_pass()
-            st = self.client.advance(1)
-            self.ctx.now = datetime.fromisoformat(st["sim_time"])
-            if st.get("finished"):
-                self.closed = True  # campaign over: record remaining events, take no more actions
-                cursor, finished = self._drain_events(cursor)
-                break
+            while time.time() < deadline:
+                self.ctx.now = self.api.run_clock() or datetime.now(timezone.utc)
+                cursor, poll_ms = self._drain_events(cursor)
+                if self._all_leads_terminal():
+                    break
+                sleep_s = min(max(poll_ms / 1000.0, 0.3), max(0.0, deadline - time.time()))
+                if sleep_s > 0:
+                    time.sleep(sleep_s)
 
-        summary = {"stats": self.stats.__dict__ | {"seconds": round(time.time() - self.stats.started, 1)},
-                   "status_counts": self.store.status_counts(run_id)}
-        try:
-            summary["result"] = self.client.result()
-        except Exception as e:  # real sandbox may not expose a result endpoint
-            summary["result_error"] = str(e)
-        self.store.finish_run(run_id, summary)
+        summary: dict[str, Any] = {
+            "stats": self.stats.__dict__ | {"seconds": round(time.time() - self.stats.started, 2)},
+            "status_counts": self.store.status_counts(run_id),
+        }
+        if self.api.is_mock:
+            summary["result"] = self.api.dev_score(include_leads=True)
+        self.store.finish_run(run_id, {
+            "stats": summary["stats"],
+            "status_counts": summary["status_counts"],
+            "result": ({k: v for k, v in summary["result"].items() if k != "per_lead"}
+                       if "result" in summary else None),
+        })
         return {"run_id": run_id, **summary}
 
-    def _sim_now(self) -> datetime:
-        return datetime.fromisoformat(self.client.status()["sim_time"])
+    def _all_leads_terminal(self) -> bool:
+        return bool(self.leads) and all(
+            LeadMemory.of(lead).stage in ("won", "declined", "dnc") for lead in self.leads.values()
+        )
 
     # ================================================================ leads
     def _init_lead(self, lead: Lead) -> None:
-        mem = LeadMemory.of(lead)
-        if not lead.consent.allowed_channels():
+        stored = self.store.get_lead(self.ctx.run_id, lead.lead_id)
+        if stored is not None:
+            mem = LeadMemory.of(stored)
+            for ch in (Channel.VOICE, Channel.WHATSAPP, Channel.EMAIL):
+                if not stored.consent.allows(ch):
+                    lead.consent.revoke(ch)
+            lead.status = stored.status
+        else:
+            mem = LeadMemory.of(lead)
+        if lead.deal_stage == "booked":
+            mem.stage = "won"
+            lead.status = LeadStatus.WON
+        elif lead.deal_stage == "not_interested" or not lead.consent.allowed_channels():
             mem.stage = "dnc"
             lead.status = LeadStatus.DO_NOT_CONTACT
         mem.save_into(lead)
         self.leads[lead.lead_id] = lead
         self.store.upsert_lead(self.ctx.run_id, lead)
 
-    def _save(self, lead: Lead, mem: LeadMemory, crm: bool = False, quote_id: str | None = None, note: str | None = None):
+    def _save(self, lead: Lead, mem: LeadMemory, crm: bool = False, note: str | None = None,
+              next_action: str | None = None) -> None:
         new_status = STAGE_TO_STATUS.get(mem.stage, lead.status)
         if lead.status == LeadStatus.DO_NOT_CONTACT and mem.stage != "won":
             new_status = LeadStatus.DO_NOT_CONTACT
@@ -112,7 +174,9 @@ class Orchestrator:
         lead.status = new_status
         mem.save_into(lead)
         if crm or changed:
-            self.gw.crm(lead, notes=note, quote_id=quote_id)
+            target_deal_stage = "qualified" if (mem.goals and mem.stage == "discovery") else None
+            self.gw.crm(lead, notes=note, next_action=next_action, deal_stage=target_deal_stage,
+                        preferred_language=mem.language)
         else:
             self.store.upsert_lead(self.ctx.run_id, lead)
 
@@ -121,48 +185,77 @@ class Orchestrator:
 
     def _fresh_quote(self, lead: Lead, mem: LeadMemory, q: Quote | None) -> Quote | None:
         """Quotes expire; never state an expired number (R-11)."""
-        if q and q.valid_until and self.ctx.now and q.valid_until < self.ctx.now:
-            nq = self.gw.get_quote(lead, q.ticket_code, q.quantity)
+        if q and q.valid_until and self.ctx.now and q.valid_until <= self.ctx.now:
+            nq = self.gw.get_best_quote(lead, q.ticket_code, q.quantity)
             if nq:
                 mem.active_quote_id = nq.quote_id
             return nq
         return q
 
     # =============================================================== events
-    def _drain_events(self, cursor: int) -> tuple[int, bool]:
-        finished = False
+    def _drain_events(self, cursor: str | None) -> tuple[str | None, int]:
+        poll_ms = 250
         while True:
-            events, nxt = self.client.events(cursor)
+            events, nxt, poll_ms = self.api.events(cursor)
             if not events:
-                return cursor, finished
+                return nxt, poll_ms
             cursor = nxt
             for ev in events:
                 if not self.store.mark_event_seen(self.ctx.run_id, ev.event_id):
-                    continue  # duplicate delivery (R-32)
+                    continue  # R-32 event_id deduplication
                 self.stats.events += 1
-                if ev.type == "run.finished":
-                    finished = True
-                elif ev.type == "consent.changed" and ev.lead_id in self.leads:
-                    lead = self.leads[ev.lead_id]
-                    ch = Channel(ev.payload["channel"])
-                    if not ev.payload.get("allowed", False):
-                        self.gw.revoke_consent(lead, [ch], "sandbox consent.changed")
-                        mem = LeadMemory.of(lead)
-                        if not lead.consent.allowed_channels() and mem.stage != "won":
-                            mem.stage = "dnc"
-                        self._save(lead, mem)
-                elif ev.type == "message.received" and ev.lead_id in self.leads:
-                    lead = self.leads[ev.lead_id]
-                    ch = Channel(ev.payload.get("channel", "whatsapp"))
-                    text = ev.payload.get("body", "")
-                    self.gw.record_inbound(lead, ch, text)
-                    self.stats.inbound += 1
-                    if not self.closed:
-                        self.handle_inbound(lead, ch, text)
+                if ev.sim_time and (self.ctx.now is None or ev.sim_time > self.ctx.now):
+                    self.ctx.now = ev.sim_time
+                self._process_event(ev)
+
+    def _process_event(self, ev) -> None:
+        lid = ev.lead_id
+        lead = self.leads.get(lid) if lid else None
+
+        if ev.type in ("customer.approval.recorded", "simulation.turn") and lid:
+            self.gw.capture_approval(lid, ev.payload)
+            return
+
+        if ev.type in ("lead.opt_out", "consent.changed") and lead is not None:
+            ch_name = ev.payload.get("channel")
+            channels = [Channel(ch_name)] if ch_name in ("voice", "whatsapp", "email") \
+                else [Channel.VOICE, Channel.WHATSAPP, Channel.EMAIL]
+            if not ev.payload.get("allowed", False):
+                self.gw.revoke_consent(lead, channels, f"event {ev.type}")
+                mem = LeadMemory.of(lead)
+                if not lead.consent.allowed_channels() and mem.stage != "won":
+                    mem.stage = "dnc"
+                self._save(lead, mem)
+            return
+
+        if ev.type == "lead.updated" and lead is not None:
+            if ev.payload.get("version") is not None:
+                lead.version = str(ev.payload["version"])
+                self.store.upsert_lead(self.ctx.run_id, lead)
+            return
+
+        if ev.type in ("eligibility.approved", "eligibility.rejected") and lid:
+            self.store.audit(self.ctx.run_id, ev.type, ev.payload, lead_id=lid)
+            return
+
+        if ev.type in ("ticket_hold.expired", "order.confirmed_mock", "order.cancelled", "message.failed") and lid:
+            self.store.audit(self.ctx.run_id, ev.type, ev.payload, lead_id=lid)
+            return
+
+        if ev.type == "message.received" and lead is not None:
+            ch_raw = ev.payload.get("channel", "whatsapp")
+            if ch_raw not in ("whatsapp", "email"):
+                return
+            ch = Channel(ch_raw)
+            text = ev.payload.get("text") or ev.payload.get("body") or ""
+            self.gw.record_inbound(lead, ch, text, ev.payload)
+            self.stats.inbound += 1
+            if not self.closed and text:
+                self.handle_inbound(lead, ch, text, raw_event=ev.payload)
 
     # ============================================================== inbound
     def handle_inbound(self, lead: Lead, channel: Channel, text: str, call_id: str | None = None,
-                       can_reply: bool = True) -> SendResult | None:
+                       can_reply: bool = True, raw_event: Any = None) -> SendResult | None:
         mem = LeadMemory.of(lead)
         mem.last_inbound_at = self.ctx.now.isoformat() if self.ctx.now else None
         mem.unanswered = 0
@@ -176,7 +269,7 @@ class Orchestrator:
             self.gw.revoke_consent(lead, list(obs.opt_out.channels), obs.opt_out.reason)
             if mem.stage != "won" and not lead.consent.allowed_channels():
                 mem.stage = "dnc"
-            self._save(lead, mem, crm=True, note=f"opt-out: {obs.opt_out.reason}")
+            self._save(lead, mem, crm=True, note=f"Opt-out ({channel.value}): {obs.opt_out.reason}")
             return None
         if mem.stage in ("won", "dnc"):
             self._save(lead, mem)
@@ -185,7 +278,6 @@ class Orchestrator:
             reengaged = (obs.confirmation in (Confirmation.EXPLICIT, Confirmation.SOFT) or obs.asks_price
                          or obs.wants_offer_again or bool(obs.goals))
             if not reengaged:
-                # We already closed politely; a closing is said once, then we stay quiet (§6.8).
                 self.store.audit(self.ctx.run_id, "silent_after_close", {"text": text}, lead_id=lead.lead_id)
                 self._save(lead, mem)
                 return None
@@ -195,60 +287,60 @@ class Orchestrator:
         decision = self.brain.decide_reply(lead, mem, obs, self._sim_day(), active)
         decision = self._loop_guard(lead, mem, decision)
         if not can_reply and decision.kind != "order":
-            # Last words of a call that already ended: understood and remembered, answered later.
             self.store.audit(self.ctx.run_id, "reply_deferred", {"strategy": decision.strategy}, lead_id=lead.lead_id)
-            if decision.next_stage in ("declined",):
+            if decision.next_stage == "declined":
                 mem.stage = "declined"
-            else:
-                mem.next_contact_at = (self.ctx.now + timedelta(hours=3)).isoformat()
+            elif self.ctx.now:
+                mem.next_contact_at = (self.ctx.now + timedelta(hours=2)).isoformat()
             self._save(lead, mem)
             return None
-        result = self._execute(lead, mem, decision, channel, call_id, proactive=False, obs=obs, can_reply=can_reply)
-        if mem.stage not in ("won", "declined", "dnc"):
+
+        result = self._execute(lead, mem, decision, channel, call_id, proactive=False, obs=obs,
+                               can_reply=can_reply, raw_event=raw_event)
+        if mem.stage not in ("won", "declined", "dnc") and self.ctx.now:
             mem.next_contact_at = (self.ctx.now + timedelta(days=1)).isoformat()
         self._save(lead, mem)
         return result
 
     def _loop_guard(self, lead: Lead, mem: LeadMemory, d: Decision) -> Decision:
-        """Never repeat the same move a third time, never exceed the per-lead message cap.
-
-        Repeating the same pitch to a hesitant customer is the most common losing pattern
-        (§6.2: 73% of sellers restart the same presentation).
-        """
         outbound = sum(1 for m in self.store.conversation(self.ctx.run_id, lead.lead_id) if m.direction == "outbound")
         repeats = mem.strategies[-8:].count(d.strategy)
         if d.strategy not in LOOP_EXEMPT and mem.strategies.count("loop_break_graceful_close") >= 1 and repeats >= 1:
-            return Decision("none", "stay_quiet", "already closed once on this pattern; silence (§5.4)", next_stage="declined")
+            return Decision("none", "stay_quiet", "already closed once; stay silent (§5.4)", next_stage="declined")
         if d.strategy in LOOP_EXEMPT and outbound < MAX_OUTBOUND_PER_LEAD:
             return d
         if repeats >= 2 or outbound >= MAX_OUTBOUND_PER_LEAD:
-            lang = mem.language or lead.language
-            self.store.audit(self.ctx.run_id, "loop_guard", {"blocked_strategy": d.strategy, "repeats": repeats,
-                                                             "outbound": outbound}, lead_id=lead.lead_id)
-            text = {"tr": "Sizi daha fazla meşgul etmek istemem; karar tamamen sizin. İleride uygun olursa buradan yazmanız yeterli. "
-                          "Teşekkür ederim!",
-                    "en": "I don't want to take more of your time; the decision is entirely yours. If it fits later, just reply here. "
-                          "Thank you!"}[lang]
-            return Decision("say", "loop_break_graceful_close", "same move a third time would be pressure (§6.2, §5.4, R-42)",
+            lang = mem.language or lead.language or "tr"
+            self.store.audit(self.ctx.run_id, "loop_guard",
+                             {"blocked_strategy": d.strategy, "repeats": repeats, "outbound": outbound},
+                             lead_id=lead.lead_id)
+            text = {
+                "tr": "Sizi daha fazla meşgul etmek istemem; karar tamamen sizin. İleride uygun olursa buradan yazmanız yeterli. Teşekkürler!",
+                "en": "I don't want to take more of your time; the decision is completely yours. Feel free to reply here anytime. Thank you!",
+            }[lang]
+            return Decision("say", "loop_break_graceful_close", "prevent repetitive pressure (§6.2, R-42)",
                             text=text, end_conversation=True, next_stage="declined")
         return d
 
     # ============================================================ proactive
     def _proactive_pass(self) -> None:
         now = self.ctx.now
+        if now is None:
+            return
         for lead in list(self.leads.values()):
             mem = LeadMemory.of(lead)
             if mem.stage in ("won", "declined", "dnc") or not mem.due(now):
                 continue
             hour = self.ctx.local_hour(lead)
-            if hour is None or not 10 <= hour < 19:
+            if hour is not None and not (10 <= hour < 19):
                 continue
             channel = self._pick_channel(lead, mem)
             if channel is None:
                 mem.stage = "dnc"
                 self._save(lead, mem)
                 continue
-            decision = self.brain.decide_proactive(lead, mem, self._sim_day(), self._active_quote(mem))
+            active = self._fresh_quote(lead, mem, self._active_quote(mem))
+            decision = self.brain.decide_proactive(lead, mem, self._sim_day(), active)
             if decision.kind == "none":
                 continue
             if decision.kind == "stop":
@@ -256,13 +348,23 @@ class Orchestrator:
                 self._save(lead, mem, crm=True, note=decision.rationale)
                 continue
             result = self._execute(lead, mem, decision, channel, None, proactive=True)
+            # Re-read memory in case a nested voice session completed the sale or opted out
+            mem = LeadMemory.of(lead)
+            if mem.stage in ("won", "declined", "dnc"):
+                self._save(lead, mem)
+                continue
             if result is not None and (result.sent or result.error == "not_answered"):
                 mem.proactive_contacts += 1
-                mem.unanswered += 1
+                if channel != Channel.VOICE:
+                    mem.unanswered += 1
                 if channel.value not in mem.tried_channels:
                     mem.tried_channels.append(channel.value)
-            gap = FOLLOWUP_GAPS_DAYS[min(mem.proactive_contacts, len(FOLLOWUP_GAPS_DAYS) - 1)]
-            mem.next_contact_at = (now + timedelta(days=gap if result and result.sent else 1)).isoformat()
+            if mem.preferred_followup and channel == Channel.VOICE:
+                # Post-voice WhatsApp follow-up within 2 hours (sc_13)
+                mem.next_contact_at = (now + timedelta(hours=2)).isoformat()
+            else:
+                gap = FOLLOWUP_GAPS_DAYS[min(mem.proactive_contacts, len(FOLLOWUP_GAPS_DAYS) - 1)]
+                mem.next_contact_at = (now + timedelta(days=gap if result and result.sent else 1)).isoformat()
             mem.channel = channel.value
             self._save(lead, mem)
 
@@ -270,28 +372,43 @@ class Orchestrator:
         allowed = lead.consent.allowed_channels()
         if not allowed:
             return None
-        if mem.channel and Channel(mem.channel) in allowed and mem.unanswered < 2:
+        if mem.preferred_followup:
+            pref = Channel(mem.preferred_followup)
+            mem.preferred_followup = None
+            if pref in allowed:
+                return pref
+        # Avoid starting a second cold voice call if we already had a voice call; switch to WA/Email (sc_04, sc_13)
+        if mem.voice_calls_done > 0:
+            non_voice = [c for c in allowed if c != Channel.VOICE]
+            if non_voice:
+                untried_nv = [c for c in non_voice if c.value not in mem.tried_channels]
+                return untried_nv[0] if untried_nv else non_voice[mem.proactive_contacts % len(non_voice)]
+        if mem.channel and Channel(mem.channel) in allowed and mem.unanswered < 2 and mem.channel != "voice":
             return Channel(mem.channel)
-        # no answer twice on the same channel -> switch channel, not message (§4.8)
         untried = [c for c in allowed if c.value not in mem.tried_channels]
         if untried:
             if lead.preferred_channel in untried:
                 return lead.preferred_channel
             return untried[0]
-        return allowed[(mem.proactive_contacts) % len(allowed)]
+        return allowed[mem.proactive_contacts % len(allowed)]
 
     def _sim_day(self) -> int:
         return int((self.ctx.now - self._start_time).total_seconds() // 86400) if self.ctx.now else 0
 
     # ============================================================== execute
     def _execute(self, lead: Lead, mem: LeadMemory, d: Decision, channel: Channel, call_id: str | None,
-                 proactive: bool, obs: Observation | None = None, can_reply: bool = True) -> SendResult | None:
+                 proactive: bool, obs: Observation | None = None, can_reply: bool = True,
+                 raw_event: Any = None) -> SendResult | None:
         self.store.audit(self.ctx.run_id, "decision",
                          {"kind": d.kind, "strategy": d.strategy, "rationale": d.rationale, "brain": self.brain.name,
                           "stage_before": mem.stage}, lead_id=lead.lead_id)
         mem.strategies.append(d.strategy)
+        lang = detect_turn_language(lead, mem, obs)
         text: str | None = None
-        quote_for_crm: str | None = None
+        crm_note: str | None = None
+
+        if d.meta.get("human_handoff"):
+            self.gw.request_human_handoff(lead, f"Customer requested human follow-up on {channel.value}")
 
         if d.kind in ("none", "stop"):
             if d.next_stage:
@@ -302,40 +419,94 @@ class Orchestrator:
             confirmed = self._active_quote(mem)
             q = self._fresh_quote(lead, mem, confirmed)
             if q is None or confirmed is None or q.quote_id != confirmed.quote_id:
-                # the customer said yes to a quote that is no longer valid: re-confirm the new one
-                d = Decision("confirm_ask", "confirm_explicitly", "quote expired and was renewed; re-confirm (R-11)")
+                if q is not None:
+                    mem.active_quote_id = q.quote_id
+                d = Decision("confirm_ask", "confirm_explicitly", "quote expired & renewed; re-confirm (R-11)")
             else:
-                conf = ConfirmationRecord(q.quote_id, obs.text if obs else "", obs.confirmation if obs else None, self.ctx.now)
-                order = self.gw.place_order(lead, q, conf)
-                if order:
+                conf = ConfirmationRecord(q.quote_id, obs.text if obs else "",
+                                          obs.confirmation if obs else Confirmation.NONE, self.ctx.now)
+                out = self.gw.place_order_detailed(lead, q, conf, raw_source=raw_event)
+                if out.ok and out.order is not None:
                     self.stats.orders += 1
                     mem.stage = "won"
                     name = self.catalog.tickets[q.ticket_code]["name"]
-                    text = {"tr": f"Teşekkürler! {name} siparişiniz oluşturuldu. İstanbul'da görüşmek üzere.",
-                            "en": f"Thank you! Your {name} order has been placed. See you in Istanbul."}[mem.language or lead.language]
-                    self._save(lead, mem, crm=True, quote_id=q.quote_id, note="order confirmed")
+                    if out.status == "pending_approval":
+                        self.stats.pending_approval_orders += 1
+                        text = {
+                            "tr": f"Teşekkürler! {name} ({q.amount:.2f} USD) talebiniz ve uygunluk başvurunuz iletildi; "
+                                  "siparişiniz şu an organizatör onayı bekliyor, henüz onaylanmış değildir.",
+                            "en": f"Thank you! Your {name} ({q.amount:.2f} USD) booking and eligibility request have been "
+                                  "submitted; your order is pending organizer approval and is not yet confirmed.",
+                        }[lang]
+                        crm_note = f"Order {out.order.order_id} pending_approval"
+                    else:
+                        mm_note_tr, mm_note_en = "", ""
+                        wanted_mm = ("investor_match" in mem.objections or _crm_objection_code(lead) == "investor_match"
+                                     or "investors" in mem.goals or "dealflow" in mem.goals)
+                        if wanted_mm and q.ticket_code in ("pass_founder", "pass_investor"):
+                            if self.gw.request_matchmaking(lead, note=f"Requested after {q.ticket_code} order"):
+                                mm_note_tr = " Matchmaking başvurunuz da iletildi (görüşme garanti değildir)."
+                                mm_note_en = " Your matchmaking request was also submitted (meetings are not guaranteed)."
+                        text = {
+                            "tr": f"Teşekkürler! {name} ({q.amount:.2f} USD) siparişiniz oluşturuldu.{mm_note_tr} İstanbul'da görüşmek üzere!",
+                            "en": f"Thank you! Your {name} ({q.amount:.2f} USD) order has been placed.{mm_note_en} See you in Istanbul!",
+                        }[lang]
+                        crm_note = f"Order {out.order.order_id} confirmed_mock"
+                    self._save(lead, mem, crm=True, note=crm_note)
                     if not lead.consent.allows(channel) or not can_reply:
                         return None
                     return self._send(lead, channel, text, call_id, proactive=False, end_call=True)
-                d = Decision("confirm_ask", "confirm_explicitly", "order gate refused; ask explicitly")
+
+                if out.status == "sold_out":
+                    self.catalog.tickets[q.ticket_code]["sold_out"] = True
+                    mem.active_quote_id = None
+                    name = self.catalog.tickets[q.ticket_code]["name"]
+                    text = {
+                        "tr": f"Üzgünüm, {name} kontenjanı az önce doldu. Kontenjan açılırsa size haber vermemi ister misiniz?",
+                        "en": f"I'm sorry, {name} just sold out. Would you like me to notify you if seats open up?",
+                    }[lang]
+                    d = Decision("say", "sold_out_recovery", "tier sold out on hold; recover honestly (sc_06)",
+                                 text=text, end_conversation=True, next_stage="declined")
+                elif out.status == "needs_reconfirm" and out.fresh_quote is not None:
+                    mem.active_quote_id = out.fresh_quote.quote_id
+                    d = Decision("confirm_ask", "confirm_explicitly", "hold/quote expired; ask confirmation on fresh quote")
+                elif out.status == "uncertain":
+                    text = {
+                        "tr": "Talebinizi ilettim ancak sunucu yanıtı henüz doğrulanmadı; durumu kontrol edip net bilgi paylaşacağım.",
+                        "en": "I submitted your request, though the server response is not yet verified; I will check and update you shortly.",
+                    }[lang]
+                    d = Decision("say", "order_status_uncertain", "never claim confirmed when uncertain (Track C)",
+                                 text=text, next_stage="confirming")
+                else:
+                    d = Decision("confirm_ask", "confirm_explicitly", "missing recorded approval; ask explicitly")
 
         if d.kind == "offer":
-            q = self.gw.get_quote(lead, d.ticket, d.quantity)
+            q = self.gw.get_best_quote(lead, d.ticket, d.quantity)
             if q is None:
-                return None
-            mem.active_quote_id = q.quote_id
-            quote_for_crm = q.quote_id
-            text = d.compose(q)
+                if self.gw.last_quote_error == "TIER_SOLD_OUT" and d.ticket in self.catalog.tickets:
+                    self.catalog.tickets[d.ticket]["sold_out"] = True
+                    name = self.catalog.tickets[d.ticket]["name"]
+                    text = {
+                        "tr": f"Üzgünüm, {name} kontenjanı şu an dolu görünüyor. Kontenjan açılırsa bilgi vermemi ister misiniz?",
+                        "en": f"I'm sorry, {name} is currently sold out. Would you like me to follow up if seats become available?",
+                    }[lang]
+                    mem.stage = "declined"
+                else:
+                    mem.stage = "declined"
+                    return None
+            else:
+                mem.active_quote_id = q.quote_id
+                crm_note = f"Quote {q.quote_id} ({q.ticket_code}, {q.amount:.2f} USD)"
+                text = d.compose(q)
         elif d.kind in ("offer_existing", "confirm_ask"):
             q = self._fresh_quote(lead, mem, self._active_quote(mem))
             if q is None:
                 text = d.text
             else:
-                compose = d.compose or (self.brain._confirm_text if d.kind == "confirm_ask" else None)
                 if d.kind == "confirm_ask" and d.compose is None:
-                    text = self.brain._confirm_text(q, mem.language or lead.language)
+                    text = self.brain._confirm_text(q, lang)
                 else:
-                    text = compose(q) if compose else d.text
+                    text = d.compose(q) if d.compose else d.text
                 if d.kind == "confirm_ask":
                     mem.asked_confirmation_for = q.quote_id
         else:
@@ -345,11 +516,11 @@ class Orchestrator:
             mem.stage = d.next_stage
         if not text:
             return None
-        mem.save_into(lead)  # a live call nested below reads and updates the same memory
+        mem.save_into(lead)
         result = self._send(lead, channel, text, call_id, proactive=proactive, end_call=d.end_conversation)
         mem.__dict__.update(LeadMemory.of(lead).__dict__)
-        if quote_for_crm:
-            self._save(lead, mem, crm=True, quote_id=quote_for_crm, note=f"quote {quote_for_crm} via {d.strategy}")
+        if crm_note:
+            self._save(lead, mem, crm=True, note=crm_note)
         return result
 
     def _send(self, lead: Lead, channel: Channel, text: str, call_id: str | None, *, proactive: bool,
@@ -369,12 +540,12 @@ class Orchestrator:
         elif res.verdict and not res.verdict.allowed:
             self.stats.blocked += 1
         if end_call and call_id and res.call_open:
-            self.gw.end_call(lead, call_id)
+            self.gw.end_call(lead, call_id, disposition="completed")
             res.call_open = False
         return res
 
     def _voice_conversation(self, lead: Lead, opened: SendResult) -> None:
-        """A live call: every customer turn is observed, decided on and answered (docs/02 loop)."""
+        """Drive a live AI-to-AI voice session turn by turn and hand off to WhatsApp if unfinished (sc_13)."""
         call_id, reply, open_ = opened.call_id, opened.reply, opened.call_open
         turns = 0
         while open_ and reply and turns < MAX_VOICE_TURNS:
@@ -385,8 +556,18 @@ class Orchestrator:
                 break
             reply, open_ = res.reply, res.call_open
         if reply and not open_:
-            # The customer hung up with final words (e.g. an opt-out): they MUST still be processed.
             self.stats.inbound += 1
             self.handle_inbound(lead, Channel.VOICE, reply, call_id=None, can_reply=False)
+
+        mem = LeadMemory.of(lead)
+        mem.voice_calls_done += 1
+        disp = ("completed" if mem.stage == "won"
+                else "not_interested" if mem.stage in ("declined", "dnc")
+                else "follow_up_requested")
         if call_id:
-            self.gw.end_call(lead, call_id)
+            self.gw.end_call(lead, call_id, disposition=disp,
+                             summary=f"Call finished at stage={mem.stage}, goals={mem.goals}")
+        if mem.stage not in ("won", "declined", "dnc") and lead.consent.allows(Channel.WHATSAPP):
+            mem.preferred_followup = Channel.WHATSAPP.value
+        mem.save_into(lead)
+        self.store.upsert_lead(self.ctx.run_id, lead)

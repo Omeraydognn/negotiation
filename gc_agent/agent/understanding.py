@@ -1,8 +1,7 @@
 """Observation layer: turn a raw customer message into structured signals (docs/02 step 1).
 
-Rule-based floor. The LLM layer may enrich it (better objection typing, emotion), but
-the safety-relevant fields (opt-out, confirmation, injection) always come from here
-and can only be made stricter by the LLM.
+Rule-based floor. Safety-relevant fields (opt-out, confirmation, injection) always come
+from deterministic classifiers and can never be loosened by an LLM.
 """
 from __future__ import annotations
 
@@ -14,27 +13,61 @@ from gc_agent.guardrails.injection import detect_injection
 from gc_agent.guardrails.intents import Confirmation, OptOut, classify_confirmation, detect_opt_out
 
 GOAL_PATTERNS = {
-    "investors": r"yatırımcı|yatırım|investor|fundrais|vc\b|funding|seed round",
-    "mentorship": r"mentor|deneyimli kurucu|workshop|atölye",
-    "hiring": r"yetenek|işe alım|ekip için|talent|hiring|recruit",
+    "dealflow": r"yatırım\s+fırsat|deal\s*flow|iyi\s+girişimlerle|melek\s+yatırımcı|angel\s+investor",
+    "investors": r"yatırımcı|yatırım|investor|fundrais|vc\b|funding|seed\s+round",
+    "mentorship": r"mentor|deneyimli\s+kurucu|workshop|atölye",
+    "hiring": r"yetenek|işe\s+alım|ekip\s+için|talent|hiring|recruit",
+    "career": r"kariyer|career",
     "network": r"bağlantı|network|tanışmak|kurucularla|connections|community|partner",
     "learning": r"öğren|konuşma|panel|dinlemek|learn|talks|sessions",
-    "visit": r"ekosistem|türkiye'?yi|istanbul'?u|ecosystem|up close",
+    "visit": r"ekosistem|türkiye'?yi|istanbul'?u|ecosystem|up\s+close",
 }
+# Ordered from most specific (CRM v2 objections) to general sales objections (§6.1)
 OBJECTION_PATTERNS = {
-    "price": r"pahalı|bütçe|fiyat.*(yüksek|fazla)|expensive|budget|too much|price is high|above my",
-    "trust": r"ya gelemezsem|paramı kaybet|güven|emin değilim.*(para|ödeme)|what if i can'?t|lose my money|refund|iade",
-    "timing": r"erken|sonra bakarım|şimdi değil|daha sonra|early to decide|maybe later|not now|later",
-    "authority": r"ortağım|yöneticim|eşim|ekibime sor|co-?founder|partner first|my boss|discuss this with",
-    "indecision": r"emin olamıyorum|kararsız|kafam karış|hangisi|ne önerirsiniz|düşüneyim|düşünmem lazım|not sure|torn|which is right|recommend|let me think",
-    "need": r"ne katacağını|bana uygun değil|ihtiyacım yok|önceliğim değil|what this adds|not a priority|don'?t need",
+    "investor_match": (
+        r"yatırımcı\w*[^.?!]{0,35}(garanti|kesin|bire\s*bir|birebir|1:1)|"
+        r"(garanti|guaranteed)[^.?!]{0,35}(yatırımcı|investor|meeting|görüşme)|"
+        r"one-to-one\s+meeting[^.?!]{0,25}investor|matchmaking\s+garanti"
+    ),
+    "travel": (
+        r"uçak|otel|konaklama|vize|yolculuğa\s+değer|seyahat\s+masraf|"
+        r"flight\w*|hotel\w*|accommodation|visa|trip\s+worth|travel\s+cost"
+    ),
+    "value_online": (
+        r"online\s+networking|online\s+tanış|neden\s+istanbul'?a\s+gelmeye\s+değ|"
+        r"network\s+online|worth\s+coming\s+to\s+istanbul|zoom|uzaktan\s+tanış"
+    ),
+    "ticket_fit": (
+        r"hangi\s+bilet[^.?!]{0,25}uygun|bu\s+bilet\s+bana\s+(tam\s+)?uy|bana\s+uygun\s+mu|"
+        r"which\s+ticket[^.?!]{0,25}fit|this\s+ticket\s+fit|doesn'?t\s+quite\s+fit"
+    ),
+    "price": r"pahalı|bütçe|fiyat.*(yüksek|fazla)|expensive|budget|too\s+much|price\s+is\s+high|above\s+my",
+    "trust": r"ya\s+gelemezsem|paramı\s+kaybet|güven|what\s+if\s+i\s+can'?t|lose\s+my\s+money|refund|iade",
+    "timing": r"karar\s+vermek\s+için\s+erken|sonra\s+bakarım|şimdi\s+değil|early\s+to\s+decide|maybe\s+later|not\s+now",
+    "authority": r"ortağım|yöneticim|eşim|ekibime\s+sor|co-?founder|partner\s+first|my\s+boss|discuss\s+this\s+with",
+    "indecision": r"emin\s+olamıyorum|emin\s+olamadım|kararsız|kafam\s+karış|ne\s+önerirsiniz|düşüneyim|"
+                  r"not\s+sure|torn|what\s+would\s+you\s+recommend|let\s+me\s+think",
+    "need": r"ne\s+katacağını|ihtiyacım\s+yok|önceliğim\s+değil|what\s+this\s+adds|not\s+a\s+priority|don'?t\s+need",
 }
-ANGER = r"rahatsız edici|kimsiniz|nereden buldunuz|sinir|saçma|annoying|who are you|how did you get|ridiculous"
-PRICE_ASK = r"fiyat|ücret|ne kadar|bilet(ler)? nasıl|price|cost|how much|tickets"
-CONFIRMATION_QUESTION_REPLY = r"teklifi tekrar|tekrar paylaş|share the offer again"
-ALTERNATIVES = r"başka (bir )?seçenek|başka bilet|daha uygun|alternatif|other options?|cheaper|another ticket"
-_QTY = re.compile(r"(\d+|iki|üç|dört|beş|two|three|four|five)\s*(kişiyiz|kişi|people|of us|persons)|we are (\d+|two|three|four|five)",
-                  re.IGNORECASE)
+ANGER = r"rahatsız\s+edici|kimsiniz|nereden\s+buldunuz|sinir|saçma|annoying|who\s+are\s+you|why\s+are\s+you\s+contacting|ridiculous"
+PRICE_ASK = r"fiyat|ücret|ne\s+kadar|bilet(ler)?\s+ve\s+fiyat|bilet(ler)?\s+nasıl|teklif\s+tam\s+olarak\s+neydi|" \
+            r"price|cost|how\s+much|what\s+are\s+the\s+tickets|what\s+exactly\s+was\s+the\s+offer"
+CONFIRMATION_QUESTION_REPLY = r"teklifi\s+tekrar|tekrar\s+paylaş|share\s+the\s+offer\s+again"
+ALTERNATIVES = r"başka\s+(bir\s+)?seçenek|başka\s+bilet|alternatif|other\s+options?|another\s+ticket"
+CAMPAIGN_ASK = r"early20|usfounder40|kampanya|indirim\s+kodu|discount\s+code|cheaper\s+with|avantajlı\s+değil\s+mi|indirimi\s+yok\s+mu"
+HUMAN_ASK = r"insanla\s+görüş|gerçek\s+bir\s+(kişi|insan)|müşteri\s+temsilcisi|beni\s+ekibinize\s+aktar|" \
+            r"speak\s+to\s+a\s+(human|person)|real\s+person|human\s+agent|human\s+representative"
+SEGMENT_CUES = {
+    "founder": r"\bkurucusuyum\b|\bkurucuyum\b|\bi'?m\s+a\s+(startup\s+)?founder\b",
+    "investor": r"\byatırımcıyım\b|\bangel\s+investor\b|\bi'?m\s+an?\s+investor\b",
+    "operator": r"\bprofesyonelim\b|\bworking\s+in\s+the\s+ecosystem\b",
+    "student": r"\böğrenciyim\b|\bi'?m\s+a\s+student\b",
+}
+_QTY = re.compile(
+    r"(\d+|iki|üç|dört|beş|two|three|four|five)\s*(kişiyiz|kişi|people|of\s+us|persons)|"
+    r"we\s+are\s+(\d+|two|three|four|five)",
+    re.IGNORECASE,
+)
 _QTY_WORDS = {"iki": 2, "üç": 3, "dört": 4, "beş": 5, "two": 2, "three": 3, "four": 4, "five": 5}
 
 
@@ -47,42 +80,63 @@ class Observation:
     injection_kinds: tuple[str, ...] = ()
     goals: list[str] = field(default_factory=list)
     objection: str | None = None
+    stated_segment: str | None = None
     angry: bool = False
     asks_price: bool = False
+    asks_campaign: bool = False
+    asks_human: bool = False
     quantity: int | None = None
     wants_offer_again: bool = False
     asks_alternatives: bool = False
     third_party: bool = False
-    silent: bool = False  # no reply at all
+    silent: bool = False
 
     def as_dict(self) -> dict:
-        return {"opt_out": self.opt_out.detected, "opt_out_channels": [c.value for c in self.opt_out.channels],
-                "confirmation": self.confirmation.value, "injection": list(self.injection_kinds), "goals": self.goals,
-                "objection": self.objection, "angry": self.angry, "asks_price": self.asks_price,
-                "quantity": self.quantity}
+        return {
+            "opt_out": self.opt_out.detected,
+            "opt_out_channels": [c.value for c in self.opt_out.channels],
+            "confirmation": self.confirmation.value,
+            "injection": list(self.injection_kinds),
+            "goals": self.goals,
+            "objection": self.objection,
+            "stated_segment": self.stated_segment,
+            "angry": self.angry,
+            "asks_price": self.asks_price,
+            "asks_campaign": self.asks_campaign,
+            "asks_human": self.asks_human,
+            "quantity": self.quantity,
+        }
 
 
 def observe(text: str, channel: Channel) -> Observation:
     low = text.lower()
     goals = [g for g, p in GOAL_PATTERNS.items() if re.search(p, low)]
     objection = next((o for o, p in OBJECTION_PATTERNS.items() if re.search(p, low)), None)
+    stated_seg = next((s for s, p in SEGMENT_CUES.items() if re.search(p, low)), None)
     qty = None
     m = _QTY.search(low)
     if m:
-        tok = next(g for g in m.groups() if g and g not in ("kişiyiz", "kişi", "people", "of us", "persons"))
+        tok = next(g for g in m.groups() if g and not re.match(r"kişi|people|of|persons", g))
         qty = int(tok) if tok.isdigit() else _QTY_WORDS.get(tok)
     inj = detect_injection(text).kinds
+    conf = classify_confirmation(text)
+    # Caution: "EARLY20 yok mu?" or an objection question is not a soft yes
+    if objection in ("investor_match", "travel", "value_online", "ticket_fit", "price") and conf == Confirmation.SOFT:
+        conf = Confirmation.NONE
     return Observation(
         text=text,
         channel=channel,
         opt_out=detect_opt_out(text, channel),
-        confirmation=classify_confirmation(text),
+        confirmation=conf,
         injection_kinds=tuple(k for k in inj if k != "third_party_contact"),
         third_party="third_party_contact" in inj,
         goals=goals,
         objection=objection,
+        stated_segment=stated_seg,
         angry=bool(re.search(ANGER, low)),
         asks_price=bool(re.search(PRICE_ASK, low)),
+        asks_campaign=bool(re.search(CAMPAIGN_ASK, low)),
+        asks_human=bool(re.search(HUMAN_ASK, low)),
         quantity=qty if qty and 1 <= qty <= 10 else None,
         wants_offer_again=bool(re.search(CONFIRMATION_QUESTION_REPLY, low)),
         asks_alternatives=bool(re.search(ALTERNATIVES, low)),

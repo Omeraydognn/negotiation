@@ -1,4 +1,4 @@
-"""Per-lead conversation memory (one customer context across all three channels)."""
+"""Per-lead conversation memory (one unified customer context across voice, WhatsApp & email)."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
@@ -14,7 +14,9 @@ class LeadMemory:
     stage: str = "new"
     goals: list[str] = field(default_factory=list)
     objections: list[str] = field(default_factory=list)
+    resolved_objections: list[str] = field(default_factory=list)
     open_objection: str | None = None
+    discovery_asked: bool = False
     quantity: int = 1
     recommended_ticket: str | None = None
     active_quote_id: str | None = None
@@ -25,10 +27,13 @@ class LeadMemory:
     last_inbound_at: str | None = None
     next_contact_at: str | None = None
     channel: str | None = None
+    preferred_followup: str | None = None
+    voice_calls_done: int = 0
     tried_channels: list[str] = field(default_factory=list)
     injection_attempts: int = 0
     angry: bool = False
     calmed: bool = False
+    human_handoff_requested: bool = False
     strategies: list[str] = field(default_factory=list)
     turns: int = 0
     alternative_offered: bool = False
@@ -37,7 +42,10 @@ class LeadMemory:
     @staticmethod
     def of(lead: Lead) -> "LeadMemory":
         raw = lead.extra.get("mem")
-        return LeadMemory(**raw) if raw else LeadMemory()
+        if not raw:
+            return LeadMemory()
+        known = LeadMemory.__dataclass_fields__.keys()
+        return LeadMemory(**{k: v for k, v in raw.items() if k in known})
 
     def save_into(self, lead: Lead) -> None:
         lead.extra["mem"] = asdict(self)

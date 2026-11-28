@@ -153,8 +153,9 @@ class RunState:
             }
         self.now: datetime = RUN_START
         self.business_version: int = 1
+        scale = max(1.0, self.persona_count / 24.0)
         self.tier_capacity: dict[str, int] = {
-            code: t["capacity"] - t["confirmed"] for code, t in TICKETS.items()
+            code: int(round((t["capacity"] - t["confirmed"]) * scale)) for code, t in TICKETS.items()
         }
         self.quotes: dict[str, dict[str, Any]] = {}
         self.holds: dict[str, dict[str, Any]] = {}
