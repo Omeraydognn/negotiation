@@ -70,6 +70,18 @@ def build_brain_factory(settings: Settings, pool: ExperiencePool, *, rehearse: b
         from gc_agent.agent.llm_router import shared_router
         analyst = NegotiationAnalyst(router=shared_router(settings) if llm_on else None,
                                      pool_evidence=pool.price_move_evidence)
+        if llm_on and settings.strategist:
+            # Codex decides (full doctrine + 195 cards in AGENTS.md), rule brain + rule-twin rehearsal give
+            # the safe baseline and candidates, 7B twins rehearse candidates live, code enforces bounds.
+            from gc_agent.agent.llm_twin import LLMTwinRehearsal
+            from gc_agent.agent.strategist import StrategistBrain
+            router = shared_router(settings)
+            rule = RuleBrain(catalog, budget_anchor_ratio=bar, analyst=analyst)
+            inner = RehearsalBrain(catalog, base_brain=rule, twins=4, horizon=2, prior_bonus=pool.prior_for_rehearsal)
+            proactive = LLMBrain(catalog, settings=settings, budget_anchor_ratio=bar, active_lessons=lessons_txt,
+                                 analyst=analyst)
+            twin = LLMTwinRehearsal(router, twins=settings.twin_count, budget_s=settings.twin_budget_s)
+            return StrategistBrain(catalog, inner, router=router, proactive_brain=proactive, twin=twin, pool=pool)
         if llm_on:
             base = LLMBrain(catalog, settings=settings, budget_anchor_ratio=bar, active_lessons=lessons_txt,
                             analyst=analyst)

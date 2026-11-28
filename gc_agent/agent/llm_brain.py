@@ -135,6 +135,7 @@ def run_codex_prompt(prompt: str, *, timeout: float = 28.0, codex_bin: str | Non
         cmd = [
             binary, "exec",
             "--ignore-user-config",
+            "-c", "project_doc_max_bytes=400000",  # default 32 KiB would cut the card handbook
             "--ephemeral",
             "--skip-git-repo-check",
             "-s", "read-only",

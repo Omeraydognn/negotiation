@@ -82,8 +82,13 @@ PURPOSE_ORDER = {
     "understand": _AGENT_FIRST,
     "negotiation_analyst": _AGENT_FIRST,
     "compose": _AGENT_FIRST,
+    "strategist": _AGENT_FIRST,
     "customer": ("ollama", "codex", "openai"),
+    "twin": ("ollama",),  # live twin rehearsals: local 7B ONLY, never spend Codex quota
 }
+
+
+EXCLUSIVE_PURPOSES = {"twin"}
 
 
 def _order_for(purpose: str) -> tuple[str, ...] | None:
@@ -127,7 +132,10 @@ class LLMRouter:
         if not order:
             return list(self._backends)
         rank = {fam: i for i, fam in enumerate(order)}
-        return sorted(self._backends, key=lambda b: rank.get(b[0].split(":", 1)[0], 99))
+        pool = self._backends
+        if purpose in EXCLUSIVE_PURPOSES:  # e.g. twins: only the listed families, never Codex
+            pool = [b for b in self._backends if b[0].split(":", 1)[0] in rank]
+        return sorted(pool, key=lambda b: rank.get(b[0].split(":", 1)[0], 99))
 
     def _openai_fn(self) -> BackendFn:
         from openai import OpenAI

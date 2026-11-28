@@ -36,6 +36,10 @@ class Settings:
     workers: int = field(default_factory=lambda: int(os.getenv("GC_WORKERS", "6")))
     # LLM understanding layer on top of the deterministic regex floor
     llm_understanding: bool = field(default_factory=lambda: os.getenv("LLM_UNDERSTANDING", "1") == "1")
+    # Codex strategist decides each reply (code rules = bounds); 7B twins rehearse candidates live
+    strategist: bool = field(default_factory=lambda: os.getenv("LLM_STRATEGIST", "1") == "1")
+    twin_count: int = field(default_factory=lambda: int(os.getenv("TWIN_COUNT", "2")))
+    twin_budget_s: float = field(default_factory=lambda: float(os.getenv("TWIN_BUDGET_SECONDS", "14")))
     db_path: Path = field(default_factory=lambda: PROJECT_ROOT / os.getenv("DB_PATH", "data/agent.db"))
 
     @property
