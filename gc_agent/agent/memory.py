@@ -46,6 +46,7 @@ class LeadMemory:
     buyer_style: str | None = None
     recent_turns: list[str] = field(default_factory=list)
     language: str | None = None
+    voice_failed: bool = False  # voice session could not be started for this lead (platform error)
     plan: dict = field(default_factory=dict)  # pre-flight rehearsal plan (planner.py)
 
     @staticmethod

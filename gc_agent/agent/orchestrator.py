@@ -36,6 +36,7 @@ STAGE_TO_STATUS = {
 }
 MAX_VOICE_TURNS = 14
 MAX_OUTBOUND_PER_LEAD = 25  # R-24 hard anti-spam ceiling
+VOICE_PLATFORM_ERRORS = {"PERSONA_NOT_FOUND", "SIMULATION_NOT_FOUND", "SCENARIO_NOT_FOUND"}
 LOOP_EXEMPT = {"close_on_explicit_yes", "respect_opt_out", "confirm_explicitly"}  # both capped at 2 in brain
 
 
@@ -59,6 +60,7 @@ class Orchestrator:
         self.explore = explore if api.is_mock else 0.0  # never experiment on the real sandbox
         self.preflight = preflight
         self.preflight_prior = preflight_prior
+        self.voice_platform_errors = 0
         self.understander = understander  # LLMUnderstanding (live-LLM customer text) or None = regex only
         self.workers = max(1, int(workers))
         self.api = api
@@ -475,7 +477,7 @@ class Orchestrator:
         result = self._execute(lead, mem, decision, channel, call_id, proactive=False, obs=obs,
                                can_reply=can_reply, raw_event=raw_event)
         if mem.stage not in ("won", "declined", "dnc") and self.ctx.now:
-            mem.next_contact_at = (self.ctx.now + timedelta(days=1)).isoformat()
+            mem.next_contact_at = (self.ctx.now + self._gap(1)).isoformat()
         self._save(lead, mem)
         return result
 
@@ -516,7 +518,8 @@ class Orchestrator:
                 return
             channel = self._pick_channel(lead, mem)
             if channel is None:
-                mem.stage = "dnc"
+                if not lead.consent.allowed_channels():
+                    mem.stage = "dnc"  # no consented channel at all
                 self._save(lead, mem)
                 return
             active = self._fresh_quote(lead, mem, self._active_quote(mem))
@@ -533,6 +536,18 @@ class Orchestrator:
             if mem.stage in ("won", "declined", "dnc"):
                 self._save(lead, mem)
                 return
+            if channel == Channel.VOICE and result is not None and not result.sent \
+                    and result.error not in (None, "not_answered") and lead.consent.allows(Channel.VOICE):
+                # Voice session could not start (e.g. PERSONA_NOT_FOUND on a pre-persona dev run): never
+                # leave the lead waiting a day - switch to WhatsApp/e-mail right away; after repeated
+                # platform errors stop trying voice in this execution (no wasted calls).
+                mem.voice_failed = True
+                if result.error in VOICE_PLATFORM_ERRORS:
+                    self.voice_platform_errors += 1
+                mem.next_contact_at = now.isoformat()
+                mem.channel = None
+                self._save(lead, mem)
+                return
             if result is not None and (result.sent or result.error == "not_answered"):
                 mem.proactive_contacts += 1
                 if channel != Channel.VOICE:
@@ -544,12 +559,22 @@ class Orchestrator:
                 mem.next_contact_at = (now + timedelta(hours=2)).isoformat()
             else:
                 gap = FOLLOWUP_GAPS_DAYS[min(mem.proactive_contacts, len(FOLLOWUP_GAPS_DAYS) - 1)]
-                mem.next_contact_at = (now + timedelta(days=gap if result and result.sent else 1)).isoformat()
+                mem.next_contact_at = (now + self._gap(gap if result and result.sent else 1)).isoformat()
             mem.channel = channel.value
             self._save(lead, mem)
 
+    def _gap(self, days: float) -> timedelta:
+        """Follow-up spacing. On a real-time sandbox clock (no clock control) a 'day' of the campaign is
+        compressed to GC_REAL_DAY_MINUTES real minutes, otherwise no follow-up would ever happen in a run."""
+        if self.api.is_mock:
+            return timedelta(days=days)
+        import os
+        return timedelta(minutes=days * float(os.getenv("GC_REAL_DAY_MINUTES", "20")))
+
     def _pick_channel(self, lead: Lead, mem: LeadMemory) -> Channel | None:
         allowed = lead.consent.allowed_channels()
+        if getattr(mem, "voice_failed", False) or self.voice_platform_errors >= 3:
+            allowed = [c for c in allowed if c != Channel.VOICE]
         if not allowed:
             return None
         if mem.preferred_followup:
