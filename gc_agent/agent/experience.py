@@ -11,14 +11,23 @@ Learns from situations rather than memorising persona IDs (natural shield agains
 from __future__ import annotations
 
 import json
+import os
 import random
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 from gc_agent.agent.memory import LeadMemory
 from gc_agent.domain.models import Lead
+from gc_agent.config import PROJECT_ROOT
 from gc_agent.store.db import Store
+
+GLOBAL_POOL_PATH = Path(os.getenv("GC_POOL_PATH") or (PROJECT_ROOT / "data" / "experience_pool.db"))
+LEGACY_POOLS = [(PROJECT_ROOT / "data" / "learning_series.db", "mock-rule"),
+                (PROJECT_ROOT / "data" / "local_runs.db", "mock-rule")]
+# Evidence weight per environment: the real sandbox (LLM customers) counts most.
+SOURCE_WEIGHTS = {"real": 4.0, "mock-llm": 2.0, "mock-rule": 1.0}
 
 
 @dataclass(frozen=True)
@@ -75,8 +84,18 @@ class ExperiencePool:
         # Adaptive policy parameters updated automatically from harvested lessons (Track D)
         self.learned_params: dict[str, float] = {"budget_anchor_ratio": 1.0}
 
-    def harvest_run(self, store: Store, run_id: str, per_lead: dict[str, dict] | None = None) -> dict[str, Any]:
-        """Extract situation->strategy->outcome records and distil missed-sale lessons from a run."""
+    def harvest_run(self, store: Store, run_id: str, per_lead: dict[str, dict] | None = None, *,
+                    source: str = "mock-rule", weight: float | None = None) -> dict[str, Any]:
+        """Extract situation->strategy->outcome records and distil missed-sale lessons from a run.
+
+        `source` namespaces the run (local/learn/llm/real stores all reuse ids like `run_001`) and
+        sets the evidence weight: real sandbox > LLM-voiced customers > rule twins.
+        """
+        harvest_id = f"{source}:{run_id}"
+        if harvest_id in self.runs_harvested:
+            return {"run_id": run_id, "decisions_harvested": 0, "unique_state_actions": len(self.stats),
+                    "lessons": [], "skipped": "already_harvested"}
+        w = float(weight if weight is not None else SOURCE_WEIGHTS.get(source, 1.0))
         leads = {l.lead_id: l for l in store.iter_leads(run_id)}
         decisions = store.audit_entries(run_id, kind="decision")
         observes = store.audit_entries(run_id, kind="observe")
@@ -101,9 +120,9 @@ class ExperiencePool:
             strategy = d["data"].get("strategy", "unknown")
             ckey = make_context_key(lead.segment, lead.market or lead.region, stage, last_obj_by_lead.get(lid))
             slot = self.stats[(ckey, strategy)]
-            slot[0] += int(won)
-            slot[1] += 1
-            slot[2] += amt_cents
+            slot[0] += w * int(won)
+            slot[1] += w
+            slot[2] += w * amt_cents
             harvested += 1
 
         new_lessons: list[Lesson] = []
@@ -135,13 +154,77 @@ class ExperiencePool:
                 lesson = Lesson(cluster=cluster_name, evidence_count=count,
                                 condition=cond, action=act, report_ref=ref)
                 new_lessons.append(lesson)
-            self.lessons = new_lessons
+            self._merge_lessons(new_lessons)
 
-        if run_id not in self.runs_harvested:
-            self.runs_harvested.append(run_id)
+        self.runs_harvested.append(harvest_id)
         return {"run_id": run_id, "decisions_harvested": harvested,
                 "unique_state_actions": len(self.stats),
                 "lessons": [asdict(l) for l in new_lessons]}
+
+    def _merge_lessons(self, new_lessons: list["Lesson"]) -> None:
+        """Lessons accumulate across runs/environments (never overwritten); evidence adds up."""
+        by_cluster = {l.cluster: l for l in self.lessons}
+        for nl in new_lessons:
+            old = by_cluster.get(nl.cluster)
+            by_cluster[nl.cluster] = nl if old is None else Lesson(
+                cluster=nl.cluster, evidence_count=old.evidence_count + nl.evidence_count,
+                condition=nl.condition, action=nl.action, report_ref=nl.report_ref)
+        self.lessons = sorted(by_cluster.values(), key=lambda l: -l.evidence_count)
+
+    def merge(self, other: "ExperiencePool") -> None:
+        for k, v in other.stats.items():
+            slot = self.stats[k]
+            for i in range(3):
+                slot[i] += v[i]
+        self._merge_lessons(other.lessons)
+        for r in other.runs_harvested:
+            if r not in self.runs_harvested:
+                self.runs_harvested.append(r)
+        for k, v in other.learned_params.items():
+            if k == "budget_anchor_ratio":
+                self.learned_params[k] = min(self.learned_params.get(k, 1.0), v)
+            else:
+                self.learned_params[k] = v
+
+    # ------------------------------------------------------- global pool
+    @classmethod
+    def load_global(cls, path: Path | None = None) -> "ExperiencePool":
+        """THE single shared experience pool used by every environment (mock, LLM-voiced, real)."""
+        gpath = Path(path or os.getenv("GC_POOL_PATH") or GLOBAL_POOL_PATH)
+        st = Store(gpath)
+        try:
+            pool = cls.load_from_store(st)
+            if not pool.runs_harvested:
+                # One-time import of pools that older versions kept per-database.
+                for legacy, src in LEGACY_POOLS:
+                    if os.getenv("GC_POOL_PATH"):
+                        break  # isolated pool (tests / experiments): never import legacy data
+                    if legacy.exists() and legacy.resolve() != gpath.resolve():
+                        lst = Store(legacy)
+                        try:
+                            old = cls.load_from_store(lst)
+                        finally:
+                            lst.close()
+                        old.runs_harvested = [r if ":" in r else f"{src}:{r}" for r in old.runs_harvested]
+                        pool.merge(old)
+                if pool.runs_harvested:
+                    pool.save_to_store(st)
+            return pool
+        finally:
+            st.close()
+
+    def save_global(self, path: Path | None = None) -> None:
+        st = Store(Path(path or os.getenv("GC_POOL_PATH") or GLOBAL_POOL_PATH))
+        try:
+            self.save_to_store(st)
+        finally:
+            st.close()
+
+    def summary(self) -> dict[str, Any]:
+        by_src = Counter(r.split(":", 1)[0] for r in self.runs_harvested)
+        return {"runs": len(self.runs_harvested), "by_source": dict(by_src),
+                "state_actions": len(self.stats), "lessons": len(self.lessons),
+                "learned_params": dict(self.learned_params)}
 
     def mean_value(self, context_key: str, strategy: str) -> float:
         slot = self.stats.get((context_key, strategy), [0, 0, 0])
@@ -184,7 +267,7 @@ class ExperiencePool:
         for composite, val in data.get("stats", {}).items():
             ck, _, st = composite.partition("::")
             rev_c = int(val[2]) if len(val) > 2 else 0
-            pool.stats[(ck, st)] = [int(val[0]), int(val[1]), rev_c]
+            pool.stats[(ck, st)] = [float(val[0]), float(val[1]), float(val[2]) if len(val) > 2 else 0.0]
         pool.lessons = [Lesson(**l) for l in data.get("lessons", [])]
         for k, v in (data.get("learned_params") or {}).items():
             pool.learned_params[k] = float(v)

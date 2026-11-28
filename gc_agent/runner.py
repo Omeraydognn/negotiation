@@ -84,7 +84,7 @@ def run_local(personas: int = 1000, seed: int = 1001, db_path: str | None = None
     app = create_app(persona_count=personas, seed=seed, max_runs=100, initial_run_index=next_idx)
     http = TestClient(app, base_url="http://testserver/api/v1")
     api = SandboxAPI("http://testserver/api/v1", "sbx_team_local", http=http, sleep=lambda _: None, is_mock=True)
-    pool = ExperiencePool.load_from_store(store)
+    pool = ExperiencePool.load_global()
     orch = Orchestrator(
         api, store,
         brain_factory=build_brain_factory(settings, pool, rehearse=rehearse, use_llm=use_llm),
@@ -94,8 +94,8 @@ def run_local(personas: int = 1000, seed: int = 1001, db_path: str | None = None
     # Disambiguate run_id in multi-run local stores when mock always starts at run_001
     per_lead = out.get("result", {}).get("per_lead", {})
     out["missed_sale_clusters"] = cluster_missed_sales(store, out["run_id"], per_lead)
-    harvest = pool.harvest_run(store, out["run_id"], per_lead)
-    pool.save_to_store(store)
+    harvest = pool.harvest_run(store, out["run_id"], per_lead, source=("mock-llm" if use_llm else "mock-rule"))
+    pool.save_global()
     out["learning"] = {
         "runs_in_pool": len(pool.runs_harvested),
         "unique_state_actions": harvest["unique_state_actions"],
@@ -112,7 +112,7 @@ def run_learning_series(runs: int = 3, personas: int = 1000, start_seed: int = 1
     """Run N sequential campaigns over distinct persona seeds, accumulating the ExperiencePool."""
     settings = get_settings()
     store = Store(db_path or str(PROJECT_ROOT / "data" / "learning_series.db"))
-    pool = ExperiencePool.load_from_store(store)
+    pool = ExperiencePool.load_global()
     history: list[dict] = []
 
     app = create_app(persona_count=personas, seed=start_seed, max_runs=max(100, runs + 5))
@@ -130,8 +130,8 @@ def run_learning_series(runs: int = 3, personas: int = 1000, start_seed: int = 1
         )
         out = orch.run(real=False, change_note=f"learning series iter {i + 1} (seed={seed})")
         per_lead = out.get("result", {}).get("per_lead", {})
-        harvest = pool.harvest_run(store, out["run_id"], per_lead)
-        pool.save_to_store(store)
+        harvest = pool.harvest_run(store, out["run_id"], per_lead, source="mock-rule")
+        pool.save_global()
         res = out["result"]
         history.append({
             "iteration": i + 1,
@@ -170,7 +170,7 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
           file=sys.stderr)
 
     store = Store(settings.db_path)
-    pool = ExperiencePool.load_from_store(store)
+    pool = ExperiencePool.load_global()
     orch = Orchestrator(
         api, store,
         brain_factory=build_brain_factory(settings, pool, rehearse=True, use_llm=True),
@@ -178,8 +178,8 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
     )
     out = orch.run(real=True, change_note=note, confirm_real=confirm_real,
                    lead_ids=lead_ids, real_poll_seconds=poll_seconds)
-    harvest = pool.harvest_run(store, out["run_id"])
-    pool.save_to_store(store)
+    harvest = pool.harvest_run(store, out["run_id"], source="real")
+    pool.save_global()
     out["learning"] = harvest
     if evaluate:
         out["evaluation"] = api.dev_evaluate(agent_version=orch.agent_version)

@@ -102,6 +102,8 @@ class Observation:
     asks_alternatives: bool = False
     third_party: bool = False
     silent: bool = False
+    language_hint: str | None = None  # from the LLM reading ("tr" | "en" | "mixed")
+    llm_reading: dict | None = None
 
     def as_dict(self) -> dict:
         return {

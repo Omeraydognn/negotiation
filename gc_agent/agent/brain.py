@@ -133,6 +133,9 @@ _EN_WORD_RE = re.compile(
 
 
 def detect_turn_language(lead: Lead, mem: LeadMemory, obs: Observation | None) -> str:
+    if obs is not None and getattr(obs, "language_hint", None) in ("tr", "en"):
+        mem.language = obs.language_hint
+        return obs.language_hint
     if obs and obs.text:
         tr_hits = len(_TR_WORD_RE.findall(obs.text))
         en_hits = len(_EN_WORD_RE.findall(obs.text))

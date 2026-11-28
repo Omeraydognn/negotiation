@@ -144,7 +144,7 @@ class LLMBrain:
     def __init__(self, catalog: Catalog, settings: Settings | None = None, client: Any = None,
                  *, budget_anchor_ratio: float = 0.80,
                  codex_runner: Callable[[str], str] | None = None,
-                 active_lessons: list[str] | None = None):
+                 active_lessons: list[str] | None = None, router: Any = None):
         self.cat = catalog
         self.settings = settings or get_settings()
         self.rule = RuleBrain(catalog, budget_anchor_ratio=budget_anchor_ratio)
@@ -153,6 +153,7 @@ class LLMBrain:
         self._ollama_client: Any = None
         self._codex_runner = codex_runner
         self.active_lessons = list(active_lessons or [])
+        self._router = router
 
     @property
     def budget_anchor_ratio(self) -> float:
@@ -243,62 +244,13 @@ class LLMBrain:
         if self._codex_runner is not None:
             return self._codex_runner(f"{SHORT_TURN_REMINDER}\n\n{user_prompt}").strip().strip('"'), "codex"
 
-        mode = (self.settings.llm_mode or "fake").lower()
-        errors: list[str] = []
-
-        if mode == "codex":
-            try:
-                # AGENTS.md in the temp workspace already holds the complete Master Playbook!
-                out = run_codex_prompt(f"{SHORT_TURN_REMINDER}\n\n{user_prompt}",
-                                       timeout=self.settings.codex_timeout_seconds)
-                if out:
-                    return out.strip().strip('"'), "codex"
-            except Exception as exc:
-                errors.append(f"codex:{type(exc).__name__}")
-                log.warning("Codex CLI failed (%s); cascading to local Ollama (%s)", exc, self.settings.ollama_model)
-
-        if mode == "openai":
-            client = self._get_openai_client()
-            if client is not None:
-                try:
-                    resp = client.chat.completions.create(
-                        model=self.settings.llm_model_fast,
-                        temperature=0.25,
-                        max_tokens=240,
-                        messages=[{"role": "system", "content": full_system},
-                                  {"role": "user", "content": user_prompt}],
-                    )
-                    out = (resp.choices[0].message.content or "").strip().strip('"')
-                    if out:
-                        return out, "openai"
-                except Exception as exc:
-                    errors.append(f"openai:{type(exc).__name__}")
-                    log.warning("OpenAI API failed (%s); cascading to local Ollama", exc)
-
-        if mode in ("codex", "ollama", "openai"):
-            try:
-                oclient = self._get_ollama_client()
-                # When using custom `gc-sales-pro`, omit `role: system` so Ollama preserves & KV-caches
-                # the baked-in Modelfile SYSTEM doctrine on GPU!
-                if self.settings.ollama_model.startswith("gc-sales-pro"):
-                    msgs = [{"role": "user", "content": f"{SHORT_TURN_REMINDER}\n\n{user_prompt}"}]
-                else:
-                    msgs = [{"role": "system", "content": full_system},
-                            {"role": "user", "content": user_prompt}]
-                resp = oclient.chat.completions.create(
-                    model=self.settings.ollama_model,
-                    temperature=0.25,
-                    max_tokens=240,
-                    messages=msgs,
-                )
-                out = (resp.choices[0].message.content or "").strip().strip('"')
-                if out:
-                    return out, f"ollama:{self.settings.ollama_model}"
-            except Exception as exc:
-                errors.append(f"ollama:{type(exc).__name__}")
-                log.warning("Ollama fallback failed (%s); falling back to RuleBrain", exc)
-
-        raise RuntimeError("; ".join(errors) or "no_llm_backend_available")
+        from gc_agent.agent.llm_router import shared_router
+        router = self._router or shared_router(self.settings)
+        if not router.enabled:
+            raise RuntimeError("no_llm_backend_configured")
+        text, backend = router.complete(full_system, user_prompt, max_tokens=260, temperature=0.25,
+                                        purpose="compose")
+        return text.strip().strip('"'), backend
 
     def _propose_and_verify(self, lead: Lead, mem: LeadMemory, channel: Channel, lang: str,
                             customer_text: str, decision: Decision, quote: Quote | None, fallback: str) -> str:

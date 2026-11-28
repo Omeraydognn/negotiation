@@ -51,7 +51,10 @@ class RunStats:
 
 
 class Orchestrator:
-    def __init__(self, api: SandboxAPI, store: Store, brain_factory=RuleBrain, agent_version: str = "rule-v2"):
+    def __init__(self, api: SandboxAPI, store: Store, brain_factory=RuleBrain, agent_version: str = "rule-v2",
+                 *, understander: Any = None, workers: int = 1):
+        self.understander = understander  # LLMUnderstanding (live-LLM customer text) or None = regex only
+        self.workers = max(1, int(workers))
         self.api = api
         self.store = store
         self.brain_factory = brain_factory
@@ -61,9 +64,24 @@ class Orchestrator:
         self.closed = False
 
     # ============================================================== setup
-    def setup(self, *, real: bool = False, change_note: str = "", lead_ids: set[str] | None = None) -> str:
+    def _session_key(self, server_run_id: str, resume: bool) -> str:
+        """Local store key for this execution. A real dev run keeps its run_id across
+        `/runs/{id}/reset`, so every fresh execution gets its own generation: old events_seen,
+        orders and idempotency counters from a pre-reset execution can never leak in."""
+        if self.api.is_mock:
+            return server_run_id
+        gens = [r["run_id"] for r in self.store.list_runs() if str(r["run_id"]).startswith(f"{server_run_id}~g")]
+        nums = sorted(int(g.rsplit("~g", 1)[1]) for g in gens if g.rsplit("~g", 1)[1].isdigit())
+        if resume and nums:
+            return f"{server_run_id}~g{nums[-1]}"
+        return f"{server_run_id}~g{(nums[-1] + 1) if nums else 1}"
+
+    def setup(self, *, real: bool = False, change_note: str = "", lead_ids: set[str] | None = None,
+              resume: bool = False) -> str:
         me = self.api.me()
-        run_id = str(me["run_id"])
+        self.server_run_id = str(me["run_id"])
+        run_id = self._session_key(self.server_run_id, resume)
+        self.api.key_salt = run_id
         self.store.start_run(run_id, is_real=real, agent_version=self.agent_version, change_note=change_note)
         tickets = self.api.tickets()
         policies = self.api.policies()
@@ -91,13 +109,13 @@ class Orchestrator:
     # ============================================================== run loop
     def run(self, *, real: bool = False, seed: int | None = None, change_note: str = "",
             confirm_real: bool = False, max_hours: int = 24 * 16,
-            lead_ids: set[str] | None = None, real_poll_seconds: float = 15.0) -> dict:
+            lead_ids: set[str] | None = None, real_poll_seconds: float = 15.0, resume: bool = False) -> dict:
         if real and not confirm_real:
             raise PermissionError("Real sandbox run requires confirm_real=True")
         if self.api.is_mock and seed is not None:
             self.api.create_run(seed=seed)
 
-        run_id = self.setup(real=real, change_note=change_note, lead_ids=lead_ids)
+        run_id = self.setup(real=real, change_note=change_note, lead_ids=lead_ids, resume=resume)
         cursor: str | None = None
 
         if self.api.is_mock:
@@ -193,6 +211,29 @@ class Orchestrator:
             return nq
         return q
 
+    # ============================================================ parallel
+    def _parallel(self, groups: list[Any], fn) -> None:
+        """Run `fn(group)` for independent leads concurrently; each lead's own work stays ordered.
+        Only LLM calls actually overlap (Store/HTTP are lock-protected), which is what makes
+        1000 leads x several LLM turns finish in time."""
+        if self.workers <= 1 or len(groups) <= 1:
+            for g in groups:
+                self._safe(fn, g)
+            return
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(self.workers, len(groups))) as ex:
+            list(ex.map(lambda g: self._safe(fn, g), groups))
+
+    def _safe(self, fn, arg) -> None:
+        try:
+            fn(arg)
+        except ApiError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - one lead's bug must never kill the run
+            import traceback
+            self.store.audit(self.ctx.run_id, "lead_task_error",
+                             {"error": f"{type(exc).__name__}: {exc}", "trace": traceback.format_exc()[-1500:]})
+
     # =============================================================== events
     def _drain_events(self, cursor: str | None) -> tuple[str | None, int]:
         poll_ms = 250
@@ -201,13 +242,15 @@ class Orchestrator:
             if not events:
                 return nxt, poll_ms
             cursor = nxt
+            by_lead: dict[str, list[Any]] = {}
             for ev in events:
                 if not self.store.mark_event_seen(self.ctx.run_id, ev.event_id):
                     continue  # R-32 event_id deduplication
                 self.stats.events += 1
                 if ev.sim_time and (self.ctx.now is None or ev.sim_time > self.ctx.now):
                     self.ctx.now = ev.sim_time
-                self._process_event(ev)
+                by_lead.setdefault(ev.lead_id or "_", []).append(ev)
+            self._parallel(list(by_lead.values()), lambda evs: [self._process_event(e) for e in evs])
 
     def _process_event(self, ev) -> None:
         lid = ev.lead_id
@@ -263,8 +306,12 @@ class Orchestrator:
         mem.turns += 1
         mem.channel = channel.value
         mem.recent_turns = (mem.recent_turns + [f"[{channel.value}|customer] {text[:240]}"])[-6:]
-        obs = observe(text, channel)
-        self.store.audit(self.ctx.run_id, "observe", {"channel": channel.value, "text": text, **obs.as_dict()},
+        if self.understander is not None:
+            obs = self.understander.observe(text, channel, mem.recent_turns[:-1])
+        else:
+            obs = observe(text, channel)
+        self.store.audit(self.ctx.run_id, "observe",
+                         {"channel": channel.value, "text": text, **obs.as_dict(), "llm": obs.llm_reading},
                          lead_id=lead.lead_id)
 
         if obs.opt_out.detected:
@@ -329,32 +376,35 @@ class Orchestrator:
         now = self.ctx.now
         if now is None:
             return
-        for lead in list(self.leads.values()):
-            mem = LeadMemory.of(lead)
-            if mem.stage in ("won", "declined", "dnc") or not mem.due(now):
-                continue
+        due = [l for l in list(self.leads.values())
+               if LeadMemory.of(l).stage not in ("won", "declined", "dnc") and LeadMemory.of(l).due(now)]
+        self._parallel(due, lambda lead: self._proactive_one(lead, now))
+
+    def _proactive_one(self, lead: Lead, now: datetime) -> None:
+        mem = LeadMemory.of(lead)
+        if True:
             hour = self.ctx.local_hour(lead)
             if hour is not None and not (10 <= hour < 19):
-                continue
+                return
             channel = self._pick_channel(lead, mem)
             if channel is None:
                 mem.stage = "dnc"
                 self._save(lead, mem)
-                continue
+                return
             active = self._fresh_quote(lead, mem, self._active_quote(mem))
             decision = self.brain.decide_proactive(lead, mem, self._sim_day(), active, channel=channel)
             if decision.kind == "none":
-                continue
+                return
             if decision.kind == "stop":
                 mem.stage = "declined"
                 self._save(lead, mem, crm=True, note=decision.rationale)
-                continue
+                return
             result = self._execute(lead, mem, decision, channel, None, proactive=True)
             # Re-read memory in case a nested voice session completed the sale or opted out
             mem = LeadMemory.of(lead)
             if mem.stage in ("won", "declined", "dnc"):
                 self._save(lead, mem)
-                continue
+                return
             if result is not None and (result.sent or result.error == "not_answered"):
                 mem.proactive_contacts += 1
                 if channel != Channel.VOICE:

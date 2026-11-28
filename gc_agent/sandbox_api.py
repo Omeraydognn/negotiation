@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 import time
 from datetime import datetime
 from typing import Any, Iterator
@@ -204,6 +205,8 @@ class SandboxAPI:
     def __init__(self, base_url: str, api_key: str, http: httpx.Client | None = None, max_retries: int = 4,
                  sleep=time.sleep, is_mock: bool = False):
         self.http = http or httpx.Client(base_url=base_url.rstrip("/"), timeout=30.0)
+        self.key_salt = ""
+        self._count_lock = threading.Lock()
         self.api_key = api_key
         self.max_retries = max_retries
         self.sleep = sleep
@@ -216,13 +219,16 @@ class SandboxAPI:
                  params: dict | None = None, headers: dict | None = None) -> Any:
         h = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         if key:
-            h["Idempotency-Key"] = key
+            # Run-scoped salt: the same logical action in a NEW run (after reset) must never reuse
+            # a previous run's Idempotency-Key (would replay stale quote/order responses).
+            h["Idempotency-Key"] = idem_key(self.key_salt, key) if self.key_salt else key
         if headers:
             h.update(headers)
         attempt = 0
         while True:
             attempt += 1
-            self.request_count += 1
+            with self._count_lock:
+                self.request_count += 1
             try:
                 r = self.http.request(method, path, json=json, params=params, headers=h)
             except httpx.TransportError as e:

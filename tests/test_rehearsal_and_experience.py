@@ -69,7 +69,7 @@ def test_experience_pool_harvests_value_model_and_distils_lessons():
     # Persistence round-trip via SQLite Store
     pool.save_to_store(store)
     loaded = ExperiencePool.load_from_store(store)
-    assert loaded.runs_harvested == [out["run_id"]]
+    assert loaded.runs_harvested == [f"mock-rule:{out['run_id']}"]
     ck = make_context_key("founder", "US", "new", None)
     assert 0.0 < loaded.mean_value(ck, "spin_situation_open") < 1.0
 

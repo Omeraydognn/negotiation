@@ -120,6 +120,10 @@ def _paginate_list(items: list[Any], cursor: str | None, limit: int) -> dict[str
     return {"data": page, "next_cursor": str(nxt) if has_more else None, "has_more": has_more}
 
 
+# Pluggable customer model: SimulatedCustomer (rule twin) or LLMVoicedCustomer (live-LLM wording).
+CUSTOMER_FACTORY: Any = SimulatedCustomer
+
+
 class RunState:
     def __init__(self, run_id: str, persona_count: int, seed: int):
         self.run_id = run_id
@@ -136,7 +140,7 @@ class RunState:
         raw_personas = generate_personas(self.persona_count, seed=self.seed)
         self.personas: dict[str, Persona] = {p.lead.lead_id: copy.deepcopy(p) for p in raw_personas}
         self.customers: dict[str, SimulatedCustomer] = {
-            lid: SimulatedCustomer(p, self.seed) for lid, p in self.personas.items()
+            lid: CUSTOMER_FACTORY(p, self.seed) for lid, p in self.personas.items()
         }
         self.logs: dict[str, LeadLog] = {lid: LeadLog() for lid in self.personas}
         self.lead_versions: dict[str, int] = {lid: 1 for lid in self.personas}
@@ -423,7 +427,10 @@ def _idem_required(method: str, path: str) -> bool:
     return False
 
 
-def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initial_run_index: int = 1) -> FastAPI:
+def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initial_run_index: int = 1,
+               customer_factory: Any = None) -> FastAPI:
+    global CUSTOMER_FACTORY
+    CUSTOMER_FACTORY = customer_factory or SimulatedCustomer
     app = FastAPI(title="Global Connect MOCK Sandbox v2", version="1.0.0")
     world = _World(persona_count=persona_count, seed=seed, max_runs=max_runs, initial_run_index=initial_run_index)
     app.state.world = world

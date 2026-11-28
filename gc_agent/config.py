@@ -13,7 +13,8 @@ load_dotenv(PROJECT_ROOT / ".env")
 RESEARCH_DIR = PROJECT_ROOT / "Pazarlık ve Satışta Ustalaşma  Kanıta Dayalı Kapsamlı Araştırma"
 RESEARCH_REPORT = RESEARCH_DIR / "pazarlik-ve-satis-arastirmasi.md"
 
-# Hard limit from the hackathon: 21 full simulation runs against the real sandbox.
+# Self-imposed safety budget of real runs (the organiser limit is unconfirmed; the site shows
+# "max 5 active dev runs"). Local rehearsals never consume real calls.
 MAX_REAL_RUNS = 21
 
 
@@ -29,6 +30,12 @@ class Settings:
     ollama_base_url: str = field(default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1"))
     ollama_model: str = field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "gc-sales-pro"))
     codex_timeout_seconds: float = field(default_factory=lambda: float(os.getenv("CODEX_TIMEOUT_SECONDS", "25")))
+    codex_concurrency: int = field(default_factory=lambda: int(os.getenv("CODEX_CONCURRENCY", "4")))
+    ollama_concurrency: int = field(default_factory=lambda: int(os.getenv("OLLAMA_CONCURRENCY", "2")))
+    # Lead-level parallelism of the orchestrator (LLM turns of different leads run concurrently)
+    workers: int = field(default_factory=lambda: int(os.getenv("GC_WORKERS", "6")))
+    # LLM understanding layer on top of the deterministic regex floor
+    llm_understanding: bool = field(default_factory=lambda: os.getenv("LLM_UNDERSTANDING", "1") == "1")
     db_path: Path = field(default_factory=lambda: PROJECT_ROOT / os.getenv("DB_PATH", "data/agent.db"))
 
     @property
