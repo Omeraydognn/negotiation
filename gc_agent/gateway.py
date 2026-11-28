@@ -350,16 +350,26 @@ class Gateway:
         try:
             target_slot = slot_id
             if not target_slot:
-                slots = self.api.matchmaking_slots()
-                avail = [s for s in slots if (s.get("available") or 1) > 0]
-                target_slot = (avail or slots)[0]["slot_id"] if slots else None
+                slots = [x for x in (self.api.matchmaking_slots() or []) if isinstance(x, dict)]
+
+                def _sid(x: dict) -> Any:
+                    return x.get("slot_id") or x.get("id") or x.get("meeting_slot_id")
+
+                def _free(x: dict) -> float:
+                    v = next((x[k] for k in ("available", "remaining", "seats_left", "capacity_left") if k in x), 1)
+                    return float(v or 0) if isinstance(v, (int, float)) else 1.0
+                avail = [x for x in slots if _free(x) > 0 and _sid(x)]
+                target_slot = _sid((avail or slots)[0]) if (avail or slots) else None
             if not target_slot:
                 return None
             res = self.api.matchmaking_request(lead.lead_id, target_slot, note=note)
         except ApiError as e:
             self._audit("matchmaking.failed", lead, code=e.code)
             return None
-        rid = str(res.get("request_id", "requested"))
+        except Exception as e:  # noqa: BLE001 - an optional post-sale step must never break the sale flow
+            self._audit("matchmaking.failed", lead, code=f"{type(e).__name__}: {e}")
+            return None
+        rid = str((res or {}).get("request_id", "requested"))
         self.store.kv_set(key, rid)
         self._audit("matchmaking.requested", lead, slot_id=target_slot, request_id=rid, state="requested")
         return res

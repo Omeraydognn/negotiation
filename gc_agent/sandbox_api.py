@@ -475,7 +475,15 @@ class SandboxAPI:
                 if lid:
                     by_id[str(lid)] = e
         report["state_entries"] = len(by_id)
+        # Real orders in THIS run (a CRM stage of "booked" from the seed is not an order: sc_07 expects
+        # exactly one order created by the agent for such a lead).
+        orders = st.get("orders") if isinstance(st, dict) else None
+        items = orders.get("items") if isinstance(orders, dict) else orders
+        ordered = {str(o.get("lead_id")) for o in (items or []) if isinstance(o, dict)
+                   and str(o.get("state") or o.get("status") or "").lower() in ("confirmed_mock", "pending_approval", "confirmed")}
+        report["leads_with_orders"] = sorted(ordered)
         for l in leads:
+            l.extra["has_order"] = l.lead_id in ordered
             e = by_id.get(l.lead_id, {})
             if has_consent_info(e):
                 c, reasons = _consent_from(e)

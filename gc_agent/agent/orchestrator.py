@@ -158,6 +158,13 @@ class Orchestrator:
             mem = LeadMemory.of(lead)
             if mem.stage in ("won", "declined", "dnc") or not mem.next_contact_at:
                 continue
+            q = self._active_quote(mem)
+            if q is not None and q.ticket_code in self.catalog.campaign_tiers() and not q.campaign_code:
+                mem.active_quote_id = None  # stale list-price founder quote from an older build
+                if mem.stage in ("offered", "confirming"):
+                    mem.stage = "discovery"
+                mem.save_into(lead)
+                self.store.upsert_lead(self.ctx.run_id, lead)
             if datetime.fromisoformat(mem.next_contact_at) > limit:
                 mem.next_contact_at = (now + self._post_voice_gap()).isoformat()
                 mem.save_into(lead)
@@ -304,9 +311,11 @@ class Orchestrator:
             lead.status = stored.status
         else:
             mem = LeadMemory.of(lead)
-        if lead.deal_stage == "booked":
+        if lead.deal_stage == "booked" and lead.extra.get("has_order", True):
             mem.stage = "won"
             lead.status = LeadStatus.WON
+        elif lead.deal_stage == "booked" and mem.stage == "won" and not self.store.get_order(self.ctx.run_id, lead.lead_id):
+            mem.stage = "new"  # seeded as 'booked' but no order exists in this run -> still to be sold (sc_07)
         elif lead.deal_stage == "not_interested" or not lead.consent.allowed_channels():
             mem.stage = "dnc"
             lead.status = LeadStatus.DO_NOT_CONTACT
