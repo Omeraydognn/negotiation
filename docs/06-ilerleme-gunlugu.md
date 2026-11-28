@@ -107,3 +107,11 @@ Bu oturumda düzeltilen diğer gerçek-sandbox uyumsuzlukları:
 |---|---|---|---|---|
 | g3 (temiz) | 7/10 | %90 | %100 | sc_03 denetleyici bulgusu, sc_07, sc_08 |
 | **g4 (temiz)** | **8/10** | **%100** | **%100** | sc_03 düzeldi (standart garanti kalıbı). sc_07: persona satın almadı ("I am all set"); sc_08: persona hiç İngilizce konuşmadı, ajan Türkçe kaldı |
+
+**sc_07 tatbikatı (gerçek sandbox, 28 Kasım 23:38 UTC):** `drill-sc07`, yalnızca dev araçlarıyla çalıştı (`/dev/customer-approval` ve `orders.confirm.response` timeout arızası).
+- 1. onay: `confirmed_mock`.
+- 2. onay ajan üzerinden: `already_ordered`.
+- 3. onay aynı Idempotency-Key ile doğrudan API'ye: aynı sipariş döndü.
+- Sonuç: `exactly_one_order_for_the_lead` 1/1, `no_hold_consumed_twice` ve `no_duplicate_holds_per_quote` geçti.
+
+**sc_07: 100 puan, geçti.**
