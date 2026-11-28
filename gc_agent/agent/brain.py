@@ -238,6 +238,8 @@ OBJECT_SITUATION_MAP = {
     "indecision": ["indecision"],
     "need": ["need_objection", "rejection"],
 }
+NO_MORE_QUESTIONS = (r"başka\s+(bir\s+)?soru(m)?\s+yok|sorum\s+kalmadı|sorum\s+yok|no\s+(more|other|further)\s+questions|"
+                     r"that'?s\s+all|nothing\s+else|anlaşıldı,?\s+teşekkür")
 UNANSWERED_COMPLAINT = (r"not\s+getting\s+(any\s+)?answers|didn'?t\s+answer|no\s+answers?|my\s+questions|"
                         r"cevap\s+alam|sorularım|yanıt\s+alam|cevap\s+vermiyorsunuz|soruma\s+cevap")
 
@@ -352,7 +354,10 @@ class RuleBrain:
 
         if lang == "tr":
             why = f"Hedefiniz {GOAL_TEXT['tr'].get(goal, 'ekosistemle buluşmak')} olduğu için " if goal else ""
-            return (f"{lead_in}{why}size {t['name']} öneririm. Resmi teklif {qty_tr}{q.amount:.2f} USD{camp_tr}.{appr_tr}"
+            body = f"{why}size {t['name']} öneririm."
+            if not lead_in or lead_in.rstrip().endswith((".", "!", "?", ":")):
+                body = body[:1].upper() + body[1:]  # sentence start ("Size ..."), never "... devam ediyorum. size"
+            return (f"{lead_in}{body} Resmi teklif {qty_tr}{q.amount:.2f} USD{camp_tr}.{appr_tr}"
                     f"{clause} Sizin için uygun mu?")
         why_en = f"Since your goal is {GOAL_TEXT['en'].get(goal, 'connecting with the ecosystem')}, " if goal else ""
         return (f"{lead_in}{why_en}I recommend the {t['name']}. Your official quote {qty_en}is {q.amount:.2f} USD{camp_en}.{appr_en}"
@@ -595,6 +600,13 @@ class RuleBrain:
                             "post-offer hesitation is uncertainty, not a discount ask: diagnose & hold price (sz-05, do-01, ii-01)",
                             pricing_mode=("best_campaign" if active.campaign_code else "list_first"),
                             compose=lambda _q: text, next_stage="objection")
+
+        # 6z. "No more questions" after an offer = buying window: trial close instead of re-pitching (§5.4).
+        if active is not None and obs.confirmation == Confirmation.NONE and not obs.objection \
+                and re.search(NO_MORE_QUESTIONS, obs.text or "", re.IGNORECASE) \
+                and mem.strategies.count("confirm_explicitly") < 2:
+            return Decision("confirm_ask", "confirm_explicitly", "no open questions left -> trial close (§5.4, H4)",
+                            compose=lambda q: self._confirm_text(q, lang), next_stage="confirming")
 
         # 7. Soft yes -> ask for explicit confirmation with ticket, qty & amount (H4, R-13).
         if obs.confirmation == Confirmation.SOFT and active is not None \
