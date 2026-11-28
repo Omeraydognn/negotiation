@@ -75,3 +75,11 @@ Toplam: **207 otomatik test, hepsi yeşil, 0 kural ihlali.**
 4. Gerçek koşu yalnızca bir kez proaktif tur çalıştırıp 15 sn dinliyordu. Artık sandbox saatine göre periyodik takip yapan uzun soluklu bir döngü var.
 5. Deneyim havuzu her ortamda ayrı DB'deydi; gerçek koşu boş havuzla başlayacaktı. Artık tek, ağırlıklı, ortak bir havuz var.
 6. Idempotency anahtarlarında run_id yoktu; reset sonrası ikinci koşu eski cevapları tekrar alabilirdi. Artık anahtar her koşuya özgü bir tuzla üretiliyor ve her koşu ayrı bir oturum nesli olarak kaydediliyor.
+
+### Faz 4 — Codex stratejist + 7B ikiz provası (24 CRM lead, LLM sesli müşteriler)
+
+| Sürüm | Satış | Doğru sonuç | İhlal | Gelir | Codex çağrısı | Not |
+|---|---|---|---|---|---|---|
+| Kurallı beyin + 7B anlama | 21/21 | %100 | 0 | $6.169 | 0 | Kurucu $289 politikasıyla (eski) |
+| Codex stratejist v1 | 17/21 | %83 | 0 | $4.668 | 123 | Kararsız müşteride çekingen öneri ve tekrarlanan netleştirme soruları |
+| **Codex stratejist v2** (JOLT reçeteleri + öneri sınırı) | **21/21** | **%100** | **0** | $5.707 | 78 | Kurucu fiyatı organizatör kuralına göre $231,20; süre 12 dk |
