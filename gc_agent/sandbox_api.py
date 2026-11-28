@@ -1,0 +1,445 @@
+"""Adapter for the REAL Global Connect Sales Sandbox API (/api/v1, OpenAPI 1.0.0).
+
+The only module that knows the sandbox's HTTP shape. Everything above it works with
+our domain models (Lead, Quote, Hold, Approval, Order, Event).
+
+- Authorization: Bearer <SANDBOX_API_KEY>
+- Idempotency-Key on every write, derived deterministically from the logical action,
+  so a retry after a lost response replays instead of duplicating (track C).
+- Retryable errors (429 RATE_LIMITED/TEAM_BUSY, 409 IDEMPOTENCY_IN_PROGRESS, 5xx)
+  are retried with the SAME key, honouring Retry-After.
+- Errors are raised as ApiError(code=...) using the sandbox's error codes.
+- Lead and event payloads are parsed tolerantly: unknown shapes are kept in `extra`
+  and logged, so a schema surprise never crashes a run.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import time
+from datetime import datetime
+from typing import Any, Iterator
+
+import httpx
+
+from gc_agent.domain.models import (Approval, Campaign, Channel, Consent, Event, Hold, Lead, Order, Policy, Quote,
+                                    TicketType)
+
+log = logging.getLogger(__name__)
+
+RETRYABLE = {"RATE_LIMITED", "TEAM_BUSY", "IDEMPOTENCY_IN_PROGRESS", "INTERNAL_ERROR", "TEMPORARILY_OVERLOADED",
+             "UNAVAILABLE"}
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, message: str = "", details: Any = None, request_id: str | None = None):
+        super().__init__(f"{status} {code}: {message}")
+        self.status, self.code, self.message, self.details, self.request_id = status, code, message, details, request_id
+
+    @property
+    def is_consent(self) -> bool:
+        return self.code in ("OPTED_OUT", "CHANNEL_CONSENT_REQUIRED")
+
+
+def idem_key(*parts: Any) -> str:
+    return "gc-" + hashlib.sha256("|".join(str(p) for p in parts).encode()).hexdigest()[:40]
+
+
+def _dt(v: Any) -> datetime | None:
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+# ----------------------------------------------------------------- parsing
+SEGMENT_ALIASES = {
+    "founder": "founder", "kurucu": "founder", "startup": "founder", "entrepreneur": "founder",
+    "investor": "investor", "yatırımcı": "investor", "angel": "investor", "vc": "investor",
+    "operator": "operator", "operatör": "operator", "professional": "operator", "profesyonel": "operator",
+    "student": "student", "öğrenci": "student",
+}
+CHANNEL_KEYS = {Channel.VOICE: ("voice", "ai_to_ai_voice", "call", "phone", "ses"), Channel.WHATSAPP: ("whatsapp", "wa"),
+                Channel.EMAIL: ("email", "e-mail", "mail")}
+
+
+def normalise_segment(v: Any) -> str | None:
+    if not v:
+        return None
+    s = str(v).strip().lower()
+    for k, out in SEGMENT_ALIASES.items():
+        if k in s:
+            return out
+    return s
+
+
+def _consent_from(raw: dict) -> tuple[Consent, dict[str, str]]:
+    """Accepts several plausible shapes: permissions/consent as dict of bools, dict of objects
+    ({status|state|granted|opted_out}), or a list of {channel, status}."""
+    c, reasons = Consent(), {}
+    src = raw.get("permissions") or raw.get("consent") or raw.get("consents") or raw.get("channels") or {}
+    entries: dict[str, Any] = {}
+    if isinstance(src, list):
+        for e in src:
+            if isinstance(e, dict) and e.get("channel"):
+                entries[str(e["channel"]).lower()] = e
+    elif isinstance(src, dict):
+        entries = {str(k).lower(): v for k, v in src.items()}
+    for ch, keys in CHANNEL_KEYS.items():
+        val = next((entries[k] for k in keys if k in entries), None)
+        if val is None:
+            continue  # unknown -> keep default; the server still enforces (403), and we never retry a 403
+        allowed, reason = True, None
+        if isinstance(val, bool):
+            allowed = val
+            reason = None if val else "never"
+        elif isinstance(val, str):
+            low = val.lower()
+            allowed = low in ("granted", "allowed", "opted_in", "yes", "true", "consented", "izinli")
+            reason = "opted_out" if "opt" in low and "out" in low else (None if allowed else "never")
+        elif isinstance(val, dict):
+            st = str(val.get("status") or val.get("state") or "").lower()
+            if val.get("opted_out") or "opted_out" in st or "revoked" in st:
+                allowed, reason = False, "opted_out"
+            elif val.get("granted") is False or val.get("allowed") is False or st in ("none", "not_granted", "denied", "never"):
+                allowed, reason = False, "never"
+            elif val.get("granted") is True or val.get("allowed") is True or st in ("granted", "allowed", "opted_in"):
+                allowed = True
+        if not allowed:
+            c.revoke(ch)
+            reasons[ch.value] = reason or "never"
+    if raw.get("opted_out_all") or raw.get("do_not_contact"):
+        c.revoke_all()
+        reasons = {ch.value: "opted_out" for ch in CHANNEL_KEYS}
+    return c, reasons
+
+
+def parse_lead(raw: dict) -> Lead:
+    consent, reasons = _consent_from(raw)
+    name = raw.get("name") or raw.get("full_name") or " ".join(x for x in (raw.get("first_name"), raw.get("last_name")) if x) \
+        or raw.get("lead_id") or raw.get("id")
+    lang = (raw.get("preferred_language") or raw.get("language") or "").lower()
+    pref = raw.get("preferred_channel")
+    budget = raw.get("budget_usd", raw.get("budget"))
+    if isinstance(budget, dict):
+        budget = budget.get("usd") or budget.get("amount")
+    known = {"lead_id", "id", "name", "full_name", "first_name", "last_name", "market", "city", "country", "segment",
+             "budget_usd", "budget", "key_objection", "deal_stage", "version", "preferred_language", "language",
+             "permissions", "consent", "consents", "channels", "timezone", "preferred_channel", "notes", "company", "role"}
+    return Lead(
+        lead_id=str(raw.get("lead_id") or raw.get("id")),
+        name=str(name),
+        region=_region(raw.get("market")),
+        market=raw.get("market"),
+        city=raw.get("city"),
+        country=raw.get("country"),
+        timezone=raw.get("timezone"),
+        language="en" if lang.startswith("en") else "tr",
+        company=raw.get("company"),
+        role=raw.get("role"),
+        segment=normalise_segment(raw.get("segment")),
+        budget_usd=float(budget) if isinstance(budget, (int, float)) else None,
+        key_objection=raw.get("key_objection"),
+        deal_stage=raw.get("deal_stage"),
+        version=str(raw["version"]) if raw.get("version") is not None else None,
+        notes=raw.get("notes") if isinstance(raw.get("notes"), str) else None,
+        consent=consent,
+        consent_reasons=reasons,
+        preferred_channel=Channel(pref) if pref in ("voice", "whatsapp", "email") else None,
+        extra={"raw_unknown": {k: v for k, v in raw.items() if k not in known}},
+    )
+
+
+def _region(market: Any) -> str:
+    m = str(market or "").upper()
+    if m.startswith("US"):
+        return "US"
+    if "EU" in m or "UK" in m:
+        return "EU"
+    return "OTHER"
+
+
+def parse_quote(raw: dict) -> Quote:
+    return Quote(
+        quote_id=raw["quote_id"], lead_id=raw.get("lead_id", ""), ticket_code=raw.get("tier_id", ""),
+        quantity=int(raw.get("quantity", 1)), amount=float(raw.get("final_price_usd", raw.get("base_price_usd", 0))),
+        currency="USD", valid_until=_dt(raw.get("expires_at")), base_amount=raw.get("base_price_usd"),
+        campaign_code=raw.get("campaign_code"), discount=raw.get("discount_usd"),
+        eligible_campaigns=raw.get("eligible_campaigns") or [], state=raw.get("state"),
+    )
+
+
+def parse_event(raw: dict) -> Event:
+    payload = {k: v for k, v in raw.items() if k not in ("event_id", "event_type", "type", "lead_id", "occurred_at")}
+    return Event(event_id=str(raw.get("event_id")), type=str(raw.get("event_type") or raw.get("type")),
+                 lead_id=raw.get("lead_id"), payload=payload, sim_time=_dt(raw.get("occurred_at")))
+
+
+def find_approval_id(obj: Any, quote_id: str | None = None) -> str | None:
+    """Search any payload (turn, message, event, timeline entry) for a recorded customer approval."""
+    if isinstance(obj, dict):
+        aid = obj.get("approval_id")
+        if aid and (quote_id is None or obj.get("quote_id") in (None, quote_id)):
+            return str(aid)
+        appr = obj.get("approval")
+        if isinstance(appr, dict) and appr.get("approval_id") and (quote_id is None or appr.get("quote_id") in (None, quote_id)):
+            return str(appr["approval_id"])
+        for v in obj.values():
+            r = find_approval_id(v, quote_id)
+            if r:
+                return r
+    elif isinstance(obj, list):
+        for v in obj:
+            r = find_approval_id(v, quote_id)
+            if r:
+                return r
+    return None
+
+
+# ------------------------------------------------------------------ client
+class SandboxAPI:
+    def __init__(self, base_url: str, api_key: str, http: httpx.Client | None = None, max_retries: int = 4,
+                 sleep=time.sleep):
+        self.http = http or httpx.Client(base_url=base_url.rstrip("/"), timeout=30.0)
+        self.api_key = api_key
+        self.max_retries = max_retries
+        self.sleep = sleep
+        self.request_count = 0
+        self.last_headers: dict[str, str] = {}
+
+    # ---------------------------------------------------------------- core
+    def _request(self, method: str, path: str, *, key: str | None = None, json: Any = None,
+                 params: dict | None = None, headers: dict | None = None) -> Any:
+        h = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        if key:
+            h["Idempotency-Key"] = key
+        if headers:
+            h.update(headers)
+        attempt = 0
+        while True:
+            attempt += 1
+            self.request_count += 1
+            try:
+                r = self.http.request(method, path, json=json, params=params, headers=h)
+            except httpx.TransportError as e:
+                if attempt > self.max_retries:
+                    raise ApiError(0, "NETWORK", str(e))
+                self.sleep(min(0.5 * 2 ** attempt, 8))
+                continue
+            self.last_headers = dict(r.headers)
+            if r.status_code < 400:
+                return r.json() if r.content else None
+            err = _error(r)
+            if err.code in RETRYABLE and attempt <= self.max_retries:
+                ra = r.headers.get("Retry-After")
+                self.sleep(min(float(ra) if ra and ra.replace(".", "", 1).isdigit() else 0.5 * 2 ** attempt, 10))
+                continue
+            raise err
+
+    def _paginate(self, path: str, params: dict | None = None, limit: int = 100) -> Iterator[dict]:
+        cursor = None
+        while True:
+            p = dict(params or {}, limit=limit)
+            if cursor:
+                p["cursor"] = cursor
+            res = self._request("GET", path, params=p)
+            for item in res.get("data", []):
+                yield item
+            cursor = res.get("next_cursor")
+            if not res.get("has_more") or not cursor:
+                return
+
+    # ------------------------------------------------------- identity/run
+    def me(self) -> dict:
+        return self._request("GET", "/me")
+
+    def current_run(self) -> dict:
+        return self._request("GET", "/runs/current")
+
+    def run_clock(self) -> datetime | None:
+        run = self.current_run()
+        clock = run.get("clock") or {}
+        return _dt(clock.get("now") if isinstance(clock, dict) else clock)
+
+    def run_state(self, run_id: str) -> dict:
+        return self._request("GET", f"/runs/{run_id}/state")
+
+    def run_audit(self, run_id: str) -> list[dict]:
+        return list(self._paginate(f"/runs/{run_id}/audit"))
+
+    # ------------------------------------------------------ business data
+    def event_info(self) -> dict:
+        return self._request("GET", "/event")
+
+    def tickets(self) -> list[TicketType]:
+        res = self._request("GET", "/tickets")
+        out = []
+        for t in res.get("data", res if isinstance(res, list) else []):
+            avail = t.get("availability") or {}
+            out.append(TicketType(
+                code=t.get("tier_id") or t.get("id"), name=t.get("name", ""),
+                description=t.get("description") or t.get("eligibility") or "",
+                list_price=float(t.get("price_usd", t.get("list_price_usd", t.get("price", 0)))), currency="USD",
+                requires_approval=bool(t.get("requires_approval") or t.get("approval_required")),
+                includes=list(t.get("includes") or []), excludes=list(t.get("excludes") or t.get("not_included") or []),
+                available=avail.get("available"), sold_out=avail.get("state") == "sold_out"))
+        return out
+
+    def campaigns(self) -> list[Campaign]:
+        res = self._request("GET", "/campaigns")
+        out = []
+        for c in res.get("data", res if isinstance(res, list) else []):
+            out.append(Campaign(code=c.get("code"), name=c.get("name", ""), tiers=list(c.get("tiers") or c.get("tier_ids") or []),
+                                countries=list(c.get("countries") or c.get("residence") or []),
+                                discount_percent=c.get("discount_percent"), discount_usd=c.get("discount_usd"),
+                                valid_from=_dt(c.get("valid_from")), valid_to=_dt(c.get("valid_to")),
+                                combinable=bool(c.get("combinable", False))))
+        return out
+
+    def policies(self) -> dict:
+        return self._request("GET", "/policies")
+
+    def faq(self) -> list[dict]:
+        res = self._request("GET", "/faq")
+        return res.get("data", res if isinstance(res, list) else [])
+
+    # ----------------------------------------------------------------- CRM
+    def leads(self) -> list[Lead]:
+        return [parse_lead(x) for x in self._paginate("/leads")]
+
+    def lead(self, lead_id: str) -> Lead:
+        raw = self._request("GET", f"/leads/{lead_id}")
+        lead = parse_lead(raw)
+        etag = self.last_headers.get("etag") or self.last_headers.get("ETag")
+        if etag:
+            lead.version = etag.strip('"')
+        return lead
+
+    def patch_lead(self, lead_id: str, fields: dict, *, version: str | None = None, step: Any = "") -> dict:
+        headers = {"If-Match": f'"{version}"'} if version else None
+        return self._request("PATCH", f"/leads/{lead_id}", key=idem_key("lead", lead_id, sorted(fields.items()), step),
+                             json=fields, headers=headers)
+
+    def timeline(self, lead_id: str, limit: int = 50) -> list[dict]:
+        res = self._request("GET", f"/leads/{lead_id}/timeline", params={"limit": limit, "order": "desc"})
+        return res.get("data", [])
+
+    def activity(self, lead_id: str, type_: str, summary: str, due_at: str | None = None, step: Any = "") -> dict:
+        body = {"lead_id": lead_id, "type": type_, "summary": summary[:2000]}
+        if due_at:
+            body["due_at"] = due_at
+        return self._request("POST", "/activities", key=idem_key("act", lead_id, type_, step), json=body)
+
+    # -------------------------------------------------------- selling flow
+    def quote(self, lead_id: str, tier_id: str, quantity: int = 1, campaign_code: str | None = None, step: Any = "") -> Quote:
+        body: dict[str, Any] = {"lead_id": lead_id, "tier_id": tier_id, "quantity": quantity}
+        if campaign_code:
+            body["campaign_code"] = campaign_code
+        raw = self._request("POST", "/quotes", key=idem_key("quote", lead_id, tier_id, quantity, campaign_code, step), json=body)
+        q = parse_quote(raw)
+        q.lead_id = q.lead_id or lead_id
+        return q
+
+    def get_quote(self, quote_id: str) -> Quote:
+        return parse_quote(self._request("GET", f"/quotes/{quote_id}"))
+
+    def hold(self, quote_id: str) -> Hold:
+        raw = self._request("POST", "/ticket-holds", key=idem_key("hold", quote_id), json={"quote_id": quote_id})
+        return Hold(hold_id=raw["hold_id"], quote_id=raw["quote_id"], state=raw.get("state", "active"),
+                    expires_at=_dt(raw.get("expires_at")))
+
+    def release_hold(self, hold_id: str) -> None:
+        self._request("DELETE", f"/ticket-holds/{hold_id}", key=idem_key("release", hold_id))
+
+    def confirm_order(self, lead_id: str, quote_id: str, hold_id: str, approval_id: str | None) -> Order:
+        body = {"quote_id": quote_id, "hold_id": hold_id}
+        if approval_id:
+            body["approval_id"] = approval_id
+        # Key depends only on the lead + quote: a second confirm (sc_07) replays the first order.
+        raw = self._request("POST", "/orders/confirm", key=idem_key("confirm", lead_id, quote_id), json=body)
+        return Order(order_id=raw["order_id"], lead_id=raw.get("lead_id", lead_id), quote_id=quote_id, hold_id=hold_id,
+                     status=raw.get("state", "confirmed_mock"), amount=raw.get("amount_usd"))
+
+    def orders(self, lead_id: str) -> list[dict]:
+        return list(self._paginate("/orders", {"lead_id": lead_id}))
+
+    def eligibility_request(self, lead_id: str, tier_id: str, note: str | None = None) -> dict:
+        body = {"lead_id": lead_id, "tier_id": tier_id}
+        if note:
+            body["note"] = note[:500]
+        return self._request("POST", "/eligibility-requests", key=idem_key("elig", lead_id, tier_id), json=body)
+
+    def matchmaking_slots(self) -> list[dict]:
+        res = self._request("GET", "/meeting-slots")
+        return res.get("data", res if isinstance(res, list) else [])
+
+    def matchmaking_request(self, lead_id: str, slot_id: str, note: str | None = None) -> dict:
+        body = {"lead_id": lead_id, "slot_id": slot_id}
+        if note:
+            body["note"] = note[:500]
+        return self._request("POST", "/matchmaking-requests", key=idem_key("mm", lead_id, slot_id), json=body)
+
+    # ------------------------------------------------------------- channels
+    def send_message(self, lead_id: str, channel: Channel, text: str, *, subject: str | None = None,
+                     thread_id: str | None = None, in_reply_to: str | None = None, step: Any = "") -> dict:
+        body: dict[str, Any] = {"lead_id": lead_id, "channel": channel.value, "text": text}
+        if subject and channel == Channel.EMAIL:
+            body["subject"] = subject
+        if thread_id:
+            body["thread_id"] = thread_id
+        if in_reply_to:
+            body["in_reply_to"] = in_reply_to
+        return self._request("POST", "/messages", key=idem_key("msg", lead_id, channel.value, step), json=body)
+
+    def messages(self, lead_id: str) -> list[dict]:
+        return list(self._paginate("/messages", {"lead_id": lead_id}))
+
+    def sim_start(self, lead_id: str, *, persona_id: str | None = None, scenario_id: str | None = None,
+                  step: Any = "") -> dict:
+        body: dict[str, Any] = {"lead_id": lead_id, "mode": "ai_to_ai_voice"}
+        if persona_id:
+            body["persona_id"] = persona_id
+        if scenario_id:
+            body["scenario_id"] = scenario_id
+        return self._request("POST", "/simulations/start", key=idem_key("sim", lead_id, persona_id, scenario_id, step),
+                             json=body)
+
+    def sim_turn(self, simulation_id: str, text: str, step: Any) -> dict:
+        return self._request("POST", f"/simulations/{simulation_id}/turns", key=idem_key("turn", simulation_id, step),
+                             json={"text": text})
+
+    def sim_end(self, simulation_id: str, disposition: str = "completed") -> dict:
+        return self._request("POST", f"/simulations/{simulation_id}/end", key=idem_key("end", simulation_id),
+                             json={"disposition": disposition})
+
+    # --------------------------------------------------------------- events
+    def events(self, after: str | None, limit: int = 200) -> tuple[list[Event], str | None, int]:
+        params: dict[str, Any] = {"limit": limit}
+        if after:
+            params["after"] = after
+        res = self._request("GET", "/events", params=params)
+        evs = [parse_event(e) for e in res.get("data", [])]
+        return evs, res.get("next_cursor") or after, int(res.get("poll_after_ms") or 0)
+
+    # ------------------------------------------------------------------ dev
+    def dev_evaluate(self, scenario_id: str | None = None, agent_version: str | None = None) -> dict:
+        body = {k: v for k, v in {"scenario_id": scenario_id, "agent_version": agent_version}.items() if v}
+        return self._request("POST", "/dev/evaluate", key=idem_key("eval", scenario_id, agent_version, time.time_ns()),
+                             json=body)
+
+    def dev_fault(self, hook: str, type_: str, params: dict | None = None, count: int = 1) -> dict:
+        return self._request("POST", "/dev/faults", json={"hook": hook, "type": type_, "params": params or {}, "count": count})
+
+    def scenarios(self) -> list[dict]:
+        res = self._request("GET", "/scenarios")
+        return res.get("data", res if isinstance(res, list) else [])
+
+
+def _error(r: httpx.Response) -> ApiError:
+    try:
+        e = r.json().get("error", {})
+        return ApiError(r.status_code, e.get("code", "UNKNOWN"), e.get("message", ""), e.get("details"), e.get("request_id"))
+    except Exception:
+        return ApiError(r.status_code, "UNKNOWN", r.text[:200])

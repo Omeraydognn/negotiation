@@ -75,15 +75,41 @@ class Lead(BaseModel):
     consent: Consent = Field(default_factory=Consent)
     preferred_channel: Channel | None = None
     status: LeadStatus = LeadStatus.NEW
+    # --- real sandbox CRM fields ---
+    market: str | None = None          # "US" | "EU+UK" | "OTHER" (as the sandbox names it)
+    city: str | None = None
+    segment: str | None = None         # founder | investor | operator | student (normalised)
+    budget_usd: float | None = None
+    key_objection: str | None = None
+    deal_stage: str | None = None      # new|contacted|interested|qualified|proposal_sent|not_interested|booked
+    version: str | None = None         # ETag for If-Match
+    consent_reasons: dict[str, str] = Field(default_factory=dict)  # channel -> "never" | "opted_out"
     extra: dict[str, Any] = Field(default_factory=dict)
 
 
 class TicketType(BaseModel):
-    code: str
+    code: str  # tier_id in the real sandbox
     name: str
     description: str
     list_price: float
     currency: str
+    requires_approval: bool = False
+    includes: list[str] = Field(default_factory=list)
+    excludes: list[str] = Field(default_factory=list)  # e.g. "guaranteed 1:1 investor meeting"
+    available: int | None = None
+    sold_out: bool = False
+
+
+class Campaign(BaseModel):
+    code: str
+    name: str = ""
+    tiers: list[str] = Field(default_factory=list)
+    countries: list[str] = Field(default_factory=list)  # empty = all
+    discount_percent: float | None = None
+    discount_usd: float | None = None
+    valid_from: datetime | None = None
+    valid_to: datetime | None = None
+    combinable: bool = False
 
 
 class Quote(BaseModel):
@@ -93,17 +119,39 @@ class Quote(BaseModel):
     lead_id: str
     ticket_code: str
     quantity: int = 1
-    amount: float
+    amount: float  # final price the customer pays (final_price_usd)
     currency: str
     valid_until: datetime | None = None
     notes: str | None = None
+    base_amount: float | None = None
+    campaign_code: str | None = None
+    discount: float | None = None
+    eligible_campaigns: list[dict[str, Any]] = Field(default_factory=list)
+    state: str | None = None
+
+
+class Hold(BaseModel):
+    hold_id: str
+    quote_id: str
+    state: str = "active"
+    expires_at: datetime | None = None
+
+
+class Approval(BaseModel):
+    """The customer's approval as RECORDED BY THE SANDBOX. Required to confirm an order."""
+    approval_id: str
+    lead_id: str
+    quote_id: str
+    source: str | None = None
 
 
 class Order(BaseModel):
     order_id: str
     lead_id: str
     quote_id: str
-    status: str = "confirmed"
+    status: str = "confirmed"  # confirmed_mock | pending_approval | rejected | cancelled
+    hold_id: str | None = None
+    amount: float | None = None
 
 
 class Message(BaseModel):
