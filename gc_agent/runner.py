@@ -186,6 +186,56 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
     return out
 
 
+def run_live_local(personas: int = 24, seed: int = 1, *, understanding: bool = True, llm_brain: bool = False,
+                   rehearse: bool = True, workers: int | None = None, customer_backend: str = "ollama",
+                   note: str = "", learn: bool = True) -> dict:
+    """Local rehearsal against LLM-VOICED customers (free wording, rule-twin ground truth).
+
+    The closest local replica of the real sandbox: with `personas=24` the exact 24 CRM leads.
+    Agent LLM calls go through the shared router (codex -> ollama); customers use their own router
+    so they never steal the agent's capacity.
+    """
+    from dataclasses import replace as dc_replace
+    from gc_agent.agent.llm_router import LLMRouter, shared_router
+    from gc_agent.agent.llm_understanding import LLMUnderstanding
+    from gc_agent.sim.llm_customer import LLMVoicedCustomer
+
+    settings = get_settings()
+    LLMVoicedCustomer.router = LLMRouter(dc_replace(settings, llm_mode=customer_backend))
+    LLMVoicedCustomer.paraphrased = LLMVoicedCustomer.kept_original = 0
+    store = Store(str(PROJECT_ROOT / "data" / "live_local_runs.db"))
+    next_idx = len(store.list_runs()) + 1
+    app = create_app(persona_count=personas, seed=seed, max_runs=100, initial_run_index=next_idx,
+                     customer_factory=LLMVoicedCustomer)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_live", http=http, sleep=lambda _: None, is_mock=True)
+    pool = ExperiencePool.load_global()
+    router = shared_router(settings)
+    understander = LLMUnderstanding(router) if understanding else None
+    tag = f"live-{'u' if understanding else 'x'}{'b' if llm_brain else 'r'}"
+    orch = Orchestrator(api, store,
+                        brain_factory=build_brain_factory(settings, pool, rehearse=rehearse, use_llm=llm_brain),
+                        agent_version=tag, understander=understander,
+                        workers=workers if workers is not None else settings.workers)
+    out = orch.run(real=False, change_note=note or tag)
+    per_lead = out.get("result", {}).get("per_lead", {})
+    out["missed_sale_clusters"] = cluster_missed_sales(store, out["run_id"], per_lead)
+    if learn:
+        harvest = pool.harvest_run(store, out["run_id"], per_lead, source="mock-llm")
+        pool.save_global()
+        out["learning"] = {"pool": pool.summary(), "lessons_new": harvest["lessons"]}
+    out["llm"] = {
+        "agent_router": router.stats(),
+        "understanding_calls": understander.calls if understander else 0,
+        "understanding_changed_reading": understander.changed if understander else 0,
+        "customer_router": LLMVoicedCustomer.router.stats(),
+        "customer_paraphrased": LLMVoicedCustomer.paraphrased,
+        "customer_kept_original": LLMVoicedCustomer.kept_original,
+    }
+    out["errors"] = len(store.audit_entries(out["run_id"], kind="lead_task_error"))
+    return out
+
+
 def _print(out: dict | list) -> None:
     if isinstance(out, list):
         print(json.dumps(out, indent=2, ensure_ascii=False))
@@ -251,6 +301,16 @@ def main() -> None:
     tr.add_argument("--no-rehearse", action="store_true")
     lc = sub.add_parser("llm-check")
     lc.add_argument("--both", action="store_true", help="Test both Codex and Ollama gc-sales-pro live")
+    ll = sub.add_parser("live-local", help="Mock sandbox with LLM-voiced customers (closest to real)")
+    ll.add_argument("--personas", type=int, default=24)
+    ll.add_argument("--seed", type=int, default=1)
+    ll.add_argument("--no-understanding", action="store_true")
+    ll.add_argument("--llm-brain", action="store_true")
+    ll.add_argument("--no-rehearse", action="store_true")
+    ll.add_argument("--workers", type=int, default=None)
+    ll.add_argument("--customer-backend", default="ollama", choices=["ollama", "codex", "openai"])
+    ll.add_argument("--no-learn", action="store_true")
+    ll.add_argument("--note", default="")
     rp = sub.add_parser("real")
     rp.add_argument("--confirm-real", action="store_true")
     rp.add_argument("--evaluate", action="store_true")
@@ -262,6 +322,10 @@ def main() -> None:
         _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse, use_llm=args.use_llm))
     elif args.cmd == "learn":
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
+    elif args.cmd == "live-local":
+        _print(run_live_local(args.personas, args.seed, understanding=not args.no_understanding,
+                              llm_brain=args.llm_brain, rehearse=not args.no_rehearse, workers=args.workers,
+                              customer_backend=args.customer_backend, note=args.note, learn=not args.no_learn))
     elif args.cmd == "llm-check":
         _print(run_llm_check(both=args.both))
     else:

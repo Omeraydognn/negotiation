@@ -226,6 +226,7 @@ OBJECT_SITUATION_MAP = {
     "need": ["need_objection", "rejection"],
 }
 STRATEGY_SITUATIONS = {
+    "preempt_known_objection": ["opening", "offer", "value"],
     "spin_situation_open": ["opening", "discovery", "diaspora_culture"],
     "spin_problem_probe": ["discovery"],
     "followup_context_preserved": ["followup", "offer", "no_discount_ask"],
@@ -241,6 +242,7 @@ STRATEGY_SITUATIONS = {
     "requote_quantity": ["offer"],
     "meso_fit_explanation": ["offer", "indecision"],
     "confirm_explicitly": ["closing"],
+    "confirm_prompt_crisp": ["closing"],
     "close_on_explicit_yes": ["closing", "post_sale"],
     "respect_no": ["rejection"],
     "respect_opt_out": ["rejection"],
@@ -258,6 +260,8 @@ def _default_pricing_mode(lead: Lead, mem: LeadMemory, tier_id: str, catalog: Ca
     """Protect full margin unless discount was earned/requested or CRM budget is deeply below list (bd-01, ii-02, do-01)."""
     if mem.discount_granted or "price" in mem.objections:
         return "best_campaign"
+    if (mem.plan or {}).get("pricing_mode") == "best_campaign":
+        return "best_campaign"  # pre-flight rehearsals showed the campaign anchor wins for this profile
     list_price = float(catalog.tickets.get(tier_id, {}).get("price_usd", 0.0)) * max(1, mem.quantity)
     if lead.budget_usd is not None and lead.budget_usd * max(1, mem.quantity) + 0.01 < list_price * budget_anchor_ratio:
         return "best_campaign"
@@ -374,6 +378,23 @@ class RuleBrain:
             }[lang]
             return Decision("say", "followup_context_preserved",
                             "continue across channels with remembered quote & context (sc_04, sc_13)", text=text)
+
+        if n == 0 and (mem.plan or {}).get("approach") == "preempt_known_objection" and _crm_objection_code(lead):
+            # Pre-flight plan: the CRM already tells us the main hesitation -> open with an honest,
+            # tailored recommendation that answers it up front (LAER-A/E, §6.1) instead of a blind probe.
+            mem.discovery_asked = True
+            intro = _market_intro(lead, lang)
+            head = {"tr": f"Merhaba {first}, ben {ev_name} AI satış asistanıyım. {intro} ",
+                    "en": f"Hi {first}, I'm the AI sales assistant for {ev_name}. {intro} "}[lang]
+            d = self._handle_objection(lead, mem, _crm_objection_code(lead), active, lang)
+            if d.compose is not None:
+                inner = d.compose
+                d.compose = lambda q, _i=inner, _h=head: _h + _i(q)
+            elif d.text:
+                d.text = head + d.text
+            d.strategy = "preempt_known_objection"
+            d.rationale = "pre-flight plan: answer the CRM key objection in the first touch (planner, LAER)"
+            return d
 
         if n == 0:
             mem.discovery_asked = True
@@ -603,6 +624,22 @@ class RuleBrain:
             return Decision("offer", "meso_fit_explanation", "offer segment-fit tier (§3.8)",
                             ticket=tier, quantity=mem.quantity, pricing_mode=pmode,
                             compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in), next_stage="offered")
+
+        # 10b. We already asked "do you confirm?" and got an unclear/implicit reply ("thanks, waiting for my
+        # order", "sounds great"): never re-pitch the whole offer (that loops). Ask ONE crisp binary
+        # confirmation — still H4: the order only follows a deterministic explicit yes.
+        if mem.stage == "confirming" and active is not None and obs.confirmation == Confirmation.NONE \
+                and not obs.objection and not obs.asks_price and not obs.asks_alternatives \
+                and mem.strategies.count("confirm_prompt_crisp") < 2:
+            t = self.cat.tickets.get(active.ticket_code, {}).get("name", active.ticket_code)
+            text = {
+                "tr": f"Harika! Siparişi hemen oluşturabilmem için tek bir açık onay gerekiyor: {t}, "
+                      f"{active.quantity} kişi, toplam {active.amount:.2f} USD için \"Evet, onaylıyorum\" yazmanız yeterli.",
+                "en": f"Great! To create the order right away I just need one explicit confirmation: reply "
+                      f"\"Yes, I confirm\" for {t}, {active.quantity} person(s), total {active.amount:.2f} USD.",
+            }[lang]
+            return Decision("say", "confirm_prompt_crisp", "implicit/unclear reply at closing -> one binary ask (H4, §5.4)",
+                            text=text, next_stage="confirming")
 
         # 11. Ready to offer: anchor at list price unless discount is justified (ii-02, do-01, it-01, it-04).
         if mem.goals or obs.asks_price or obs.wants_offer_again or mem.discovery_asked:

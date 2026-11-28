@@ -69,7 +69,14 @@ _YES = re.compile(r"\b(evet|tamam|olur|onaylıyorum|onaylarım|kabul\s+ediyorum|
                   r"go\s+ahead|book\s+it|place\s+the\s+order|siparişi\s+oluştur)\b", re.IGNORECASE)
 _STRONG = re.compile(r"onaylıyorum|onaylarım|kabul\s+ediyorum|alıyorum|alacağım|satın\s+al|siparişi\s+oluştur|"
                      r"i\s+confirm|confirmed|i'?ll\s+take|place\s+the\s+order|book\s+it|go\s+ahead|let'?s\s+do\s+it|"
-                     r"anlaştık|deal\b", re.IGNORECASE)
+                     r"anlaştık|deal\b|devam\s+edelim|devam\s+edin|işleme\s+alın|proceed|please\s+process|lock\s+it\s+in|"
+                     r"count\s+me\s+in|sign\s+me\s+up|beni\s+kaydedin|kaydımı\s+yapın", re.IGNORECASE)
+# "I accept — can you place the order?" is a yes plus a procedural request, not a hesitant question.
+_PROCEED_Q = re.compile(r"sipariş\w*\s+(?:\w+\s+)?(oluştur|yap|ver|geç|tamamla)\w*|ödeme\w*\s+(nasıl|yap)|nasıl\s+öde|"
+                        r"işleme\s+al|kaydım\w*\s+(yap|oluştur)|"
+                        r"can\s+you\s+(place|book|process|finali[sz]e|complete)|can\s+i\s+(order|pay|book|complete)|"
+                        r"how\s+(do|can)\s+i\s+pay|where\s+do\s+i\s+pay|send\s+(me\s+)?the\s+(order|payment)",
+                        re.IGNORECASE)
 _POSITIVE = re.compile(r"\b(olabilir|iyi\s+görünüyor|güzel|mantıklı|alırım|ilgimi\s+çekti|could\s+work|sounds\s+good|"
                        r"looks\s+good|interested|i\s+like\s+it)\b", re.IGNORECASE)
 _HEDGE = re.compile(r"\b(sanırım|galiba|belki|muhtemelen|düşün|bakarım|emin\s+değil|ama|fakat|ancak|şimdilik|"
@@ -90,6 +97,8 @@ def classify_confirmation(text: str) -> Confirmation:
     if not has_yes:
         return Confirmation.NONE
     if t.rstrip().endswith("?"):
+        if _STRONG.search(t) and _PROCEED_Q.search(t) and not _HEDGE.search(t):
+            return Confirmation.EXPLICIT  # "Kabul ediyorum, siparişi oluşturabilir misiniz?"
         return Confirmation.SOFT  # "olur mu?" is a question, not a yes
     if _HEDGE.search(t):
         return Confirmation.SOFT

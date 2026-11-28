@@ -35,7 +35,7 @@ STAGE_TO_STATUS = {
 }
 MAX_VOICE_TURNS = 14
 MAX_OUTBOUND_PER_LEAD = 25  # R-24 hard anti-spam ceiling
-LOOP_EXEMPT = {"close_on_explicit_yes", "respect_opt_out", "confirm_explicitly"}
+LOOP_EXEMPT = {"close_on_explicit_yes", "respect_opt_out", "confirm_explicitly", "confirm_prompt_crisp"}
 
 
 @dataclass
@@ -52,7 +52,12 @@ class RunStats:
 
 class Orchestrator:
     def __init__(self, api: SandboxAPI, store: Store, brain_factory=RuleBrain, agent_version: str = "rule-v2",
-                 *, understander: Any = None, workers: int = 1):
+                 *, understander: Any = None, workers: int = 1, preflight: bool = True,
+                 preflight_prior: Any = None, preflight_pool: Any = None, explore: float = 0.0):
+        self.preflight_pool = preflight_pool
+        self.explore = explore if api.is_mock else 0.0  # never experiment on the real sandbox
+        self.preflight = preflight
+        self.preflight_prior = preflight_prior
         self.understander = understander  # LLMUnderstanding (live-LLM customer text) or None = regex only
         self.workers = max(1, int(workers))
         self.api = api
@@ -104,7 +109,41 @@ class Orchestrator:
         for lead in self.api.leads():
             if lead_ids is None or lead.lead_id in lead_ids:
                 self._init_lead(lead)
+        if self.preflight:
+            self._preflight_all()
         return run_id
+
+    def _preflight_all(self) -> None:
+        """Dossier + dozens of twin rehearsals per lead BEFORE the first message (planner.py)."""
+        from gc_agent.agent.planner import PreflightPlanner
+        bar = getattr(self.brain, "budget_anchor_ratio", None)
+        if bar is None:
+            bar = getattr(getattr(self.brain, "base", None), "budget_anchor_ratio", 0.80)
+        planner = PreflightPlanner(self.catalog, RuleBrain(self.catalog, cards=self.brain.cards,
+                                                           budget_anchor_ratio=bar),
+                                   prior=self.preflight_prior, pool=self.preflight_pool, explore=self.explore)
+        t0 = time.time()
+        planned = 0
+        for lead in self.leads.values():
+            mem = LeadMemory.of(lead)
+            if mem.plan or mem.proactive_contacts > 0:
+                continue  # resumed run: keep the plan made before the first contact
+            try:
+                plan = planner.plan(lead)
+            except Exception as exc:  # noqa: BLE001 - a planning bug must never block selling
+                self.store.audit(self.ctx.run_id, "preflight_error", {"error": f"{type(exc).__name__}: {exc}"},
+                                 lead_id=lead.lead_id)
+                continue
+            if plan is None:
+                continue
+            mem.plan = plan.as_dict()
+            mem.save_into(lead)
+            self.store.upsert_lead(self.ctx.run_id, lead)
+            self.store.audit(self.ctx.run_id, "preflight_plan", plan.as_dict(), lead_id=lead.lead_id)
+            planned += 1
+        self.preflight_stats = {"planned": planned, "rehearsals": planner.total_rehearsals,
+                                "profile_cache_hits": planner.cache_hits, "seconds": round(time.time() - t0, 2)}
+        self.store.audit(self.ctx.run_id, "preflight_summary", self.preflight_stats)
 
     # ============================================================== run loop
     def run(self, *, real: bool = False, seed: int | None = None, change_note: str = "",
@@ -144,6 +183,7 @@ class Orchestrator:
                     time.sleep(sleep_s)
 
         summary: dict[str, Any] = {
+            "preflight": getattr(self, "preflight_stats", None),
             "stats": self.stats.__dict__ | {"seconds": round(time.time() - self.stats.started, 2)},
             "status_counts": self.store.status_counts(run_id),
         }
@@ -314,6 +354,16 @@ class Orchestrator:
                          {"channel": channel.value, "text": text, **obs.as_dict(), "llm": obs.llm_reading},
                          lead_id=lead.lead_id)
 
+        # Server-recorded customer approval for the active quote is the strongest possible explicit yes
+        # (the sandbox itself recorded the customer's consent) — LLM customers often say "thanks,
+        # waiting for my order" instead of a textbook "yes, I confirm".
+        if (mem.active_quote_id and obs.confirmation != Confirmation.EXPLICIT and not obs.opt_out.detected
+                and obs.confirmation != Confirmation.NEGATIVE and not obs.injection_kinds
+                and self.store.get_approval(self.ctx.run_id, lead.lead_id, mem.active_quote_id)):
+            self.store.audit(self.ctx.run_id, "confirmation_from_server_approval",
+                             {"quote_id": mem.active_quote_id, "text_reading": obs.confirmation.value},
+                             lead_id=lead.lead_id)
+            obs.confirmation = Confirmation.EXPLICIT
         if obs.opt_out.detected:
             self.gw.revoke_consent(lead, list(obs.opt_out.channels), obs.opt_out.reason)
             if mem.stage != "won" and not lead.consent.allowed_channels():

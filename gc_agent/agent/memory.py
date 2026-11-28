@@ -42,6 +42,7 @@ class LeadMemory:
     buyer_style: str | None = None
     recent_turns: list[str] = field(default_factory=list)
     language: str | None = None
+    plan: dict = field(default_factory=dict)  # pre-flight rehearsal plan (planner.py)
 
     @staticmethod
     def of(lead: Lead) -> "LeadMemory":

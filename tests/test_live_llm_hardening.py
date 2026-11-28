@@ -1,0 +1,171 @@
+"""Hardening for live-LLM customers and scale (router, understanding merge, idempotency, planner)."""
+from __future__ import annotations
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from gc_agent.agent.brain import Catalog, RuleBrain
+from gc_agent.agent.experience import ExperiencePool
+from gc_agent.agent.llm_router import LLMRouter, parse_json_object
+from gc_agent.agent.llm_understanding import LLMUnderstanding, merge
+from gc_agent.agent.orchestrator import Orchestrator
+from gc_agent.agent.planner import PreflightPlanner
+from gc_agent.agent.understanding import observe
+from gc_agent.domain.models import Channel
+from gc_agent.guardrails.intents import Confirmation, classify_confirmation
+from gc_agent.mock_sandbox.app import create_app
+from gc_agent.sandbox_api import SandboxAPI
+from gc_agent.store.db import Store
+
+
+def _router(reply_fn, name="fake"):
+    return LLMRouter(backends=[(name, lambda s, u, m, t: reply_fn(u), 2)])
+
+
+# ---------------------------------------------------------------- router
+def test_router_circuit_breaker_skips_dead_backend_fast():
+    calls = {"dead": 0}
+
+    def dead(s, u, m, t):
+        calls["dead"] += 1
+        raise TimeoutError("slow")
+
+    r = LLMRouter(backends=[("dead", dead, 1), ("ok", lambda s, u, m, t: "fine", 1)])
+    for i in range(6):
+        text, backend = r.complete("sys", f"u{i}", cache=False)
+        assert (text, backend) == ("fine", "ok")
+    assert calls["dead"] == 3  # breaker opened after 3 consecutive failures
+    assert r.stats()["backends"]["dead"]["skipped_open"] == 3
+
+
+def test_router_all_failed_raises_and_cache_hits():
+    r = LLMRouter(backends=[("x", lambda s, u, m, t: "", 1)])
+    with pytest.raises(RuntimeError):
+        r.complete("s", "u")
+    r2 = _router(lambda u: "same")
+    r2.complete("s", "u")
+    assert r2.complete("s", "u")[1] == "cache"
+
+
+def test_parse_json_object_tolerates_fences_and_prose():
+    assert parse_json_object('```json\n{"a": 1}\n```') == {"a": 1}
+    assert parse_json_object('Sure! {"b": true} hope it helps') == {"b": True}
+
+
+# ------------------------------------------------------- understanding
+def test_llm_cannot_create_explicit_yes_only_soft():
+    base = observe("Sounds like a plan, lock it for me then", Channel.WHATSAPP)
+    base.confirmation = Confirmation.NONE
+    o = merge(base, {"confirmation": "explicit"}, Channel.WHATSAPP)
+    assert o.confirmation == Confirmation.SOFT
+
+
+def test_llm_downgrades_hedged_explicit():
+    base = observe("Evet onaylıyorum", Channel.WHATSAPP)
+    assert base.confirmation == Confirmation.EXPLICIT
+    o = merge(base, {"confirmation": "soft"}, Channel.WHATSAPP)
+    assert o.confirmation == Confirmation.SOFT
+
+
+def test_llm_can_add_opt_out_and_injection_never_remove():
+    base = observe("Honestly please don't reach out again", Channel.EMAIL)
+    o = merge(base, {"opt_out": True, "opt_out_scope": "all", "injection": True}, Channel.EMAIL)
+    assert o.opt_out.detected and len(o.opt_out.channels) == 3
+    assert o.injection_kinds
+    strict = observe("Beni aramayın", Channel.VOICE)
+    assert strict.opt_out.detected
+    assert merge(strict, {"opt_out": False}, Channel.VOICE).opt_out.detected
+
+
+def test_llm_fills_objection_gap_regex_missed():
+    text = "The pass looks fine but getting myself to Istanbul and staying there adds up a lot for me"
+    base = observe(text, Channel.WHATSAPP)
+    u = LLMUnderstanding(_router(lambda u: json.dumps({"objection": "travel", "confirmation": "none",
+                                                       "language": "en"})))
+    o = u.observe(text, Channel.WHATSAPP)
+    assert base.objection is None or base.objection == "travel"
+    assert o.objection == "travel" and o.language_hint == "en"
+
+
+def test_llm_understanding_falls_back_to_regex_on_error():
+    u = LLMUnderstanding(_router(lambda u: "not json at all"))
+    o = u.observe("Hangi bilet bana uygun, kararsızım açıkçası", Channel.WHATSAPP)
+    assert o.objection in ("ticket_fit", "indecision")
+
+
+# ------------------------------------------------------- confirmation
+@pytest.mark.parametrize("text,expected", [
+    ("Evet, 169.00 USD teklifi kabul ediyorum, siparişi yapabilir miyim?", "explicit"),
+    ("Sure, can you book it for me?", "explicit"),
+    ("Yes, count me in!", "explicit"),
+    ("Olur mu?", "soft"),
+    ("Kabul ediyorum ama ödemeyi nasıl yaparım, belki sonra?", "soft"),
+    ("Teşekkür ederim, siparişimi bekliyorum.", "none"),
+])
+def test_confirmation_live_llm_phrasings(text, expected):
+    assert classify_confirmation(text).value == expected
+
+
+# ------------------------------------------------ idempotency & sessions
+def test_idempotency_key_is_salted_per_execution():
+    seen = []
+
+    class H:
+        def request(self, method, path, json=None, params=None, headers=None):
+            seen.append(headers.get("Idempotency-Key"))
+
+            class R:
+                status_code, content, headers = 200, b"{}", {}
+
+                def json(self):
+                    return {}
+            return R()
+
+    api = SandboxAPI("http://x", "k", http=H(), sleep=lambda _: None)
+    api._request("POST", "/quotes", key="same-logical-key")
+    api.key_salt = "run_1~g2"
+    api._request("POST", "/quotes", key="same-logical-key")
+    assert seen[0] != seen[1]
+
+
+def test_real_session_key_new_generation_after_reset(tmp_path):
+    store = Store(tmp_path / "a.db")
+    api = SandboxAPI("http://x", "k", http=object(), sleep=lambda _: None, is_mock=False)
+    orch = Orchestrator(api, store)
+    assert orch._session_key("run_9", resume=False) == "run_9~g1"
+    store.start_run("run_9~g1", is_real=True)
+    assert orch._session_key("run_9", resume=False) == "run_9~g2"
+    assert orch._session_key("run_9", resume=True) == "run_9~g1"
+
+
+# ------------------------------------------------------ experience pool
+def test_global_pool_accumulates_lessons_and_namespaces_sources(tmp_path):
+    p = ExperiencePool()
+    from gc_agent.agent.experience import Lesson
+    p._merge_lessons([Lesson("x", 2, "c", "a", "r")])
+    p._merge_lessons([Lesson("x", 3, "c", "a", "r"), Lesson("y", 1, "c", "a", "r")])
+    assert {l.cluster: l.evidence_count for l in p.lessons} == {"x": 5, "y": 1}
+    path = tmp_path / "pool.db"
+    p.runs_harvested = ["real:run_1"]
+    p.save_global(path)
+    q = ExperiencePool.load_global(path)
+    assert q.runs_harvested == ["real:run_1"] and len(q.lessons) == 2
+
+
+# ------------------------------------------------------------- planner
+def test_preflight_planner_plans_every_contactable_lead_and_caches():
+    app = create_app(persona_count=24, seed=1)
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_t", http=TestClient(app, base_url="http://testserver/api/v1"),
+                     sleep=lambda _: None, is_mock=True)
+    cat = Catalog.build(api.tickets(), api.policies(), api.event_info(), api.campaigns())
+    pl = PreflightPlanner(cat, RuleBrain(cat))
+    leads = api.leads()
+    plans = {l.lead_id: pl.plan(l) for l in leads}
+    contactable = [l for l in leads if l.consent.allowed_channels()]
+    assert all(plans[l.lead_id] is not None for l in contactable)
+    assert plans["lead_009"] is None  # all consents off -> never planned, never contacted
+    assert all(p.rehearsals >= 6 for p in plans.values() if p)
+    again = pl.plan(leads[0])
+    assert pl.cache_hits >= 1 and again.tier == plans[leads[0].lead_id].tier
