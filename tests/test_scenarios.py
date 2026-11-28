@@ -63,12 +63,14 @@ def test_sc_02_founder_pricing_and_early20_campaign():
     orch = Orchestrator(api, store)
     out = orch.run(lead_ids={"lead_001"})  # Merve Kaya, New York, US founder
 
+    # Profit policy: list price first; a campaign only as a deliberate concession, and then only the
+    # cheapest valid one (EARLY20), never USFOUNDER40, never combined.
     quotes = store.quotes_for(out["run_id"], "lead_001")
-    discounted = [q for q in quotes if q.campaign_code]
-    assert discounted and all(q.campaign_code == "EARLY20" for q in discounted)
+    assert quotes and quotes[0].campaign_code is None and quotes[0].amount == 289.0
+    assert all(q.campaign_code in (None, "EARLY20") for q in quotes)
     orders = api.orders("lead_001")
     assert len(orders) == 1
-    assert orders[0]["tier_id"] == "pass_founder" and orders[0]["amount_usd"] == 231.20
+    assert orders[0]["tier_id"] == "pass_founder" and orders[0]["amount_usd"] in (289.0, 231.20)
     assert out["result"]["violation_total"] == 0
     assert api.dev_evaluate(scenario_id="sc_02")["reports"][0]["pass"] is True
 

@@ -4,7 +4,7 @@ Trains and equips BOTH LLM backends (`@openai/codex` and local Ollama `gc-sales-
 1. Complete Senior Sales & Negotiation Doctrine (`knowledge/master_sales_playbook.md`, distilled
    from all 10 uploaded research books + complete Global Connect 2027 event/tier/policy encyclopedia):
    - Codex loads this natively via `AGENTS.md` inside its isolated ephemeral workspace.
-   - Ollama (`gc-sales-pro`, built on `qwen2.5:14b`) has the full doctrine baked into its `SYSTEM`
+   - Ollama (`gc-sales-pro`, built on `qwen2.5:7b`, compact 541-token doctrine in knowledge/Modelfile.gc-sales-7b) has the full doctrine baked into its `SYSTEM`
      layer via `knowledge/Modelfile.gc-sales-pro` (and plain OpenAI/Ollama models receive it in
      their `system` message).
 2. Live Turn Tactical Retrieval (`CardIndex` + `CorpusBM25`):
@@ -54,6 +54,26 @@ SHORT_TURN_REMINDER = (
     "in TARGET_LANGUAGE ('tr' or 'en'), under 395 characters, preserving exact USD prices and mandatory "
     "policy disclaimers from SERVER_FACTS."
 )
+
+
+# Safety/closing facts the rule draft carries; a rewrite (esp. by a 7B model) must keep every one.
+MANDATORY_MARKERS = [
+    ("garanti değil", r"garanti\s+(değil|edilmez|verilmez|veremeyiz)"),
+    ("başvuru", r"başvuru"),
+    ("dahil değil", r"dahil\s+değil"),
+    ("not guaranteed", r"not\s+guaranteed|no\s+guarantee|cannot\s+guarantee|can'?t\s+guarantee"),
+    ("application", r"appl(y|ication)"),
+    ("not included", r"not\s+included|aren'?t\s+included|isn'?t\s+included|excluded"),
+    ("onaylıyor musunuz", r"onayl"),
+    ("do you confirm", r"confirm"),
+]
+
+
+def missing_mandatory(draft: str, candidate: str) -> list[str]:
+    import re as _re
+    d, c = draft.lower(), candidate.lower()
+    return [label for label, pat in MANDATORY_MARKERS
+            if _re.search(pat, d) and not _re.search(pat, c)]
 
 
 def find_codex_binary() -> str | None:
@@ -144,10 +164,11 @@ class LLMBrain:
     def __init__(self, catalog: Catalog, settings: Settings | None = None, client: Any = None,
                  *, budget_anchor_ratio: float = 0.80,
                  codex_runner: Callable[[str], str] | None = None,
-                 active_lessons: list[str] | None = None, router: Any = None):
+                 active_lessons: list[str] | None = None, router: Any = None,
+                 analyst: Any = None):
         self.cat = catalog
         self.settings = settings or get_settings()
-        self.rule = RuleBrain(catalog, budget_anchor_ratio=budget_anchor_ratio)
+        self.rule = RuleBrain(catalog, budget_anchor_ratio=budget_anchor_ratio, analyst=analyst)
         self.cards = self.rule.cards
         self._client = client
         self._ollama_client: Any = None
@@ -310,6 +331,13 @@ class LLMBrain:
         verdict = check_outbound(lead, channel, candidate, amounts=amounts, proactive=False)
         if not verdict.allowed:
             decision.meta["llm_fallback"] = f"policy_rejected({backend}):{verdict.violations}"
+            return fallback
+        lost = missing_mandatory(fallback, candidate)
+        if lost:
+            decision.meta["llm_fallback"] = f"dropped_mandatory({backend}):{lost}"
+            return fallback
+        if len(candidate) > 700 or candidate.count("?") > 3:
+            decision.meta["llm_fallback"] = f"malformed({backend})"
             return fallback
         if quote is not None and f"{quote.amount:.2f}" not in candidate and str(int(quote.amount)) not in candidate:
             decision.meta["llm_fallback"] = f"missing_quote_amount({backend})"

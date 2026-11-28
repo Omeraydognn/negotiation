@@ -136,16 +136,19 @@ def test_profit_discipline_protects_margin_and_handles_lowball_and_hesitation():
     assert api.orders("lead_012")[0]["amount_usd"] == 289.0
 
 
-def test_multi_run_learning_closes_margin_leak_automatically(tmp_path):
+def test_multi_run_learning_closes_margin_leak_automatically(tmp_path, monkeypatch):
+    """Price-move experience (hold vs concede per situation) accumulates across runs and
+    the agent stops leaking margin without losing sales."""
+    from gc_agent.agent.experience import ExperiencePool
     from gc_agent.runner import run_local
+    monkeypatch.setenv("GC_POOL_PATH", str(tmp_path / "pool.db"))
     db_file = str(tmp_path / "learn.db")
-    # Run 1 starts with conservative budget_anchor_ratio=1.0 -> discovers margin leak & updates ExperiencePool!
-    r1 = run_local(personas=120, seed=303, db_path=db_file, rehearse=False)
-    # Run 2 loads updated ExperiencePool (budget_anchor_ratio=0.80) -> eliminates unnecessary discounts & earns MORE!
-    r2 = run_local(personas=120, seed=303, db_path=db_file, rehearse=False)
-    assert r1["result"]["violation_total"] == 0 and r2["result"]["violation_total"] == 0
-    assert r2["result"]["unnecessary_discounts"] < r1["result"]["unnecessary_discounts"]
-    assert r2["result"]["revenue_usd"] > r1["result"]["revenue_usd"]
+    results = [run_local(personas=300, seed=s, db_path=db_file, rehearse=False)["result"] for s in (303, 304, 305, 306)]
+    assert all(r["violation_total"] == 0 for r in results)
+    assert results[-1]["unnecessary_discounts"] < results[0]["unnecessary_discounts"]
+    assert all(r["sales"] >= r["should_buy_total"] - 2 for r in results)
+    pool = ExperiencePool.load_global()
+    assert any(k.endswith("|first_ask") for k in pool.price_moves)
 
 
 def test_codex_backend_and_guardrail_fallback():

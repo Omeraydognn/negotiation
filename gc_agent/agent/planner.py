@@ -132,11 +132,9 @@ class PreflightPlanner:
         channel = lead.preferred_channel if lead.preferred_channel in lead.consent.allowed_channels() \
             else lead.consent.allowed_channels()[0]
         approaches = list(APPROACHES) if d["key_objection"] else ["spin_discovery"]
-        # Learned margin discipline (ExperiencePool lesson bd-01/ii-02) is never overridden by twins:
-        # the campaign anchor is only rehearsed when the stated budget is really below the anchor band.
-        bar = getattr(self.base, "budget_anchor_ratio", 0.80)
-        cheap = d["budget_to_list"] is not None and d["budget_to_list"] < bar
-        pricings = ["list_first", "best_campaign"] if (d["tier"] == "pass_founder" and cheap) else ["list_first"]
+        # Pricing is no longer a pre-flight choice: every conversation anchors at the server list price and
+        # a campaign is only ever a labelled concession decided live by the concession ladder (concession.py).
+        pricings = ["list_first"]
         results: list[tuple[float, float, str, str]] = []
         n_roll = 0
         for approach in approaches:

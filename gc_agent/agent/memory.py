@@ -39,6 +39,10 @@ class LeadMemory:
     alternative_offered: bool = False
     discount_granted: bool = False
     lowball_seen: int = 0
+    value_holds: int = 0          # times we held the list price on a discount/price push (concession ladder)
+    concession_pressure: int = 0  # number of price moments so far (negotiation analyst input)
+    last_price_analysis: dict = field(default_factory=dict)  # evidence + decision of the last price move
+    price_moves_log: list = field(default_factory=list)  # [[move, situation], ...] for experience learning
     buyer_style: str | None = None
     recent_turns: list[str] = field(default_factory=list)
     language: str | None = None

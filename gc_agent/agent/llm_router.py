@@ -72,13 +72,26 @@ BackendFn = Callable[..., str]  # (system, user, max_tokens, temperature, *, pur
 _QUOTA_RE = re.compile(r"usage limit|rate.?limit|quota|429|too many requests|insufficient_quota|limit reached",
                        re.IGNORECASE)
 
-# Which backend family serves which purpose first. Understanding (JSON classification) and the test
-# customers run on the local 7B model so the scarce Codex quota is spent on customer-facing wording.
+# Which backend family serves which purpose first. Every AGENT decision (understanding, price-move
+# analysis, customer-facing wording) goes to the strongest model (Codex) first; the local 7B only takes
+# over when Codex is unavailable or its usage limit is hit (breaker parks Codex for 30 min).
+# Only the LOCAL TEST customers run on 7B first, so tests never spend Codex quota.
+# Override per purpose with LLM_ORDER_<PURPOSE>=ollama,codex (e.g. LLM_ORDER_UNDERSTAND).
+_AGENT_FIRST = ("openai", "codex", "ollama")
 PURPOSE_ORDER = {
-    "understand": ("ollama", "codex", "openai"),
+    "understand": _AGENT_FIRST,
+    "negotiation_analyst": _AGENT_FIRST,
+    "compose": _AGENT_FIRST,
     "customer": ("ollama", "codex", "openai"),
-    "compose": ("openai", "codex", "ollama"),
 }
+
+
+def _order_for(purpose: str) -> tuple[str, ...] | None:
+    import os
+    env = os.getenv(f"LLM_ORDER_{purpose.upper()}")
+    if env:
+        return tuple(x.strip() for x in env.split(",") if x.strip())
+    return PURPOSE_ORDER.get(purpose)
 
 
 class LLMRouter:
@@ -110,7 +123,7 @@ class LLMRouter:
         return out
 
     def _ordered(self, purpose: str) -> list[tuple[str, BackendFn, threading.BoundedSemaphore]]:
-        order = PURPOSE_ORDER.get(purpose)
+        order = _order_for(purpose)
         if not order:
             return list(self._backends)
         rank = {fam: i for i, fam in enumerate(order)}

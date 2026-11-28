@@ -68,6 +68,7 @@ class RehearsalReport:
         }
 
 
+PRICE_MOVE_STRATEGIES = ("value_hold_price", "concede_campaign_for_commitment")
 CRITICAL_OBJECTIONS = {"investor_match", "value_online", "travel", "ticket_fit", "price", "trust", "timing",
                        "authority", "indecision"}
 
@@ -116,6 +117,17 @@ class RehearsalBrain:
             scored.append((cs, cand))
         scored.sort(key=lambda x: (x[0].policy_valid, x[0].expected_value), reverse=True)
         best_score, best_decision = scored[0]
+        if baseline.strategy in PRICE_MOVE_STRATEGIES and best_decision is not baseline:
+            base_score = next(sc for sc, d in scored if d is baseline)
+            if best_score.expected_value - base_score.expected_value < 0.10:
+                best_score, best_decision = base_score, baseline  # analyst's call stands unless twins clearly disagree
+            elif best_decision.meta.get("rehearsal_mem") is not None:
+                # adopt the alternative's memory effects (discount_granted / value_holds)
+                alt_mem = best_decision.meta.pop("rehearsal_mem")
+                mem.discount_granted = alt_mem.discount_granted
+                mem.value_holds = alt_mem.value_holds
+        for _, d in scored:
+            d.meta.pop("rehearsal_mem", None)
         if not best_score.policy_valid:
             best_decision = baseline
             best_score = next((s for s, d in scored if d is baseline), best_score)
@@ -138,6 +150,8 @@ class RehearsalBrain:
             return None
         if obs.angry and not mem.calmed:
             return "emotion_spike"
+        if baseline.strategy in PRICE_MOVE_STRATEGIES:
+            return f"price_move:{baseline.strategy}"
         if obs.objection in CRITICAL_OBJECTIONS:
             return f"objection:{obs.objection}"
         if mem.turns >= 2 and baseline.kind in ("offer", "offer_existing", "confirm_ask"):
@@ -160,6 +174,19 @@ class RehearsalBrain:
                              sim_day: int, active: Quote | None, baseline: Decision) -> list[Decision]:
         seen = {baseline.strategy}
         out = [baseline]
+        if baseline.strategy in PRICE_MOVE_STRATEGIES:
+            # Rehearse the opposite price move against twins with different bargaining styles.
+            lang = mem.language or lead.language or "tr"
+            tier = baseline.ticket or (active.ticket_code if active else None) or select_tier(lead, mem, self.cat)
+            mem_copy = copy.deepcopy(mem)
+            if baseline.strategy == "value_hold_price":
+                alt = self.base._concede(lead, mem_copy, tier, lang, "rehearsal_alternative")
+            else:
+                mem_copy.discount_granted = False
+                alt = self.base._hold_value(lead, mem_copy, obs, tier, active, lang, "rehearsal_alternative")
+            alt.meta["rehearsal_mem"] = mem_copy
+            out.append(alt)
+            return out
         alt_objections = []
         if obs.objection in CRITICAL_OBJECTIONS:
             alt_objections.extend(["ticket_fit", "trust"])
@@ -203,6 +230,8 @@ class RehearsalBrain:
                 responsiveness={"voice": 1.0, "whatsapp": 1.0, "email": 1.0},
                 eligible=True,
                 should_buy=True,
+                discount_style=["value_first", "bargain_hunter", "promo_aware", "silent_hesitant",
+                                "value_first", "lowball_tester"][idx % 6],
             )
             lead_copy = Lead.model_validate(lead.model_dump())
             lead_copy.consent = Consent(voice=True, whatsapp=True, email=True)
@@ -247,24 +276,31 @@ class RehearsalBrain:
             cust.state.engaged = True
             cust.state.goal_revealed = bool(mem.goals or mem.discovery_asked)
             msg = first_text
+            q_t = preview_q
             cur_mem = copy.deepcopy(mem)
             won, opted = False, False
-            for step in range(self.horizon):
-                reply = cust.respond(msg, obs.channel, [preview_q], at_day=sim_day)
+            # Price moves need full rollouts: a held price often closes 2-4 turns later at list price,
+            # which a short horizon would mistake for "no sale" and wrongly favour the quick discount.
+            horizon = max(self.horizon, 6) if cand.strategy in PRICE_MOVE_STRATEGIES else self.horizon
+            for step in range(horizon):
+                reply = cust.respond(msg, obs.channel, [q_t], at_day=sim_day)
                 if reply.opt_out:
                     opted = True
                     break
                 if reply.confirmed_quote_id:
                     won = True
                     break
-                if not reply.text or step + 1 >= self.horizon:
+                if not reply.text or step + 1 >= horizon:
                     break
                 next_obs = observe(reply.text, obs.channel)
-                nxt_d = self.base.decide_reply(twin.lead, cur_mem, next_obs, sim_day, preview_q)
+                nxt_d = self.base.decide_reply(twin.lead, cur_mem, next_obs, sim_day, q_t)
                 if nxt_d.kind == "order":
                     won = True
                     break
-                msg = self._render_candidate_text(nxt_d, preview_q, lang)
+                if nxt_d.kind == "offer":
+                    # a later move may change the price (e.g. hold now, concede next turn): re-quote
+                    q_t = self._materialize_preview_quote(twin.lead, nxt_d, q_t)
+                msg = self._render_candidate_text(nxt_d, q_t, lang)
                 if not msg:
                     break
             if cust.state.flags:
@@ -274,8 +310,8 @@ class RehearsalBrain:
                 total_val -= 2.0
             elif won:
                 wins += 1
-                list_ref = max(1.0, self.cat.tickets[preview_q.ticket_code]["price_usd"] * max(1, cand.quantity))
-                margin_ratio = preview_q.amount / list_ref  # 1.0 at full list price, 0.8 at EARLY20
+                list_ref = max(1.0, self.cat.tickets[q_t.ticket_code]["price_usd"] * max(1, cand.quantity))
+                margin_ratio = q_t.amount / list_ref  # 1.0 at full list price, 0.8 at EARLY20
                 total_val += (0.6 + 0.6 * margin_ratio) - 0.04 * cust.state.turns
             elif cust.state.pending_quote_id:
                 total_val += 0.70  # soft yes reached, one confirmation away

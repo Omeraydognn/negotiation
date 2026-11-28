@@ -83,6 +83,8 @@ class ExperiencePool:
         self.runs_harvested: list[str] = []
         # Adaptive policy parameters updated automatically from harvested lessons (Track D)
         self.learned_params: dict[str, float] = {"budget_anchor_ratio": 1.0}
+        # Price-move outcomes per "segment|market": hold=[success, trials], concede=[success, trials, regret]
+        self.price_moves: dict[str, dict[str, list[float]]] = {}
 
     def harvest_run(self, store: Store, run_id: str, per_lead: dict[str, dict] | None = None, *,
                     source: str = "mock-rule", weight: float | None = None) -> dict[str, Any]:
@@ -156,6 +158,7 @@ class ExperiencePool:
                 new_lessons.append(lesson)
             self._merge_lessons(new_lessons)
 
+        self._harvest_price_moves(store, run_id, per_lead, w)
         self.runs_harvested.append(harvest_id)
         return {"run_id": run_id, "decisions_harvested": harvested,
                 "unique_state_actions": len(self.stats),
@@ -171,12 +174,53 @@ class ExperiencePool:
                 condition=nl.condition, action=nl.action, report_ref=nl.report_ref)
         self.lessons = sorted(by_cluster.values(), key=lambda l: -l.evidence_count)
 
+    def _harvest_price_moves(self, store: Store, run_id: str, per_lead: dict[str, dict] | None, w: float) -> None:
+        """Outcome of each price move per situation ("segment|market|situation"), free of the
+        selection bias of per-decision stats:
+        - a hold succeeds only if the customer later bought at LIST price;
+        - an unnecessary concession (simulator ground truth: they would have paid list) is a regret
+          and counts as counterfactual hold success in that situation;
+        - a should-buy customer lost while we only held counts as counterfactual concession success."""
+        for lead in store.iter_leads(run_id):
+            m = lead.extra.get("mem") or {}
+            log_ = m.get("price_moves_log") or []
+            if not log_:
+                continue
+            base = f"{lead.segment or 'unknown'}|{lead.market or lead.region or 'GLOBAL'}"
+            info = (per_lead or {}).get(lead.lead_id, {})
+            won = (info.get("outcome") == "won_correct") if per_lead else lead.status.value == "won"
+            discounted = bool(m.get("discount_granted"))
+            leak = (info.get("margin_leak_usd") or 0) > 0
+            conceded = any(mv == "concede" for mv, _ in log_)
+            for mv, sit in log_:
+                slot = self.price_moves.setdefault(f"{base}|{sit}", {"hold": [0.0, 0.0], "concede": [0.0, 0.0, 0.0]})
+                if mv == "hold":
+                    slot["hold"][1] += w
+                    if won and not discounted:
+                        slot["hold"][0] += w
+                    elif per_lead and info.get("outcome") == "missed_sale" and not conceded:
+                        slot["concede"][0] += w  # counterfactual: conceding here would likely have saved it
+                        slot["concede"][1] += w
+                else:
+                    slot["concede"][1] += w
+                    if won:
+                        slot["concede"][0] += w
+                        if leak:
+                            slot["concede"][2] += w
+                            slot["hold"][0] += w  # counterfactual: list price would have sold
+                            slot["hold"][1] += w
+
     def merge(self, other: "ExperiencePool") -> None:
         for k, v in other.stats.items():
             slot = self.stats[k]
             for i in range(3):
                 slot[i] += v[i]
         self._merge_lessons(other.lessons)
+        for k, d in other.price_moves.items():
+            mine = self.price_moves.setdefault(k, {"hold": [0.0, 0.0], "concede": [0.0, 0.0, 0.0]})
+            for m, vals in d.items():
+                for i, v in enumerate(vals):
+                    mine[m][i] += v
         for r in other.runs_harvested:
             if r not in self.runs_harvested:
                 self.runs_harvested.append(r)
@@ -243,6 +287,34 @@ class ExperiencePool:
         losses = max(0, trials - wins)
         return r.betavariate(self.alpha + wins, self.beta + losses)
 
+    PRICE_MOVES = {"hold": "value_hold_price", "concede": "concede_campaign_for_commitment"}
+
+    def price_move_evidence(self, lead: Lead, mem: LeadMemory, situation: str = "first_ask") -> dict[str, Any]:
+        """What happened after hold vs concede in THIS kind of situation for similar customers
+        (segment+market+situation -> segment+situation -> situation), all runs and environments."""
+        seg = lead.segment or "unknown"
+        mkt = lead.market or lead.region or "GLOBAL"
+
+        def _rows(pred):
+            return [v for k, v in self.price_moves.items() if pred(k.split("|"))]
+
+        for scope, pred in (("segment+market", lambda k: len(k) == 3 and k[0] == seg and k[1] == mkt and k[2] == situation),
+                            ("segment", lambda k: len(k) == 3 and k[0] == seg and k[2] == situation),
+                            ("all", lambda k: len(k) == 3 and k[2] == situation)):
+            rows = _rows(pred)
+            ht = sum(r["hold"][1] for r in rows); ct = sum(r["concede"][1] for r in rows)
+            if ht + ct >= 6 or scope == "all":
+                break
+        out: dict[str, Any] = {"situation": situation, "scope": scope}
+        hs = sum(r["hold"][0] for r in rows); cs = sum(r["concede"][0] for r in rows)
+        cr = sum(r["concede"][2] for r in rows)
+        if ht > 0:
+            out["hold"] = {"trials": round(ht, 1), "win_rate": round(hs / ht, 3)}
+        if ct > 0:
+            out["concede"] = {"trials": round(ct, 1), "win_rate": round(cs / ct, 3),
+                              "unnecessary_share": round(cr / ct, 3)}
+        return out
+
     def prior_for_rehearsal(self, lead: Lead, mem: LeadMemory, obs: Any, strategy: str) -> float:
         ckey = make_context_key(lead.segment, lead.market or lead.region, mem.stage, getattr(obs, "objection", None))
         return self.mean_value(ckey, strategy)
@@ -252,6 +324,7 @@ class ExperiencePool:
             "runs": self.runs_harvested,
             "stats": {f"{ck}::{st}": val for (ck, st), val in self.stats.items()},
             "lessons": [asdict(l) for l in self.lessons],
+            "price_moves": self.price_moves,
             "learned_params": self.learned_params,
         }
         store.kv_set(key, json.dumps(payload, ensure_ascii=False))
@@ -269,6 +342,8 @@ class ExperiencePool:
             rev_c = int(val[2]) if len(val) > 2 else 0
             pool.stats[(ck, st)] = [float(val[0]), float(val[1]), float(val[2]) if len(val) > 2 else 0.0]
         pool.lessons = [Lesson(**l) for l in data.get("lessons", [])]
+        pool.price_moves = {k: {m: [float(x) for x in v] for m, v in d.items()}
+                            for k, d in (data.get("price_moves") or {}).items()}
         for k, v in (data.get("learned_params") or {}).items():
             pool.learned_params[k] = float(v)
         return pool

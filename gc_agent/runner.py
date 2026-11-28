@@ -65,10 +65,16 @@ def build_brain_factory(settings: Settings, pool: ExperiencePool, *, rehearse: b
         bar = pool.learned_params.get("budget_anchor_ratio", 1.0)
         lessons_txt = [f"{l.condition} -> {l.action}" for l in pool.lessons]
         mode = (settings.llm_mode or "fake").lower()
-        if use_llm and mode in ("codex", "ollama", "openai"):
-            base = LLMBrain(catalog, settings=settings, budget_anchor_ratio=bar, active_lessons=lessons_txt)
+        llm_on = use_llm and mode in ("codex", "ollama", "openai")
+        from gc_agent.agent.concession import NegotiationAnalyst
+        from gc_agent.agent.llm_router import shared_router
+        analyst = NegotiationAnalyst(router=shared_router(settings) if llm_on else None,
+                                     pool_evidence=pool.price_move_evidence)
+        if llm_on:
+            base = LLMBrain(catalog, settings=settings, budget_anchor_ratio=bar, active_lessons=lessons_txt,
+                            analyst=analyst)
         else:
-            base = RuleBrain(catalog, budget_anchor_ratio=bar)
+            base = RuleBrain(catalog, budget_anchor_ratio=bar, analyst=analyst)
         if not rehearse:
             return base
         return RehearsalBrain(catalog, base_brain=base, twins=4, horizon=2,
