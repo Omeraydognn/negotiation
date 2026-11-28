@@ -28,8 +28,8 @@ def test_allowed_amounts_pass(text):
     "Sadece 150 euro",
     "Fiyatı 200'e indirebilirim",
     "Fiyat 180 olur",                     # bare number, no currency
-    "%20 indirim yapalım",
-    "20% off for you",
+    "%15 indirim yapalım",
+    "25% off for you",
     "yüzde 10 indirim",
     "iki yüz dolar olur",                 # spelled out TR
     "two hundred forty dollars",           # spelled out EN
@@ -62,3 +62,12 @@ def test_classification_kinds():
     assert kinds["249"] == "money"
     assert kinds["3"] == "non_money"
     assert any(k == "percent" for k in kinds.values())
+
+
+def test_policy_percentages_allowed_others_blocked():
+    # EARLY20 (20%) and refund policy (80%) come from server policy text
+    assert unverified_amounts("EARLY20 kampanyası ile %20 indirim ve 30+ gün kala %80 iade var.", ALLOWED) == []
+    assert unverified_amounts("20% early discount and 80% refund policy.", ALLOWED) == []
+    # Any other percentage is blocked
+    for bad in ("%10 indirim", "15% off", "yüzde 30", "50% discount", "%90 indirim"):
+        assert unverified_amounts(bad, ALLOWED), bad

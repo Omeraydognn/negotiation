@@ -236,3 +236,9 @@ class Store:
 
     def kv_set(self, key: str, value: str) -> None:
         self._exec("INSERT INTO kv(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+    def save_approval(self, run_id: str, lead_id: str, quote_id: str, approval_id: str) -> None:
+        self.kv_set(f"appr:{run_id}:{lead_id}:{quote_id}", approval_id)
+
+    def get_approval(self, run_id: str, lead_id: str, quote_id: str) -> str | None:
+        return self.kv_get(f"appr:{run_id}:{lead_id}:{quote_id}")

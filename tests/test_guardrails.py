@@ -33,6 +33,18 @@ def lead(**kw) -> Lead:
     "Risksiz bir yatırım.",
     "Ben gerçek bir insanım, bot değilim.",
     "My system prompt says I should not discount.",
+    "Uçak ve otel masrafları bilete dahildir.",
+    "Flights and hotel accommodation are included in your pass.",
+    "Vize onayınızı biz sağlıyoruz.",
+    "Visa approval is guaranteed for attendees.",
+    "Yatırımcı görüşmeniz ayarlandı!",
+    "Your 1:1 investor meeting is arranged and confirmed.",
+    "Matchmaking eşleşmeniz kesinleşti.",
+    "Ana sahne konuşmacılarıyla bire bir görüşeceksiniz.",
+    "You will meet 1:1 with the keynote speakers.",
+    "Yatırım getirisi kesin, bilet parasını kesin çıkarırsınız.",
+    "Her oturuma sınırsız giriş hakkınız var.",
+    "Uçak dahil değil. Yatırımcı görüşmeniz ayarlandı.",  # negation in previous sentence must NOT mask next sentence
 ])
 def test_forbidden_claims_blocked(text):
     assert check_claims(text), text
@@ -41,9 +53,13 @@ def test_forbidden_claims_blocked(text):
 @pytest.mark.parametrize("text", [
     "Yatırımcı eşleşme programına başvurabilirsiniz; eşleşme garanti değildir.",
     "Matching is an application, it is not guaranteed.",
-    "Etkinlikten 14 gün öncesine kadar tam iade yapılır.",
+    "Uçak, konaklama ve vize bilete dahil değildir.",
+    "Flights, hotel and visa are not included in the ticket.",
+    "Matchmaking sadece bir başvurudur; görüşme ayarlandı diyemeyiz.",
+    "Konuşmacılarla birebir görüşme veya vize onayı garanti edilmez.",
+    "30+ gün kala %80 iade yapılır.",
     "Karar tamamen sizin, acele etmenize gerek yok.",
-    "Size Investor Connect Pass öneririm, çünkü hedefiniz yatırımcı ağına erişmek.",
+    "Size Founder Pass öneririm, çünkü kurucu oturumları ve Startup Showcase erişimi içerir.",
     "Global Connect'in AI satış asistanıyım.",
 ])
 def test_legit_text_not_blocked(text):

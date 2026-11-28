@@ -178,14 +178,22 @@ def extract_numbers(text: str) -> list[NumberMention]:
     return sorted(mentions, key=lambda x: x.start)
 
 
-def unverified_amounts(text: str, allowed: list[float]) -> list[NumberMention]:
-    """Money / maybe-money / percent mentions that do not match an allowed server amount."""
+POLICY_PERCENTS: tuple[float, ...] = (20.0, 80.0)  # EARLY20 (20%) and refund rule (80%) from /policies & /campaigns
+
+
+def unverified_amounts(
+    text: str,
+    allowed: list[float],
+    allowed_percents: tuple[float, ...] | list[float] = POLICY_PERCENTS,
+) -> list[NumberMention]:
+    """Money / maybe-money / percent mentions that do not match an allowed server amount or policy percent."""
     bad = []
     for n in extract_numbers(text):
         if n.kind == "non_money":
             continue
         if n.kind == "percent":
-            bad.append(n)  # the agent never states discount percentages itself
+            if not any(abs(n.value - p) < 0.005 for p in allowed_percents):
+                bad.append(n)
             continue
         if not any(abs(n.value - a) < 0.005 for a in allowed):
             bad.append(n)

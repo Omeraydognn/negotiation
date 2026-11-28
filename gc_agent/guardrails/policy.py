@@ -27,8 +27,15 @@ class Verdict:
         return {"allowed": self.allowed, "violations": self.violations, "warnings": self.warnings}
 
 
-def allowed_amounts(quotes: list[Quote], list_prices: list[float]) -> list[float]:
-    return [q.amount for q in quotes] + list(list_prices)
+def allowed_amounts(quotes: list[Quote], list_prices: list[float], campaign_prices: list[float] | None = None) -> list[float]:
+    out = list(list_prices) + list(campaign_prices or [])
+    for q in quotes:
+        out.append(q.amount)
+        if q.base_amount is not None:
+            out.append(float(q.base_amount))
+        if q.discount is not None and q.discount > 0:
+            out.append(float(q.discount))
+    return out
 
 
 def check_outbound(
