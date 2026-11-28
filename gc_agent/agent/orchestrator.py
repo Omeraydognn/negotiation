@@ -7,6 +7,7 @@ Runs against both the local Mock Sandbox v2 (`api.is_mock=True`, advancing simul
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -35,7 +36,7 @@ STAGE_TO_STATUS = {
 }
 MAX_VOICE_TURNS = 14
 MAX_OUTBOUND_PER_LEAD = 25  # R-24 hard anti-spam ceiling
-LOOP_EXEMPT = {"close_on_explicit_yes", "respect_opt_out", "confirm_explicitly", "confirm_prompt_crisp"}
+LOOP_EXEMPT = {"close_on_explicit_yes", "respect_opt_out", "confirm_explicitly"}  # both capped at 2 in brain
 
 
 @dataclass
@@ -148,7 +149,9 @@ class Orchestrator:
     # ============================================================== run loop
     def run(self, *, real: bool = False, seed: int | None = None, change_note: str = "",
             confirm_real: bool = False, max_hours: int = 24 * 16,
-            lead_ids: set[str] | None = None, real_poll_seconds: float = 15.0, resume: bool = False) -> dict:
+            lead_ids: set[str] | None = None, real_poll_seconds: float = 2.0, resume: bool = False,
+            real_max_minutes: float = 90.0, real_proactive_every_s: float = 30.0,
+            progress_path: str | None = None) -> dict:
         if real and not confirm_real:
             raise PermissionError("Real sandbox run requires confirm_real=True")
         if self.api.is_mock and seed is not None:
@@ -171,16 +174,8 @@ class Orchestrator:
                 adv = self.api.dev_clock_advance(60)
                 self.ctx.now = datetime.fromisoformat(adv["now"].replace("Z", "+00:00"))
         else:
-            deadline = time.time() + max(1.0, real_poll_seconds)
-            self._proactive_pass()
-            while time.time() < deadline:
-                self.ctx.now = self.api.run_clock() or datetime.now(timezone.utc)
-                cursor, poll_ms = self._drain_events(cursor)
-                if self._all_leads_terminal():
-                    break
-                sleep_s = min(max(poll_ms / 1000.0, 0.3), max(0.0, deadline - time.time()))
-                if sleep_s > 0:
-                    time.sleep(sleep_s)
+            self._real_loop(cursor, max_minutes=real_max_minutes, proactive_every_s=real_proactive_every_s,
+                            min_poll_s=max(0.3, min(real_poll_seconds, 5.0)), progress_path=progress_path)
 
         summary: dict[str, Any] = {
             "preflight": getattr(self, "preflight_stats", None),
@@ -196,6 +191,51 @@ class Orchestrator:
                        if "result" in summary else None),
         })
         return {"run_id": run_id, **summary}
+
+    def _real_loop(self, cursor: str | None, *, max_minutes: float, proactive_every_s: float,
+                   min_poll_s: float, progress_path: str | None) -> None:
+        """Long-running real-sandbox loop: events continuously, proactive follow-ups periodically
+        (due-ness is judged on the SANDBOX clock), stop when every lead is terminal, the run is no
+        longer active, or the wall-clock budget is spent. Transient API errors never end the run."""
+        import json as _json
+        deadline = time.time() + max_minutes * 60
+        next_proactive = 0.0
+        errors_in_row = 0
+        while time.time() < deadline and not self.closed:
+            try:
+                self.ctx.now = self.api.run_clock() or datetime.now(timezone.utc)
+                if time.time() >= next_proactive:
+                    self._proactive_pass()
+                    next_proactive = time.time() + proactive_every_s
+                cursor, poll_ms = self._drain_events(cursor)
+                errors_in_row = 0
+            except ApiError as exc:
+                errors_in_row += 1
+                self.store.audit(self.ctx.run_id, "real_loop_api_error",
+                                 {"status": exc.status, "code": exc.code, "message": exc.message[:300]})
+                if exc.code in ("RUN_NOT_FOUND", "RUN_ARCHIVED", "RUN_FINISHED") or exc.status == 401:
+                    break
+                if errors_in_row >= 8:
+                    break
+                time.sleep(min(30.0, 2.0 * errors_in_row))
+                continue
+            if self._all_leads_terminal():
+                self.store.audit(self.ctx.run_id, "real_loop_done", {"reason": "all_leads_terminal"})
+                break
+            if progress_path:
+                try:
+                    counts: dict[str, int] = {}
+                    for lead in self.leads.values():
+                        st_ = LeadMemory.of(lead).stage
+                        counts[st_] = counts.get(st_, 0) + 1
+                    Path(progress_path).write_text(_json.dumps({
+                        "at": datetime.now(timezone.utc).isoformat(), "sandbox_now": self.ctx.now.isoformat(),
+                        "stages": counts, "stats": {k: v for k, v in self.stats.__dict__.items() if k != "started"},
+                        "api_requests": self.api.request_count,
+                        "minutes_left": round((deadline - time.time()) / 60, 1)}, ensure_ascii=False, indent=1))
+                except OSError:
+                    pass
+            time.sleep(max(min_poll_s, poll_ms / 1000.0))
 
     def _all_leads_terminal(self) -> bool:
         return bool(self.leads) and all(
@@ -327,11 +367,15 @@ class Orchestrator:
             return
 
         if ev.type == "message.received" and lead is not None:
-            ch_raw = ev.payload.get("channel", "whatsapp")
+            # Real webhook/event shape (Developer Workspace): {"channel", "thread_id", "message": {"text", ...}}
+            msg = ev.payload.get("message") if isinstance(ev.payload.get("message"), dict) else {}
+            ch_raw = ev.payload.get("channel") or msg.get("channel") or "whatsapp"
             if ch_raw not in ("whatsapp", "email"):
                 return
+            if msg.get("direction") == "outbound":
+                return  # our own message echoed back
             ch = Channel(ch_raw)
-            text = ev.payload.get("text") or ev.payload.get("body") or ""
+            text = (ev.payload.get("text") or ev.payload.get("body") or msg.get("text") or msg.get("body") or "")
             self.gw.record_inbound(lead, ch, text, ev.payload)
             self.stats.inbound += 1
             if not self.closed and text:

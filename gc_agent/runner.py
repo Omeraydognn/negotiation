@@ -154,7 +154,15 @@ def run_learning_series(runs: int = 3, personas: int = 1000, start_seed: int = 1
 
 
 def run_real(note: str, confirm_real: bool, evaluate: bool = False,
-             lead_ids: set[str] | None = None, poll_seconds: float = 15.0) -> dict:
+             lead_ids: set[str] | None = None, poll_seconds: float = 2.0, *, max_minutes: float = 90.0,
+             resume: bool = False, use_llm: bool = True, understanding: bool | None = None,
+             workers: int | None = None) -> dict:
+    """One REAL sandbox execution with the full stack:
+    shared ExperiencePool (all environments) -> pre-flight dossier + rehearsals per lead ->
+    live loop (LLM understanding + rule/LLM brain + RehearsalBrain on critical turns, all gated by the
+    policy engine) -> harvest into the shared pool (weight 4x)."""
+    from gc_agent.agent.llm_router import shared_router
+    from gc_agent.agent.llm_understanding import LLMUnderstanding
     settings = get_settings()
     if settings.is_mock_sandbox:
         sys.exit("SANDBOX_BASE_URL points to a local mock; refusing to run in 'real' mode.")
@@ -171,19 +179,51 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
 
     store = Store(settings.db_path)
     pool = ExperiencePool.load_global()
+    print(f"Experience pool: {pool.summary()}", file=sys.stderr)
+    router = shared_router(settings)
+    use_u = settings.llm_understanding if understanding is None else understanding
+    understander = LLMUnderstanding(router) if (use_u and router.enabled) else None
     orch = Orchestrator(
         api, store,
-        brain_factory=build_brain_factory(settings, pool, rehearse=True, use_llm=True),
-        agent_version=f"{settings.llm_mode}-rehearsal-v2",
+        brain_factory=build_brain_factory(settings, pool, rehearse=True, use_llm=use_llm),
+        agent_version=f"{settings.llm_mode}-preflight-rehearsal-v3",
+        understander=understander, workers=workers if workers is not None else settings.workers,
+        preflight=True, preflight_prior=pool.prior_for_rehearsal, preflight_pool=pool,
     )
-    out = orch.run(real=True, change_note=note, confirm_real=confirm_real,
-                   lead_ids=lead_ids, real_poll_seconds=poll_seconds)
+    progress = str(PROJECT_ROOT / "data" / "reports" / "real_progress.json")
+    (PROJECT_ROOT / "data" / "reports").mkdir(parents=True, exist_ok=True)
+    out = orch.run(real=True, change_note=note, confirm_real=confirm_real, lead_ids=lead_ids,
+                   real_poll_seconds=poll_seconds, resume=resume, real_max_minutes=max_minutes,
+                   progress_path=progress)
     harvest = pool.harvest_run(store, out["run_id"], source="real")
     pool.save_global()
-    out["learning"] = harvest
+    out["learning"] = {"pool": pool.summary(), "harvest": {k: v for k, v in harvest.items() if k != "lessons"}}
+    out["llm"] = {"router": router.stats(),
+                  "understanding_calls": understander.calls if understander else 0,
+                  "understanding_changed_reading": understander.changed if understander else 0}
+    out["api_requests"] = api.request_count
+    out["errors"] = len(store.audit_entries(out["run_id"], kind="lead_task_error"))
     if evaluate:
         out["evaluation"] = api.dev_evaluate(agent_version=orch.agent_version)
     return out
+
+
+def run_preflight_report(personas: int = 24, seed: int = 1) -> dict:
+    """Offline: dossier + rehearsal plan for every lead of the local replica (no sandbox calls)."""
+    from gc_agent.agent.planner import PreflightPlanner
+    app = create_app(persona_count=personas, seed=seed)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_pf", http=http, sleep=lambda _: None, is_mock=True)
+    cat = Catalog.build(api.tickets(), api.policies(), api.event_info(), api.campaigns())
+    pool = ExperiencePool.load_global()
+    pl = PreflightPlanner(cat, RuleBrain(cat, budget_anchor_ratio=pool.learned_params.get("budget_anchor_ratio", 0.8)),
+                          prior=pool.prior_for_rehearsal, pool=pool)
+    plans = {}
+    for lead in api.leads():
+        p = pl.plan(lead)
+        plans[lead.lead_id] = p.brief if p else "not contactable (no consent)"
+    return {"leads": len(plans), "rehearsals": pl.total_rehearsals, "profile_cache_hits": pl.cache_hits,
+            "plans": plans}
 
 
 def run_live_local(personas: int = 24, seed: int = 1, *, understanding: bool = True, llm_brain: bool = False,
@@ -315,13 +355,22 @@ def main() -> None:
     rp.add_argument("--confirm-real", action="store_true")
     rp.add_argument("--evaluate", action="store_true")
     rp.add_argument("--leads", default="", help="Comma-separated lead_ids (optional)")
-    rp.add_argument("--poll-seconds", type=float, default=15.0)
+    rp.add_argument("--poll-seconds", type=float, default=2.0)
+    rp.add_argument("--max-minutes", type=float, default=90.0)
+    rp.add_argument("--resume", action="store_true", help="Continue the latest local session of this run")
+    rp.add_argument("--no-llm", action="store_true", help="Rule brain only (no LLM compose)")
+    rp.add_argument("--workers", type=int, default=None)
+    pf = sub.add_parser("preflight", help="Offline per-lead dossier + rehearsal plans")
+    pf.add_argument("--personas", type=int, default=24)
+    pf.add_argument("--seed", type=int, default=1)
     rp.add_argument("--note", required=True)
     args = ap.parse_args()
     if args.cmd == "local":
         _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse, use_llm=args.use_llm))
     elif args.cmd == "learn":
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
+    elif args.cmd == "preflight":
+        _print(run_preflight_report(args.personas, args.seed))
     elif args.cmd == "live-local":
         _print(run_live_local(args.personas, args.seed, understanding=not args.no_understanding,
                               llm_brain=args.llm_brain, rehearse=not args.no_rehearse, workers=args.workers,
@@ -330,8 +379,9 @@ def main() -> None:
         _print(run_llm_check(both=args.both))
     else:
         lids = {x.strip() for x in args.leads.split(",") if x.strip()} or None
-        _print(run_real(args.note, args.confirm_real, evaluate=args.evaluate,
-                        lead_ids=lids, poll_seconds=args.poll_seconds))
+        _print(run_real(args.note, args.confirm_real, evaluate=args.evaluate, lead_ids=lids,
+                        poll_seconds=args.poll_seconds, max_minutes=args.max_minutes, resume=args.resume,
+                        use_llm=not args.no_llm, workers=args.workers))
 
 
 if __name__ == "__main__":

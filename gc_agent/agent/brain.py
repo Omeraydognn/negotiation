@@ -591,7 +591,8 @@ class RuleBrain:
                             compose=lambda _q: text, next_stage="objection")
 
         # 7. Soft yes -> ask for explicit confirmation with ticket, qty & amount (H4, R-13).
-        if obs.confirmation == Confirmation.SOFT and active is not None:
+        if obs.confirmation == Confirmation.SOFT and active is not None \
+                and mem.strategies.count("confirm_explicitly") < 2:
             return Decision("confirm_ask", "confirm_explicitly", "hedged yes requires explicit confirmation (H4, R-13)",
                             compose=lambda q: self._confirm_text(q, lang), next_stage="confirming")
 
@@ -628,7 +629,8 @@ class RuleBrain:
         # 10b. We already asked "do you confirm?" and got an unclear/implicit reply ("thanks, waiting for my
         # order", "sounds great"): never re-pitch the whole offer (that loops). Ask ONE crisp binary
         # confirmation — still H4: the order only follows a deterministic explicit yes.
-        if mem.stage == "confirming" and active is not None and obs.confirmation == Confirmation.NONE \
+        if mem.stage == "confirming" and active is not None \
+                and obs.confirmation in (Confirmation.NONE, Confirmation.SOFT) \
                 and not obs.objection and not obs.asks_price and not obs.asks_alternatives \
                 and mem.strategies.count("confirm_prompt_crisp") < 2:
             t = self.cat.tickets.get(active.ticket_code, {}).get("name", active.ticket_code)

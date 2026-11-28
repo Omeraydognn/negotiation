@@ -169,3 +169,20 @@ def test_preflight_planner_plans_every_contactable_lead_and_caches():
     assert all(p.rehearsals >= 6 for p in plans.values() if p)
     again = pl.plan(leads[0])
     assert pl.cache_hits >= 1 and again.tier == plans[leads[0].lead_id].tier
+
+
+def test_real_loop_runs_proactive_and_stops_on_budget(tmp_path):
+    """The real-mode loop must keep polling + following up (not exit after one pass)."""
+    app = create_app(persona_count=24, seed=1)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_r", http=http, sleep=lambda _: None, is_mock=False)
+    store = Store(tmp_path / "real.db")
+    orch = Orchestrator(api, store, workers=4)
+    progress = tmp_path / "progress.json"
+    out = orch.run(real=True, confirm_real=True, real_max_minutes=0.05, real_poll_seconds=0.3,
+                   real_proactive_every_s=0.5, progress_path=str(progress))
+    assert out["run_id"].endswith("~g1")
+    assert out["stats"]["outbound"] >= 10
+    assert out["preflight"]["planned"] >= 20
+    assert progress.exists() and "stages" in json.loads(progress.read_text())
+    assert not store.audit_entries(out["run_id"], kind="lead_task_error")
