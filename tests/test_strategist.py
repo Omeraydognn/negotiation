@@ -49,7 +49,7 @@ def test_codex_decides_offer_and_code_fills_server_price():
     api, cat, lead = _env()
     plan = {"action": "offer", "ticket": "pass_founder", "quantity": 1, "strategy": "travel_value_bridge",
             "message": "Uçak, konaklama ve vize bilete dahil değildir; ama yatırımcı ve kurucularla aynı salonda "
-                       "iki gün geçireceksiniz. Founder Pass liste fiyatı {LIST_PRICE}; EARLY20 ile resmi teklifiniz "
+                       "iki gün geçireceksiniz; bu yüzden size Founder Pass öneririm. Liste fiyatı {LIST_PRICE}; EARLY20 ile resmi teklifiniz "
                        "{PRICE}. Sizin için uygun mu?",
             "cards": ["bd-06"], "why": "travel objection: separate costs, bridge to in-person value"}
     router, calls = _router(plan)

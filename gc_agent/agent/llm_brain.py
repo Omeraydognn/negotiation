@@ -64,6 +64,8 @@ MANDATORY_MARKERS = [
     ("not guaranteed", r"not\s+guaranteed|no\s+guarantee|cannot\s+guarantee|can'?t\s+guarantee"),
     ("application", r"appl(y|ication)"),
     ("not included", r"not\s+included|aren'?t\s+included|isn'?t\s+included|excluded"),
+    ("öneririm", r"öneririm|öneriyorum|tavsiye\s+ederim"),  # JOLT: decisive first-person recommendation
+    ("I recommend", r"\brecommend"),
     ("onaylıyor musunuz", r"onayl"),
     ("do you confirm", r"confirm"),
 ]

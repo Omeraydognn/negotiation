@@ -50,6 +50,23 @@ STRATEGIST_TASK = (
     '"strategy": "kısa_snake_case_ad", "cards": ["kart id"], "why": "tek cümle gerekçe"}'
 )
 
+# Doctrine recipe per situation (master playbook + cards); given to Codex as the expected move pattern.
+SITUATION_RECIPES = {
+    "ticket_fit": "JOLT: kararsız/uygunluk sorusunda daha fazla soru sorma; birinci ağızdan NET öneri ver "
+                  "('size X'i öneririm, çünkü <hedefi> için <kapsam>'), kapsamı ve hariçleri söyle, fiyatı {PRICE} ile ver, "
+                  "tek kapanış sorusu sor.",
+    "indecision": "JOLT: belirsizliği sen kaldır: net öneri ('öneririm') + riski küçült (iade kuralı) + tek basit soru. "
+                  "Aynı netleştirme sorusunu tekrar sorma.",
+    "travel": "Uçak, konaklama ve vize bilete dahil DEĞİLDİR (açıkça söyle) + yüz yüze değeri hedefe bağla (KÖPRÜ) + öneri.",
+    "investor_match": "Birebir yatırımcı görüşmesi garanti DEĞİLDİR, matchmaking BAŞVURUDUR (açıkça) + gerçek değeri anlat + öneri.",
+    "value_online": "Online'ın veremediği yüz yüze değer (Startup Showcase, networking alanları/Lounge, aynı salon) + öneri.",
+    "price": "Önce değer ve kapsam; organizatörün tanımlamadığı indirim yok; kampanya zaten uygulanmışsa bunu söyle.",
+    "authority": "Karar ortağıyla: paylaşılabilir kısa özet sun, baskı yapma, takip zamanı öner.",
+    "timing": "Zamanlama: iade kuralıyla riski küçült, baskı yok, net bir sonraki adım öner.",
+}
+RULES_OF_THUMB = ("Her itiraz için EN FAZLA bir netleştirme sorusu; ardından mutlaka net öneri + teklif. "
+                  "Müşteri iki kez aynı tereddüdü söylediyse soru sorma, öneri ver. Kapanışta tek, net soru.")
+
 PRICE_TOKEN = "{PRICE}"
 LIST_TOKEN = "{LIST_PRICE}"
 _DIGIT_PRICE = re.compile(r"\d[\d.,]*\s*(usd|\$|dolar)|\$\s*\d", re.IGNORECASE)
@@ -225,6 +242,8 @@ class StrategistBrain:
             f"STATE: {json.dumps(state, ensure_ascii=False)}\n"
             f"OFFER_FACTS: {json.dumps(offer, ensure_ascii=False)}\n"
             f"LAST_MESSAGE_READING: {json.dumps(reading, ensure_ascii=False)}\n"
+            f"SITUATION_RECIPE: {SITUATION_RECIPES.get(obs.objection or mem.open_objection or '', 'Hedefi anla, net öneri ver, tek soru sor.')}\n"
+            f"RULES_OF_THUMB: {RULES_OF_THUMB}\n"
             f"RULE_BASELINE: {json.dumps({'strategy': base.strategy, 'kind': base.kind}, ensure_ascii=False)}\n"
             f"CANDIDATE_MOVES: {json.dumps([{'strategy': s, 'text': x[:300]} for s, x in candidates], ensure_ascii=False)}\n"
             f"DIGITAL_TWIN_REHEARSAL_7B: {json.dumps(twin_results, ensure_ascii=False)}\n"
