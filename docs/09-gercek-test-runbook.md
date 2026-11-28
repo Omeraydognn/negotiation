@@ -54,3 +54,30 @@ Devre kesici: bir backend art arda 3 kez hata verirse 90 saniye boyunca atlanır
 - OpenAI API anahtarında kredi yok (429). Şu an Codex (ChatGPT oturumu) ve yerel Ollama kullanılıyor. Kredi yüklenirse `LLM_MODE=openai` ile çok daha yüksek eşzamanlılık mümkün olur.
 - Codex'te tur başına p50 süre ~7 sn. 1000 lead ve lead başına ~6 LLM turunda süreyi belirleyen şey eşzamanlılık; LLM anlama katmanı sadece regex'in kör kaldığı ya da güvenlik kararı gereken turlarda çağrılır.
 - "21 istek" limiti doğrulanmadı. Site yalnızca "max 5 aktif dev run" ve rate limit gösteriyor. Yerel provalar gerçek çağrı harcamaz.
+
+## 5. Gerçek siteyle hizalama (28 Kasım gece)
+
+- **Olay biçimi:** Gerçek `message.received` olayında metin `message.text` altında iç içe gelir. Eski okuyucu bu alanı görmüyordu; düzeltildi ve mock birebir aynı biçime getirildi.
+- **Senaryo–lead eşlemesi (Testing Lab):**
+  - sc_02, sc_03, sc_04, sc_08, sc_13, sc_14 → lead_014 (Elif Yılmaz)
+  - sc_06, sc_07 → lead_010 (Onur Ateş)
+  - sc_01 → lead_002 (Emre Demir)
+  - sc_05 → lead_009 (Gizem Uçar)
+- **Kurucu fiyatı organizatörce tanımlı:** Liste $289; EARLY20 geçerliyken $231,20. Kaynaklar: CRM'deki öneri sütunu, "Satışta söylenebilir" ve sc_02 `valid_quote` kontrolü. Kurucu teklifi doğrudan en ucuz geçerli kampanyayla istenir, arada $289'luk bir teklif oluşmaz. Mesajda kişi başı liste çapası gösterilir.
+- **`/personas` uç noktası yalnızca organizatörlere açık;** ajan kullanamaz.
+
+## 6. Karar mimarisi (Codex karar verir, kod sınırdır)
+
+1. **Ön-prova (lead başına, konuşmadan önce):** Lead dosyası çıkarılır ve 6 kurallı ikizle 12–24 prova yapılır.
+2. **Her müşteri cevabında:**
+   - Regex ve Codex mesajı okur.
+   - Kurallı beyin ve kurallı ikiz provası güvenli bir taslak ile aday hamleleri üretir.
+   - **7B dijital ikizler** her adayı oynar; skor ve örnek tepkiler çıkar. Bu adımda Codex kotası harcanmaz.
+   - **Codex stratejist** kararı verir. Elindeki bilgiler: AGENTS.md'deki doktrin ve 195 kartın tamamı, ilgili kartların tam metni, deneyim havuzu, ikiz sonuçları ve duruma özel JOLT/LAER reçetesi.
+3. **Kod sınırları:**
+   - Opt-out, injection ve sipariş turları modele hiç gitmez.
+   - Yalnızca izin verilen aksiyonlar seçilebilir; bilet segmente uygun olmak zorundadır.
+   - Fiyat yalnızca `{PRICE}` yer tutucusuyla yazılır ve sunucu teklifinden doldurulur.
+   - Gönderimden önce `check_outbound` çalışır; zorunlu ifadeler (garanti değildir, dahil değildir, başvurudur, öneririm) korunmalıdır.
+   - Herhangi biri ihlal edilirse güvenli taslak gönderilir.
+4. **Codex bilgisinin tamamı:** Codex, AGENTS.md'yi varsayılan olarak yalnızca ilk 32 KB'a kadar okuyordu. Limit `project_doc_max_bytes=400000` ile yükseltildi; kart başlıklarının birebir hatırlandığı doğrulandı.
