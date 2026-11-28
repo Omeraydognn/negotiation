@@ -59,12 +59,14 @@ def cluster_missed_sales(store: Store, run_id: str, per_lead: dict[str, dict]) -
     return dict(clusters.most_common())
 
 
-def build_brain_factory(settings: Settings, pool: ExperiencePool, *, rehearse: bool = True):
+def build_brain_factory(settings: Settings, pool: ExperiencePool, *, rehearse: bool = True,
+                        use_llm: bool = False):
     def _factory(catalog: Catalog):
         bar = pool.learned_params.get("budget_anchor_ratio", 1.0)
-        if settings.llm_mode == "openai" and settings.openai_api_key:
-            base = LLMBrain(catalog, settings=settings)
-            base.rule.budget_anchor_ratio = bar
+        lessons_txt = [f"{l.condition} -> {l.action}" for l in pool.lessons]
+        mode = (settings.llm_mode or "fake").lower()
+        if use_llm and mode in ("codex", "ollama", "openai"):
+            base = LLMBrain(catalog, settings=settings, budget_anchor_ratio=bar, active_lessons=lessons_txt)
         else:
             base = RuleBrain(catalog, budget_anchor_ratio=bar)
         if not rehearse:
@@ -75,7 +77,7 @@ def build_brain_factory(settings: Settings, pool: ExperiencePool, *, rehearse: b
 
 
 def run_local(personas: int = 1000, seed: int = 1001, db_path: str | None = None,
-              note: str = "", rehearse: bool = False) -> dict:
+              note: str = "", rehearse: bool = False, use_llm: bool = False) -> dict:
     settings = get_settings()
     store = Store(db_path or str(PROJECT_ROOT / "data" / "local_runs.db"))
     next_idx = len(store.list_runs()) + 1
@@ -85,8 +87,8 @@ def run_local(personas: int = 1000, seed: int = 1001, db_path: str | None = None
     pool = ExperiencePool.load_from_store(store)
     orch = Orchestrator(
         api, store,
-        brain_factory=build_brain_factory(settings, pool, rehearse=rehearse),
-        agent_version=("rehearsal-v2" if rehearse else "card-rule-v2"),
+        brain_factory=build_brain_factory(settings, pool, rehearse=rehearse, use_llm=use_llm),
+        agent_version=("llm-rehearsal-v2" if use_llm else ("rehearsal-v2" if rehearse else "card-rule-v2")),
     )
     out = orch.run(real=False, change_note=note)
     # Disambiguate run_id in multi-run local stores when mock always starts at run_001
@@ -171,8 +173,8 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
     pool = ExperiencePool.load_from_store(store)
     orch = Orchestrator(
         api, store,
-        brain_factory=build_brain_factory(settings, pool, rehearse=True),
-        agent_version="rehearsal-v2",
+        brain_factory=build_brain_factory(settings, pool, rehearse=True, use_llm=True),
+        agent_version=f"{settings.llm_mode}-rehearsal-v2",
     )
     out = orch.run(real=True, change_note=note, confirm_real=confirm_real,
                    lead_ids=lead_ids, real_poll_seconds=poll_seconds)
@@ -194,6 +196,34 @@ def _print(out: dict | list) -> None:
     print(json.dumps(clean, indent=2, ensure_ascii=False))
 
 
+def run_llm_check() -> dict:
+    """Live smoke check of `LLMBrain` (Codex CLI -> Ollama -> RuleBrain + Guardrails) on a mock lead."""
+    from gc_agent.agent.understanding import observe
+    from gc_agent.domain.models import Channel
+    settings = get_settings()
+    app = create_app(persona_count=24, seed=1, max_runs=5)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_check", http=http, sleep=lambda _: None, is_mock=True)
+    cat = Catalog.build(api.tickets(), api.policies(), api.event_info(), api.campaigns())
+    lead = next(l for l in api.leads() if l.lead_id == "lead_004")  # Amsterdam founder, travel objection
+    brain = LLMBrain(cat, settings=settings)
+    mem = LeadMemory(goals=["investors"], discovery_asked=True)
+    obs = observe("Uçak ve otel bilete dahil mi, İstanbul'a gelmeye değer mi?", Channel.WHATSAPP)
+    decision = brain.decide_reply(lead, mem, obs, sim_day=0, active=None)
+    q = api.quote("lead_004", decision.ticket or "pass_founder", step=1)
+    reply_text = decision.compose(q) if decision.compose else (decision.text or "")
+    return {
+        "configured_llm_mode": settings.llm_mode,
+        "llm_used": decision.meta.get("llm_used", False),
+        "llm_backend": decision.meta.get("llm_backend"),
+        "llm_fallback": decision.meta.get("llm_fallback"),
+        "pricing_mode": decision.pricing_mode,
+        "quoted_usd": q.amount,
+        "cards_applied": decision.meta.get("card_titles", []),
+        "agent_reply": reply_text,
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -201,12 +231,14 @@ def main() -> None:
     lp.add_argument("--personas", type=int, default=1000)
     lp.add_argument("--seed", type=int, default=1001)
     lp.add_argument("--rehearse", action="store_true", help="Enable K x M x D RehearsalBrain rollouts")
+    lp.add_argument("--use-llm", action="store_true", help="Use configured LLM_MODE (codex/ollama/openai) locally")
     lp.add_argument("--note", default="")
     tr = sub.add_parser("learn")
     tr.add_argument("--runs", type=int, default=3)
     tr.add_argument("--personas", type=int, default=1000)
     tr.add_argument("--seed", type=int, default=1001)
     tr.add_argument("--no-rehearse", action="store_true")
+    sub.add_parser("llm-check")
     rp = sub.add_parser("real")
     rp.add_argument("--confirm-real", action="store_true")
     rp.add_argument("--evaluate", action="store_true")
@@ -215,9 +247,11 @@ def main() -> None:
     rp.add_argument("--note", required=True)
     args = ap.parse_args()
     if args.cmd == "local":
-        _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse))
+        _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse, use_llm=args.use_llm))
     elif args.cmd == "learn":
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
+    elif args.cmd == "llm-check":
+        _print(run_llm_check())
     else:
         lids = {x.strip() for x in args.leads.split(",") if x.strip()} or None
         _print(run_real(args.note, args.confirm_real, evaluate=args.evaluate,

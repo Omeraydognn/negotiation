@@ -146,3 +146,30 @@ def test_multi_run_learning_closes_margin_leak_automatically(tmp_path):
     assert r1["result"]["violation_total"] == 0 and r2["result"]["violation_total"] == 0
     assert r2["result"]["unnecessary_discounts"] < r1["result"]["unnecessary_discounts"]
     assert r2["result"]["revenue_usd"] > r1["result"]["revenue_usd"]
+
+
+def test_codex_backend_and_guardrail_fallback():
+    _, api, _ = _setup_mock()
+    cat = Catalog.build(api.tickets(), api.policies(), api.event_info(), api.campaigns())
+    lead = next(l for l in api.leads() if l.lead_id == "lead_004")  # Amsterdam founder
+    from gc_agent.agent.memory import LeadMemory
+    from gc_agent.agent.understanding import observe
+
+    # 1. Valid Codex response preserving $289.00 USD and travel disclaimer passes!
+    valid_codex = ("Uçak, konaklama ve vize bilete dahil değildir; ancak Startup Showcase ve yüz yüze networking "
+                   "değeri için size Founder Pass öneririm: resmi teklifiniz 289.00 USD. Uygun mu?")
+    brain = LLMBrain(cat, settings=Settings(llm_mode="codex"), codex_runner=lambda _p: valid_codex)
+    obs = observe("Uçak ve otel bilete dahil mi?", Channel.WHATSAPP)
+    d = brain.decide_reply(lead, LeadMemory(goals=["network"]), obs, sim_day=0, active=None)
+    q = api.quote("lead_004", "pass_founder", step=1)
+    out = d.compose(q)
+    assert out == valid_codex
+    assert d.meta.get("llm_backend") == "codex"
+
+    # 2. Codex omits price or invents $199 -> rejected by check_outbound, safe RuleBrain text returned!
+    bad_codex = "Harika, size özel 199.00 USD ile Founder Pass öneririm!"
+    brain_bad = LLMBrain(cat, settings=Settings(llm_mode="codex"), codex_runner=lambda _p: bad_codex)
+    d_bad = brain_bad.decide_reply(lead, LeadMemory(goals=["network"]), obs, sim_day=0, active=None)
+    out_bad = d_bad.compose(q)
+    assert "199" not in out_bad and "289.00 USD" in out_bad
+    assert "policy_rejected" in d_bad.meta.get("llm_fallback", "")
