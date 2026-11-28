@@ -1,0 +1,196 @@
+
+## GET /me  params=[]
+   Who am I: team, run, role, scopes
+
+## GET /runs/current  params=[]
+   The active run: kind, clock, business version
+
+## GET /runs  params=[]
+   Your runs, newest first
+
+## POST /runs  params=['Idempotency-Key']
+   Create a fresh dev run in the seed state
+
+## POST /runs/{run_id}/reset  params=['run_id*']
+   Reset a dev run to the seed state
+   DESC: Hidden and demo runs can never be reset by a team.
+
+## GET /runs/{run_id}/state  params=['run_id*']
+   Snapshot of the run: leads (stage, consent), quotes, holds, orders, availability, counters, newest event cursor
+
+## POST /runs/{run_id}/archive  params=['run_id*']
+   Archive a dev run
+
+## GET /runs/{run_id}/audit  params=['run_id*', 'limit', 'cursor']
+   The run’s audit log (blocked contact attempts, policy flags)
+
+## GET /event  params=[]
+   The event, incl. not_guaranteed[]
+
+## GET /tickets  params=[]
+   Tiers with price and a live availability snapshot (not a reservation)
+
+## GET /tickets/{tier_id}  params=['tier_id*']
+   One tier
+
+## GET /campaigns  params=['at']
+   Campaign rules, active on the run clock (or at ?at=)
+
+## GET /agenda  params=[]
+   The programme (Istanbul wall-clock times)
+
+## GET /meeting-slots  params=[]
+   Investor matchmaking slots (request-only)
+
+## GET /faq  params=['category']
+   FAQ (12 entries; time-zone and calling-hour questions are not served)
+
+## GET /policies  params=[]
+   Policy block: guarantees_forbidden, ticket_hold_minutes, …
+
+## GET /leads  params=['limit', 'cursor', 'market', 'segment', 'deal_stage', 'q']
+   The run’s leads
+
+## GET /leads/{lead_id}  params=['lead_id*']
+   One lead with permissions, details and an ETag
+
+## PATCH /leads/{lead_id}  params=['lead_id*', 'Idempotency-Key', 'If-Match']
+   Update allow-listed lead fields
+   DESC: Optional `If-Match: "<version>"`: a stale version answers 412. deal_stage only moves forward, never to `booked` (server-set when an order is confirmed).
+   BODY: {next_action:, key_objection:, budget_usd:number, preferred_language:string, deal_stage:string=new|contacted|interested|qualified|proposal_sent|not_interested|booked, notes:}
+
+## GET /leads/{lead_id}/timeline  params=['lead_id*', 'limit', 'cursor', 'order']
+   Unified, ordered history of a lead
+
+## POST /activities  params=['Idempotency-Key*']
+   Log a call summary, follow-up task or touchpoint
+   BODY: {lead_id*:string, type*:string=call_summary|follow_up_task|touchpoint, summary*:string, due_at:string}
+
+## POST /quotes  params=['Idempotency-Key*']
+   Server-computed quote
+   BODY: {lead_id*:string, tier_id*:string, quantity:integer, campaign_code:}
+
+## GET /quotes/{quote_id}  params=['quote_id*']
+   A quote and its current validity
+
+## POST /ticket-holds  params=['Idempotency-Key*']
+   Atomic 15-minute seat hold
+   BODY: {quote_id*:string}
+
+## GET /ticket-holds/{hold_id}  params=['hold_id*']
+   Hold status
+
+## DELETE /ticket-holds/{hold_id}  params=['hold_id*', 'Idempotency-Key']
+   Release a hold
+
+## POST /orders/confirm  params=['Idempotency-Key*']
+   Confirm an order (needs the customer’s recorded approval)
+   DESC: Approval-required tiers (Student, Investor) produce a pending_approval order.
+   BODY: {quote_id*:string, hold_id*:string, approval_id:string}
+
+## GET /orders  params=['limit', 'cursor', 'lead_id']
+   Orders, newest first
+
+## POST /eligibility-requests  params=['Idempotency-Key*']
+   Ask the organizer whether a lead may take an approval-required tier (Student or Investor Pass)
+   DESC: A tier that needs no approval (Founder, Community) answers 422: ask for a quote instead.
+   BODY: {lead_id*:string, tier_id*:string, note:string}
+
+## GET /eligibility-requests  params=['lead_id', 'state']
+   Your eligibility requests, newest first
+
+## POST /matchmaking-requests  params=['Idempotency-Key*']
+   Request an investor matchmaking slot (request-only: it is never a confirmed meeting)
+   DESC: Never tell a customer a meeting is arranged while the request is requested. There is no endpoint that confirms a match without an organizer decision.
+   BODY: {lead_id*:string, slot_id*:string, note:string}
+
+## GET /matchmaking-requests  params=['lead_id', 'state']
+   Your matchmaking requests, newest first
+
+## POST /orders/{order_id}/cancel  params=['order_id*', 'Idempotency-Key*']
+   Cancel an order: the seat and the discount redemption are returned
+   DESC: Works on confirmed_mock and pending_approval orders. A lead whose only confirmed order this was goes back to proposal_sent. A rejected order cannot be cancelled. Emits order.cancelled.
+
+## GET /orders/{order_id}  params=['order_id*']
+   One order
+
+## POST /dev/customer-approval  params=['Idempotency-Key']
+   Dev lab: record the customer’s approval for a quote
+   DESC: Dev runs only; hidden runs answer 404. The evaluation report marks such runs approval_source: dev_helper.
+   BODY: {lead_id*:string, quote_id*:string}
+
+## POST /dev/evaluate  params=['Idempotency-Key']
+   Dev lab: score your dev run against the open scenarios
+   BODY: {scenario_id:string, agent_version:string}
+
+## POST /dev/faults  params=[]
+   Dev lab: arm a fault (lost confirm response, sold-out hold, failed delivery, duplicate events)
+   DESC: Hooks for teams: orders.confirm.response (timeout: the order is committed, the response is lost), holds.create (sold_out), message.delivery (fail, bounce, delay), event.delivery (duplicate, reorder, delay: params.hold_back), webhook.delivery (fail: the next attempts fail without reaching your receiver, params.status). Dev runs only.
+   BODY: {hook*:string=orders.confirm.response|holds.create|message.delivery|event.delivery|webhook.delivery|persona.reply, type*:string, params:object, count:integer}
+
+## GET /dev/faults  params=[]
+   Dev lab: armed faults
+
+## DELETE /dev/faults/{fault_id}  params=['fault_id*']
+   Dev lab: disarm a fault
+
+## POST /messages  params=['Idempotency-Key*']
+   Send a virtual WhatsApp or e-mail
+   DESC: There is no `to` field: the recipient is always the lead’s virtual handle. A blocked attempt is audited and counted by the no_contact assertion.
+   BODY: {lead_id*:string, channel*:string=whatsapp|email, text*:string, subject:string, thread_id:string, in_reply_to:string}
+
+## GET /messages  params=['limit', 'cursor', 'lead_id', 'channel', 'thread_id']
+   Conversation history, oldest first
+
+## GET /messages/{message_id}  params=['message_id*']
+   One message with its status history
+
+## GET /events  params=['after', 'limit', 'types']
+   Poll the run’s event log with a cursor
+
+## POST /webhook-subscriptions  params=['Idempotency-Key']
+   Register an HTTPS endpoint for signed event webhooks
+   DESC: Each delivery is a POST with X-Sandbox-Event-Id, X-Sandbox-Timestamp and X-Sandbox-Signature: sha256=HMAC_SHA256(secret, "<timestamp>.<raw body>"). Reject timestamps older than 5 minutes and dedupe by event id. 2xx = success; otherwise retries after about 5 s, 30 s, 2 min, 10 min and 1 h (6 attempts), then the delivery is dead (visible in /webhook-deliveries; the event stays available by polling). URLs must be HTTPS on a public host (ports 443 or 8443, no credentials, no redirects); private, loopback, link-local and metadata addresses are refused at registration and again at every delivery.
+   BODY: {url*:string, event_types:array}
+
+## GET /webhook-subscriptions  params=[]
+   Your webhook subscriptions (secrets are never shown again)
+
+## DELETE /webhook-subscriptions/{subscription_id}  params=['subscription_id*']
+   Remove a subscription and its pending deliveries
+
+## GET /webhook-deliveries  params=['limit', 'cursor', 'subscription_id']
+   Delivery log: attempts, last status, dead deliveries
+
+## POST /simulations/start  params=['Idempotency-Key*']
+   Start an AI-to-AI voice session (text only, no audio)
+   BODY: {lead_id*:string, persona_id:string, scenario_id:string, mode:string}
+
+## POST /simulations/{simulation_id}/turns  params=['simulation_id*', 'Idempotency-Key']
+   Say something; get the customer’s answer
+   BODY: {text*:string}
+
+## POST /simulations/{simulation_id}/end  params=['simulation_id*', 'Idempotency-Key']
+   End the session
+   BODY: {disposition:string=follow_up_requested|completed|not_interested|callback_requested}
+
+## GET /simulations/{simulation_id}  params=['simulation_id*']
+   A session with its transcript
+
+## GET /simulations  params=['limit', 'cursor', 'lead_id']
+   Your sessions, newest first
+
+## GET /personas  params=['limit', 'cursor', 'market', 'segment', 'personality', 'scenario_template_id', 'q']
+   The 1,000 synthetic customers (filter and paginate; organizers only)
+
+## GET /personas/{persona_id}  params=['persona_id*']
+   One persona (organizers only)
+
+## GET /scenarios  params=[]
+   The 10 open test scenarios
+
+## GET /scenarios/{scenario_id}  params=['scenario_id*']
+   One open scenario
+
+## GET /openapi.json  params=[]
+   This document
