@@ -76,6 +76,13 @@ def normalise_segment(v: Any) -> str | None:
     return s
 
 
+CONSENT_KEYS = ("permissions", "consent", "consents", "channels")
+
+
+def has_consent_info(raw: dict) -> bool:
+    return any(raw.get(k) not in (None, {}, []) for k in CONSENT_KEYS)
+
+
 def _consent_from(raw: dict) -> tuple[Consent, dict[str, str]]:
     """Accepts several plausible shapes: permissions/consent as dict of bools, dict of objects
     ({status|state|granted|opted_out}), or a list of {channel, status}."""
@@ -147,7 +154,11 @@ def market_of(country: str | None, market: str | None = None) -> str | None:
 
 
 def parse_lead(raw: dict) -> Lead:
-    consent, reasons = _consent_from(raw)
+    if has_consent_info(raw):
+        consent, reasons = _consent_from(raw)
+    else:  # SAFE default: no consent information = no channel allowed until run state says otherwise
+        consent = Consent(voice=False, whatsapp=False, email=False)
+        reasons = {"voice": "unknown", "whatsapp": "unknown", "email": "unknown"}
     name = raw.get("name") or raw.get("full_name") or " ".join(x for x in (raw.get("first_name"), raw.get("last_name")) if x) \
         or raw.get("lead_id") or raw.get("id")
     lang = str(_first(raw, "preferred_language", "language", "crm.preferred_language") or "").lower()
@@ -187,7 +198,8 @@ def parse_lead(raw: dict) -> Lead:
         consent_reasons=reasons,
         preferred_channel=Channel(pref) if pref in ("voice", "whatsapp", "email") else None,
         extra={"raw_unknown": {k: v for k, v in raw.items() if k not in known},
-               "interested_tier": raw.get("interested_tier"), "also_speaks": also},
+               "interested_tier": raw.get("interested_tier"), "also_speaks": also,
+               "consent_known": has_consent_info(raw)},
     )
 
 
@@ -385,32 +397,82 @@ class SandboxAPI:
         return res.get("data", res if isinstance(res, list) else [])
 
     # ----------------------------------------------------------------- CRM
-    def leads(self, *, enrich: bool = False) -> list[Lead]:
-        """`enrich=True`: fetch GET /leads/{id} for leads whose list entry misses CRM fields
-        (budget / key objection / deal stage), so the agent never sells blind."""
+    def leads(self, *, enrich: bool = False, with_state: bool = True) -> list[Lead]:
+        """Leads with consent + deal stage merged from the run state (the real lead object has
+        neither). `enrich=True` also fetches GET /leads/{id} where CRM fields are missing."""
         out = [parse_lead(x) for x in self._paginate("/leads")]
+        if with_state and any(not l.extra.get("consent_known") for l in out):
+            try:
+                rid = str(self.current_run().get("run_id"))
+                self.last_state_merge = self.apply_run_state(out, rid)
+            except ApiError:
+                pass
         if not enrich:
             return out
         res = []
         for l in out:
             if l.budget_usd is None or l.key_objection is None or l.deal_stage is None:
                 try:
-                    l = merge_lead(l, self.lead(l.lead_id))
+                    l = merge_lead(l, self.lead(l.lead_id, with_state=False))
                 except ApiError:
                     pass
             res.append(l)
         return res
 
+    def apply_run_state(self, leads: list[Lead], run_id: str) -> dict[str, Any]:
+        """Merge consent + deal stage from GET /runs/{id}/state (the real lead object carries neither).
+        A lead whose consent is still unknown afterwards is made UNCONTACTABLE: a blocked attempt is
+        audited and counted by the no_contact assertion, so we never probe."""
+        report = {"state_entries": 0, "consent_merged": 0, "stage_merged": 0, "consent_unknown": []}
+        try:
+            st = self.run_state(run_id)
+        except ApiError as exc:
+            st = {}
+            report["error"] = f"{exc.status} {exc.code}"
+        entries = st.get("leads") if isinstance(st, dict) else None
+        if isinstance(entries, dict):
+            entries = [{"lead_id": k, **(v if isinstance(v, dict) else {})} for k, v in entries.items()]
+        by_id = {}
+        for e in entries or []:
+            if isinstance(e, dict):
+                lid = e.get("lead_id") or e.get("id")
+                if lid:
+                    by_id[str(lid)] = e
+        report["state_entries"] = len(by_id)
+        for l in leads:
+            e = by_id.get(l.lead_id, {})
+            if has_consent_info(e):
+                c, reasons = _consent_from(e)
+                l.consent, l.consent_reasons = c, reasons
+                l.extra["consent_known"] = True
+                report["consent_merged"] += 1
+            stage = e.get("deal_stage") or e.get("stage")
+            if stage and not l.deal_stage:
+                l.deal_stage = str(stage)
+                report["stage_merged"] += 1
+            if not l.extra.get("consent_known"):
+                l.consent = Consent(voice=False, whatsapp=False, email=False)
+                l.consent_reasons = {"voice": "unknown", "whatsapp": "unknown", "email": "unknown"}
+                report["consent_unknown"].append(l.lead_id)
+        return report
+
     def raw_leads(self, limit: int = 2) -> list[dict]:
         res = self._request("GET", "/leads", params={"limit": limit})
         return res.get("data", []) if isinstance(res, dict) else res
 
-    def lead(self, lead_id: str) -> Lead:
+    def lead(self, lead_id: str, *, with_state: bool = True) -> Lead:
         raw = self._request("GET", f"/leads/{lead_id}")
         lead = parse_lead(raw)
         etag = self.last_headers.get("etag") or self.last_headers.get("ETag")
         if etag:
             lead.version = etag.strip('"')
+        if with_state and (not lead.extra.get("consent_known") or not lead.deal_stage):
+            try:
+                self.apply_run_state([lead], str(self.current_run().get("run_id")))
+            except ApiError:
+                pass
+            if etag:
+                lead.version = etag.strip('"')
         return lead
 
     def patch_lead(self, lead_id: str, fields: dict, *, version: str | None = None, step: Any = "") -> dict:

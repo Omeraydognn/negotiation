@@ -248,6 +248,15 @@ def run_real_check() -> dict:
         except ApiError as exc:
             dump["detail_error"] = f"{exc.status} {exc.code}: {exc.message}"
         dump_path.write_text(json.dumps(dump, ensure_ascii=False, indent=1))
+    try:
+        st = api.run_state(str(cur.get("run_id")))
+        st_leads = st.get("leads") if isinstance(st, dict) else None
+        dump["run_state_keys"] = sorted(st.keys()) if isinstance(st, dict) else str(type(st))
+        dump["run_state_leads_sample"] = (st_leads[:3] if isinstance(st_leads, list)
+                                          else dict(list(st_leads.items())[:3]) if isinstance(st_leads, dict) else st_leads)
+    except ApiError as exc:
+        dump["run_state_error"] = f"{exc.status} {exc.code}: {exc.message}"
+    dump_path.write_text(json.dumps(dump, ensure_ascii=False, indent=1))
     leads = api.leads(enrich=True)
     missing = {f: [l.lead_id for l in leads if getattr(l, f) in (None, "")]
                for f in ("market", "city", "timezone", "budget_usd", "key_objection", "deal_stage")}
@@ -255,6 +264,8 @@ def run_real_check() -> dict:
             "segments": dict(Counter(l.segment for l in leads)),
             "markets": dict(Counter((l.market or "?") for l in leads)),
             "missing_fields": {k: (len(v), v[:5]) for k, v in missing.items()},
+            "consent_from_run_state": getattr(api, "last_state_merge", None),
+            "contactable": {l.lead_id: [c.value for c in l.consent.allowed_channels()] for l in leads},
             "sample_lead": {k: v for k, v in leads[0].model_dump(mode="json").items() if k != "extra"} if leads else None,
             "schema_dump": str(dump_path),
             "api_requests_used": api.request_count}

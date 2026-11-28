@@ -136,7 +136,10 @@ class Orchestrator:
         )
         self.gw = Gateway(self.ctx)
         self._start_time = now
-        for lead in self.api.leads(enrich=not self.api.is_mock):
+        all_leads = self.api.leads(enrich=not self.api.is_mock, with_state=False)
+        self.state_merge = self.api.apply_run_state(all_leads, self.server_run_id)
+        self.store.audit(run_id, "run_state_merge", self.state_merge)
+        for lead in all_leads:
             if lead_ids is None or lead.lead_id in lead_ids:
                 self._init_lead(lead)
         if self.preflight:

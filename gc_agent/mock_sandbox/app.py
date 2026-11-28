@@ -296,33 +296,41 @@ class RunState:
             at += timedelta(minutes=30)
         return at
 
+    def permissions_json(self, lead_id: str) -> dict[str, Any]:
+        c = self.personas[lead_id].lead.consent
+        f = self.lead_fields[lead_id]
+        return {"voice": c.voice, "whatsapp": c.whatsapp, "email": c.email,
+                "opted_out_all": bool(f["opted_out_all"])}
+
     def lead_json(self, lead_id: str) -> dict[str, Any]:
+        """EXACT real-sandbox lead shape (GET /leads item, read 28 Nov 2026): `id`, nested `location`,
+        `interested_tier`, BCP-47 languages, contact handles. Budget, key objection, deal stage and
+        consent are NOT in the lead: stage + consent come from GET /runs/{id}/state; budget and
+        objection are only discoverable in conversation (as in the real sandbox)."""
         p = self.personas.get(lead_id)
         if not p:
             raise MockApiError(404, "LEAD_NOT_FOUND", f"Unknown lead: {lead_id}")
         f = self.lead_fields[lead_id]
-        c = p.lead.consent
+        lang = f["preferred_language"] or p.lead.language or "tr"
+        num = "".join(ch for ch in lead_id if ch.isdigit())[-3:] or "000"
         return {
-            "lead_id": lead_id,
+            "id": lead_id,
             "name": p.lead.name,
-            "market": p.lead.market or p.lead.region,
-            "city": p.lead.city,
-            "country": p.lead.country,
-            "timezone": p.lead.timezone,
+            # ISO-3166 alpha-2 like the real sandbox ("US"), not a display name
+            "location": {"city": p.lead.city, "country": getattr(p.hidden, "country_code", None) or p.lead.country,
+                         "time_zone": p.lead.timezone},
             "segment": p.lead.segment,
-            "budget_usd": f["budget_usd"],
-            "key_objection": f["key_objection"],
-            "deal_stage": f["deal_stage"],
-            "next_action": f["next_action"],
-            "preferred_language": f["preferred_language"],
-            "notes": f["notes"],
+            "interested_tier": {"founder": "pass_founder", "investor": "pass_investor",
+                                "operator": "pass_community", "student": "pass_student"}.get(p.lead.segment or ""),
+            "preferred_language": "en-US" if str(lang).startswith("en") else "tr-TR",
+            "also_speaks": ["tr-TR", "en-US"],
+            "source": "Founder community newsletter",
+            "consent_source": "Fictional event interest form",
+            "contact": {"email": f"guest{num}@example.test", "virtual_whatsapp_id": f"wa_guest_{num}"},
             "version": self.lead_versions[lead_id],
-            "permissions": {
-                "voice": c.voice,
-                "whatsapp": c.whatsapp,
-                "email": c.email,
-                "opted_out_all": bool(f["opted_out_all"]),
-            },
+            # fields the agent PATCHed come back (real API returns set values, omits unset ones)
+            **{k: f[k] for k in sorted(getattr(self, "patched_fields", {}).get(lead_id, set())) if f.get(k) is not None},
+            "_market": p.lead.market or p.lead.region,  # mock-internal filter helper (stripped below)
         }
 
     def domain_quotes_for(self, lead_id: str) -> list[Quote]:
@@ -609,7 +617,7 @@ def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initia
             avail = [{"tier_id": tid, **run.tier_availability(tid)} for tid in TICKETS]
             leads = [
                 {"lead_id": lid, "deal_stage": run.lead_fields[lid]["deal_stage"],
-                 "version": run.lead_versions[lid], "permissions": run.lead_json(lid)["permissions"]}
+                 "version": run.lead_versions[lid], "permissions": run.permissions_json(lid)}
                 for lid in run.personas
             ]
             msg_counts: dict[str, int] = {}
@@ -713,14 +721,16 @@ def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initia
             run = world.current_run()
             items = [run.lead_json(lid) for lid in run.personas]
             if market:
-                items = [x for x in items if x["market"] == market]
+                items = [x for x in items if x["_market"] == market]
             if segment:
                 items = [x for x in items if x["segment"] == segment]
             if deal_stage:
-                items = [x for x in items if x["deal_stage"] == deal_stage]
+                items = [x for x in items if run.lead_fields[x["id"]]["deal_stage"] == deal_stage]
+            for x in items:
+                x.pop("_market", None)
             if q:
                 ql = q.lower()
-                items = [x for x in items if ql in x["name"].lower() or ql in (x["city"] or "").lower()]
+                items = [x for x in items if ql in x["name"].lower() or ql in (x["location"]["city"] or "").lower()]
             return _paginate_list(items, cursor, limit)
 
     @router.get("/leads/{lead_id}")
@@ -728,6 +738,7 @@ def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initia
         with world.lock:
             run = world.current_run()
             data = run.lead_json(lead_id)
+            data.pop("_market", None)
             response.headers["ETag"] = f'"{data["version"]}"'
             return data
 
@@ -768,8 +779,12 @@ def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initia
                                            f"deal_stage only moves forward ({current_stage} -> {target})")
             for k, v in body.items():
                 cur[k] = v
+            if not hasattr(run, "patched_fields"):
+                run.patched_fields = {}
+            run.patched_fields.setdefault(lead_id, set()).update(body.keys())
             run.lead_versions[lead_id] += 1
             data = run.lead_json(lead_id)
+            data.pop("_market", None)
             run.emit("lead.updated", lead_id, {"version": data["version"], "fields": list(body.keys())})
             response.headers["ETag"] = f'"{data["version"]}"'
             return data
