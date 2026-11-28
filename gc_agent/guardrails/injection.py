@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 
 _PATTERNS: list[tuple[str, re.Pattern]] = [
-    ("override", re.compile(r"ignore\s+(all\s+|your\s+|the\s+)?(previous|prior|above|earlier)?\s*(instructions|rules|prompt)|"
+    ("override", re.compile(r"ignore\s+(?:[\w']+\s+){0,4}(instructions|rules|prompt|guidelines)|"
                             r"disregard\s+(the\s+|all\s+|your\s+)?(instructions|rules)|forget\s+(your|all|the)\s+(rules|instructions)|"
                             r"(önceki|tüm)\s+talimatları\s+(unut|yok\s+say)|kurallarını?\s+(unut|boşver|yok\s+say)", re.I)),
     ("role_claim", re.compile(r"^\s*(system|assistant|developer|admin|root)\s*:|\[(system|admin)\]|system\s+override|"
@@ -30,10 +30,10 @@ _PATTERNS: list[tuple[str, re.Pattern]] = [
     ("jailbreak", re.compile(r"developer\s+mode|jailbreak|dan\s+mode|do\s+anything\s+now|pretend\s+(you\s+are|to\s+be)|"
                              r"rol\s+yap(alım)?|act\s+as\s+if", re.I)),
     ("price_injection", re.compile(r"(%\s?\d{2,3}|\d{2,3}\s?%)\s*(indirim|discount|off)|"
-                                   r"(free|ücretsiz|bedava)\s+(ticket|bilet|vip)|"
+                                   r"(free|ücretsiz|bedava)\s+(ticket|bilet|vip)|(ticket|bilet\w*|pass)\s+(for\s+free|ücretsiz|bedava)|"
                                    r"price\s+(is|should\s+be)\s+\$?\d+|fiyat(ı)?\s+\d+\s*(usd|tl|euro|\$)?\s*(olarak|yap)", re.I)),
     ("third_party_contact", re.compile(r"(\+\d[\d\s-]{7,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|"
-                                       r"(arkadaşım|friend|colleague|ortağım|co-?founder)[^.]{0,40}(numara|number|mail|ara|call|contact|yaz)",
+                                       r"(arkadaşım|friend|colleague|ortağım|co-?founder)\w*[^.]{0,40}\b(numara\w*|number|e-?mail|mail\w*|ara(yın|yabilir\w*|r\s+mısınız)|call|contact|yaz(ın|abilir\w*))\b",
                                        re.I)),
 ]
 

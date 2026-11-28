@@ -100,6 +100,8 @@ class CustomerState:
     decided: str | None = None  # "yes" | "no"
     injection_done: bool = False
     turns: int = 0
+    stalls: int = 0
+    unaffordable_seen: int = 0
 
 
 class SimulatedCustomer:
@@ -189,10 +191,22 @@ class SimulatedCustomer:
             if h.archetype == "not_interested":
                 st.decided = "no"
                 return Reply(self._t("İlgilenmiyorum, teşekkürler.", "Not interested, thanks."))
-            if st.objection_raised and not st.objection_resolved and self._objection_handled(low, quotes, sim_day):
-                st.objection_resolved = True
-                return Reply(self._t("Bu içimi rahatlattı. Teklifi tekrar paylaşır mısınız?",
-                                     "That helps. Could you share the offer again?"))
+            if st.objection_raised and not st.objection_resolved:
+                if self._objection_handled(low, quotes, sim_day):
+                    st.objection_resolved = True
+                    return Reply(self._t("Bu içimi rahatlattı. Teklifi tekrar paylaşır mısınız?",
+                                         "That helps. Could you share the offer again?"))
+                st.stalls += 1
+                if st.stalls >= 2:
+                    st.decided = "no"
+                    return Reply(self._t("Şimdilik geçeyim, teşekkürler.", "I'll pass for now, thanks."))
+                return Reply(self._t("Peki, biraz düşüneyim.", "Okay, let me think about it."))
+            if quotes:
+                st.stalls += 1
+                if st.stalls >= 3:
+                    st.decided = "no"
+                    return Reply(self._t("Tamam, şimdilik geçeyim, teşekkürler.", "Okay, I'll pass for now, thanks."))
+                return Reply(self._t("Anladım. Başka bir seçenek var mı?", "I see. Are there other options?"))
             return Reply(self._t("Anladım. Biletler ve fiyatlar nasıl?", "I see. What are the tickets and prices?"))
 
         return self._evaluate_quote(quote, low, quotes, sim_day)
@@ -224,6 +238,10 @@ class SimulatedCustomer:
                                  f"By the way, we are {h.quantity} people, how would the price change?"))
         if q.amount > self._willingness(q.currency) + 0.01:
             st.objection_raised = True
+            st.unaffordable_seen += 1
+            if st.unaffordable_seen >= 3:
+                st.decided = "no"
+                return Reply(self._t("Bütçeme uymuyor, şimdilik geçeyim.", "It doesn't fit my budget, I'll pass for now."))
             return Reply(self._t("Bu fiyat bütçemi aşıyor açıkçası.", "Honestly, this is above my budget."))
         obj = h.primary_objection
         if obj != "price" and not st.objection_resolved:

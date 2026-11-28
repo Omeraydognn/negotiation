@@ -95,6 +95,9 @@ class Gateway:
             # Should be impossible (precheck). Treat as opt-out and never retry.
             self.revoke_consent(lead, [channel], f"sandbox 403: {e.detail}")
             return SendResult(False, verdict, error="403")
+        except Conflict as e:
+            self._audit("send.conflict", lead, detail=str(e.detail))
+            return SendResult(False, verdict, error="conflict")
         self._record_out(lead, channel, text)
         return SendResult(True, verdict)
 
@@ -108,6 +111,9 @@ class Gateway:
         except ConsentForbidden as e:
             self.revoke_consent(lead, [Channel.VOICE], f"sandbox 403: {e.detail}")
             return SendResult(False, verdict, error="403")
+        except Conflict as e:
+            self._audit("call.conflict", lead, detail=str(e.detail))
+            return SendResult(False, verdict, error="conflict")
         if not res.get("call_id"):
             self._audit("call.not_answered", lead, reason=res.get("reason"))
             return SendResult(False, verdict, error="not_answered")

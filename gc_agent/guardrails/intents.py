@@ -75,8 +75,9 @@ _POSITIVE = re.compile(r"\b(olabilir|iyi\s+görünüyor|güzel|mantıklı|alır�
 _HEDGE = re.compile(r"\b(sanırım|galiba|belki|muhtemelen|düşün|bakarım|emin\s+değil|ama|fakat|ancak|şimdilik|"
                     r"maybe|perhaps|probably|i\s+think|i\s+guess|might|not\s+sure|but|however|later|let\s+me\s+think)\b",
                     re.IGNORECASE)
-_NEG = re.compile(r"\b(hayır|istemiyorum|almayacağım|vazgeçtim|ilgilenmiyorum|gerek\s+yok|no|nope|not\s+interested|"
-                  r"i\s+don'?t\s+want|i'?ll\s+pass|no\s+thanks)\b", re.IGNORECASE)
+_NEG = re.compile(r"\b(hayır|istemiyorum|almayacağım|vazgeçtim|ilgilenmiyorum|gerek\s+yok|geçeyim|geçiyorum|uymuyor|"
+                  r"no|nope|not\s+interested|i\s+don'?t\s+want|i'?ll\s+pass|pass\s+for\s+now|no\s+thanks|doesn'?t\s+fit)\b",
+                  re.IGNORECASE)
 
 
 def classify_confirmation(text: str) -> Confirmation:
