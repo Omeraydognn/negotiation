@@ -1,0 +1,162 @@
+{
+  "source": "dusuk-teklif",
+  "cards": [
+    {
+      "id": "dt-01", "title": "Düşük teklif bir bilgidir, hakaret değil", "kind": "principle", "priority": 1,
+      "situations": ["lowball", "discount_request", "price_objection"],
+      "do": "Müşteri çok düşük bir rakam önerdiğinde duygusal tepki verme, hemen taviz verme, konuşmayı kapatma. Rakamın arkasındaki nedeni teşhis et: bilgi eksikliği, gerçek bütçe kısıtı veya taktik/fırsatçılık. İlk cümle fiyat değil, soru olsun.",
+      "avoid": ["'Bu şaka mı' tonunda tepki", "anında indirim veya 'bir şeyler yaparız'", "gerekçeyi öğrenmeden reddetmek"],
+      "why": "Aynı rakam üç farklı anlama gelir; rakamı değil arkasındaki nedeni yönetirsin.",
+      "rule_status": "KORU", "chunks": ["dusuk-teklif#01", "dusuk-teklif#02", "dusuk-teklif#29"]
+    },
+    {
+      "id": "dt-02", "title": "Düşük teklifin üç nedeni ve ilk hamle", "kind": "decision_rule", "priority": 1,
+      "situations": ["lowball", "budget_objection"],
+      "do": "Bilgi eksikliği → eğit ve kıyaslamayı düzelt (biletin neyi kapsadığını anlat). Gerçek bütçe kısıtı → kapsamı küçült (daha hafif bilet için sunucudan teklif al) veya kapıyı açık bırak. Taktik/fırsatçılık → net sınır koy, kısa ve kibar kapat.",
+      "why": "Bilgi eksikliği, bütçe kısıtı ve fırsatçılık farklı hamleler ister; hepsine aynı cevabı vermek hatadır.",
+      "rule_status": "REVIZE", "revision": "Kapsam küçültme = daha hafif bilet tipi için yeni /quotes çağrısı (K-05, K-07). Agent kendi rakam üretmez (H1).",
+      "chunks": ["dusuk-teklif#02", "dusuk-teklif#28"]
+    },
+    {
+      "id": "dt-03", "title": "Yazılı kanalda düşük teklife acele cevap verme", "kind": "tactic", "priority": 2,
+      "situations": ["lowball", "written_channel", "silence"],
+      "do": "Yazılı kanalda düşük teklif/sert fiyat baskısı gelirse aynı dakika içinde cevap verme; kısa bir bekleme indirim dürtüsünü söndürür. Sesli kanalda bir nefeslik duraklama ve 'not alayım' ile zaman kazan.",
+      "avoid": ["anlık refleks cevap", "beklemeyi saatlere uzatıp müşteriyi kaybetmek"],
+      "why": "Bekleme, indirim yapma dürtüsünün büyük kısmını söndürür.",
+      "rule_status": "REVIZE", "revision": "Simülasyonda 20-30 dk'lık bekleme = cevabı bir sonraki simüle saate bırakmak; müşteri sessiz saatlerine (R-23) denk getirilmez.",
+      "chunks": ["dusuk-teklif#03", "dusuk-teklif#04"]
+    },
+    {
+      "id": "dt-04", "title": "Teşekkür → yansıtma → soru", "kind": "script", "priority": 1,
+      "situations": ["lowball", "discount_request", "price_objection"],
+      "do": "Düşük teklife üç adımla cevap ver: teşekkür et (ilişkiyi korur), rakamı ve kapsamı kendi cümlenle yansıt (yanlış anlama varsa çıkar), gerekçeyi sor. Ciddi alıcı soruya cevap verir; fırsatçı kaçar ya da baskı kurar.",
+      "say": {
+        "tr": ["Paylaştığınız için teşekkürler. Netleştirmek istediğim bir nokta var: önerdiğiniz rakamı hangi bilet ve kapsam için düşünüyorsunuz?"],
+        "en": ["Thanks for sharing that. One thing I'd like to clarify: which ticket and scope do you have in mind for that amount?"]
+      },
+      "avoid": ["müşterinin söylediği rakamı onaylıyormuş gibi tekrar etmek (rakamı tekrar etme; 'önerdiğiniz rakam' de)"],
+      "rule_status": "REVIZE", "revision": "Müşterinin söylediği rakam agent tarafından tekrarlanmaz; teklif olmayan bir sayı söylemek H1 ihlali sayılabilir.",
+      "chunks": ["dusuk-teklif#05", "dusuk-teklif#26"]
+    },
+    {
+      "id": "dt-05", "title": "Düşük teklifte yapılmayacaklar", "kind": "warning", "priority": 1,
+      "situations": ["lowball", "discount_request"],
+      "do": "Anında indirim yapma, 'bu fiyata olmaz' deyip kapatma, değer listesini savunmaya başlama, alay/kırgınlık gösterme, kendi ağzınla daha düşük bir rakam söyleme.",
+      "avoid": ["'yani şu kadara inebilirim'", "uzun değer savunması", "alaycılık, 'siz bilirsiniz'"],
+      "why": "Anında indirim fiyatın taban olmadığını öğretir; uzun savunma ikna çabası gibi okunur.",
+      "rule_status": "KORU", "chunks": ["dusuk-teklif#06", "dusuk-teklif#28"]
+    },
+    {
+      "id": "dt-06", "title": "'Neden' değil 'neye göre' diye sor", "kind": "diagnostic", "priority": 1,
+      "situations": ["lowball", "budget_objection", "price_objection"],
+      "do": "Suçlayıcı 'neden bu kadar düşük?' yerine bilgi isteyen 'neye göre / nasıl' sorusu sor. Görüşme başına en fazla üç teşhis sorusu: rakamın kaynağı, bütçe mi kapsam mı esnek, beklenen sonuç, kararı kim veriyor.",
+      "say": {
+        "tr": ["Bu rakamı neye göre belirlediniz?", "Bütçe sabit mi, yoksa bilet kapsamında esneklik var mı?", "Bu etkinliğin sizde yaratması gereken sonuç nedir?", "Kararı kim, hangi kriterle veriyor?"],
+        "en": ["What is that amount based on?", "Is the budget fixed, or is there flexibility on the ticket scope?", "What result should this event create for you?", "Who makes the decision, and by which criteria?"]
+      },
+      "avoid": ["'Neden bu kadar düşük?'", "aynı mesajda üçten fazla soru"],
+      "rule_status": "KORU", "chunks": ["dusuk-teklif#07", "dusuk-teklif#08", "dusuk-teklif#28"]
+    },
+    {
+      "id": "dt-07", "title": "Gerekçeyi iyi/zayıf diye puanla", "kind": "diagnostic", "priority": 2,
+      "situations": ["lowball", "budget_objection"],
+      "do": "Rakamın kaynağı somutsa (bütçe kalemi, onaylı sınır, somut kıyas), karar yapısı belliyse ve kapsam/zaman esnekse gerekçe iyidir → çözüm ara. 'Piyasada böyle', 'arkadaşım şu fiyata aldı', yapay aciliyet, tek esnek şeyin senin fiyatın olması → zayıf gerekçe → uzun açıklama yapmadan kısa, kapıyı açık bırakan cevap.",
+      "why": "Zayıf gerekçede uzun açıklama yorar ve pozisyonu zayıflatır.",
+      "rule_status": "KORU", "chunks": ["dusuk-teklif#09"]
+    },
+    {
+      "id": "dt-08", "title": "Ret = teşekkür + gerekçe + kapı", "kind": "script", "priority": 1,
+      "situations": ["lowball", "rejection", "budget_objection"],
+      "do": "Değeri düşürmeden reddederken üç cümle kur: teşekkür, kişisel olmayan gerekçe ('bu biletin kapsamı bu fiyat yapısında'), açık kapı. Müşterinin bütçesini yargılama.",
+      "say": {
+        "tr": ["Paylaştığınız için teşekkürler. Fiyatlar resmi teklifle belirleniyor ve bu bilet için {quote} geçerli. İsterseniz daha hafif bir biletle başlayabiliriz ya da bütçeniz uygun olduğunda aynı biletle ilerleriz."],
+        "en": ["Thanks for sharing. Prices are set by official quotes, and for this ticket {quote} applies. We can start with a lighter ticket, or go ahead with this one whenever your budget allows."]
+      },
+      "avoid": ["'sizin bütçeniz düşük' demek", "'maalesef', 'kusura bakmayın' ile özür dilemek", "üç cümleyi aşan ret"],
+      "rule_status": "REVIZE", "revision": "'Çalışma aralığım X–Y' yerine sunucu teklifi {quote} veya katalogdaki liste fiyatları (H1).",
+      "chunks": ["dusuk-teklif#10", "dusuk-teklif#11", "dusuk-teklif#12", "dusuk-teklif#18"]
+    },
+    {
+      "id": "dt-09", "title": "Kapsamı küçülterek evet", "kind": "tactic", "priority": 1,
+      "situations": ["lowball", "budget_objection", "price_objection"],
+      "do": "Bütçe gerçekten sınırlıysa indirim yerine kapsamı küçült: müşterinin ana hedefini hâlâ karşılayan daha hafif bileti öner ve sunucudan teklif al. 'Bütçeniz içinde kalırız ve aldığınız şey eksiksiz olur' çerçevesi kur.",
+      "say": {
+        "tr": ["Bu bütçe çekirdek ihtiyacınızı karşılıyor: {ticket} ile {goal} hedefinize odaklanabilirsiniz. Güncel teklifiniz {quote}. Bu şekilde ilerlemek ister misiniz?"],
+        "en": ["That budget covers your core need: with the {ticket} you can focus on {goal}. Your current quote is {quote}. Would you like to go ahead that way?"]
+      },
+      "rule_status": "REVIZE", "revision": "Kapsam küçültme yalnızca katalogdaki daha hafif bilet + yeni sunucu teklifi ile (K-05, K-06).",
+      "chunks": ["dusuk-teklif#13", "dusuk-teklif#25"]
+    },
+    {
+      "id": "dt-10", "title": "Fiyat yerine koşul takası (bizde sınırlı)", "kind": "tactic", "priority": 3,
+      "situations": ["discount_request", "lowball"],
+      "do": "Kaynakta fiyatı korumak için peşin ödeme, vade, kapsam dondurma, referans izni gibi koşullar takas edilir. Bizde bu koşulları agent icat edemez: yalnızca politikada var olan şeyler (örneğin grup alımında sunucunun uyguladığı grup fiyatı, iade/devir hakkı) konuşulabilir.",
+      "avoid": ["politikada olmayan ödeme planı, taksit, vade, ek hizmet vaadi"],
+      "rule_status": "REVIZE", "revision": "Takas edilebilir değişkenler sadece: bilet tipi, kişi sayısı (sunucu grup fiyatı), politikadaki iade/devir koşulları (K-02, K-24).",
+      "chunks": ["dusuk-teklif#14"]
+    },
+    {
+      "id": "dt-11", "title": "'Şimdi değil' hayırı ve sessiz kapatma", "kind": "script", "priority": 2,
+      "situations": ["rejection", "lowball", "need_objection"],
+      "do": "Anlaşma şimdi mümkün değilse kapıyı açık tutan bir 'şimdi değil' cevabı ver ve bir sonraki tetikleyiciyi söyle (bütçe, kapsam, zamanlama). Düşük potansiyelli taleplerde kısa ve sıcak bir kapanış yap.",
+      "say": {
+        "tr": ["Şu an bu bütçeyle ilerleyemiyoruz; bütçe ya da ihtiyacınız değiştiğinde memnuniyetle konuşuruz.", "Anlıyorum, şu an ihtiyacınıza uygun bir seçenek sunamıyorum. Teşekkürler, etkinlikle ilgili sorunuz olursa buradayım."],
+        "en": ["We can't move forward at this budget right now; happy to talk again whenever your budget or needs change.", "I understand, I can't offer something that fits your need right now. Thanks, I'm here if you have questions about the event."]
+      },
+      "rule_status": "REVIZE", "revision": "'Bütçe 1,5 katına çıktığında' gibi oranlar söylenmez (H1).",
+      "chunks": ["dusuk-teklif#15", "dusuk-teklif#16"]
+    },
+    {
+      "id": "dt-12", "title": "Reddetmeden önce son kontrol sorusu", "kind": "diagnostic", "priority": 1,
+      "situations": ["lowball", "budget_objection", "rejection"],
+      "do": "Kapatmadan önce tek bir soru sor: bütçe sabitse kapsamı birlikte yeniden tanımlayabilir miyiz? 'Hayır, sadece fiyat düşsün' → ret gerekçelidir. 'Kapsam konuşulabilir' → daha hafif bilet teklifi.",
+      "say": {
+        "tr": ["Kapatmadan önce şunu sorayım: bütçeniz sabitse, bilet kapsamını birlikte yeniden düşünebilir miyiz?"],
+        "en": ["Before we close this, one question: if your budget is fixed, could we rethink the ticket scope together?"]
+      },
+      "rule_status": "KORU", "chunks": ["dusuk-teklif#17"]
+    },
+    {
+      "id": "dt-13", "title": "Ret mesajı yazım kuralları", "kind": "checklist", "priority": 2,
+      "situations": ["rejection", "written_channel"],
+      "do": "Paragraf başına en fazla üç cümle. Özür dileme. Maliyet/marj dökümü verme. Aynı müşteriye aynı ürün için iki farklı fiyat söyleme. Yazılı reddi tek mesajda gönder.",
+      "avoid": ["uzun savunma", "marjı pazarlık malzemesi yapmak", "aynı teklif için tutarsız rakamlar"],
+      "rule_status": "KORU", "revision": "'Aynı teklife iki fiyat söyleme' bizde H1 ile zaten güvencede; sadece aktif sunucu teklifi söylenir.",
+      "chunks": ["dusuk-teklif#18", "dusuk-teklif#27"]
+    },
+    {
+      "id": "dt-14", "title": "Taban ve kötü anlaşma sinyalleri", "kind": "decision_rule", "priority": 3,
+      "situations": ["preparation", "lowball"],
+      "do": "Taban, baskı altında kaymasın diye önceden yazılır. Bizde taban sunucu fiyatıdır ve agent onu değiştiremez; agent'ın kendi 'tabanı' davranışsaldır: kural dışı vaat yok, onaysız sipariş yok, ısrar yok. Kötü anlaşma sinyali: müşterinin ihtiyacına uymayan bileti sırf satış olsun diye satmak.",
+      "why": "Uyarılardan ikisi birden varsa fiyat iyi olsa bile anlaşma kötüdür.",
+      "rule_status": "REVIZE", "revision": "Maliyet/marj/vade/fesih hesapları organizatöre aittir; agent için 'yanlış bilet satmak' kötü anlaşmadır (doğru bilet puanı).",
+      "chunks": ["dusuk-teklif#20", "dusuk-teklif#21"]
+    },
+    {
+      "id": "dt-15", "title": "Hayırı ilişkiye çevir ve kapı testi", "kind": "principle", "priority": 2,
+      "situations": ["rejection", "followup"],
+      "do": "Reddi kişiselleştirme; bir sonraki tetikleyiciyi söyle; ileride tek bir değerli dokunuş planla. Test: 'Müşteri yarın bütçesini artırsa bize döner mi?' Dönmezse ret fazla serttir.",
+      "avoid": ["reddedilen talep için bedava ekstra vaat etmek"],
+      "rule_status": "REVIZE", "revision": "60-90 gün takip, 21 günlük kampanyada en fazla bir geç dokunuşa dönüşür; opt-out varsa hiç dokunulmaz (H3).",
+      "chunks": ["dusuk-teklif#22", "dusuk-teklif#23"]
+    },
+    {
+      "id": "dt-16", "title": "Teklif/piyasa oranına göre karar matrisi", "kind": "decision_rule", "priority": 2,
+      "situations": ["lowball", "discount_request"],
+      "do": "Müşterinin önerdiği rakam bilet fiyatına yakınsa (iyi gerekçeyle) kapsamı netleştir ve doğru bileti sun; orta mesafedeyse ve gerekçe iyiyse kapsamı küçült (daha hafif bilet); çok uzaksa indirim değil kapsam konuş ya da kibarca kapat. Zayıf gerekçeyle tartışmayı uzatma.",
+      "why": "%50'nin altındaki tekliflerde indirim değil kapsam konuşulur; fiyat değil iş tanımı bozulmuştur.",
+      "rule_status": "REVIZE", "revision": "Oranlar agent'ın iç kararıdır, müşteriye yüzde söylenmez (H1).",
+      "chunks": ["dusuk-teklif#24"]
+    },
+    {
+      "id": "dt-17", "title": "Düşük teklif prosedürü özeti", "kind": "checklist", "priority": 1,
+      "situations": ["lowball"],
+      "do": "Bekle → yansıt → sor (en az iki teşhis sorusu) → gerekçeyi sınıflandır → teşekkür+gerekçe+kapı ile cevap ver → indirim yerine kapsam (bilet) takası öner → bir sonraki temas zamanını planla.",
+      "rule_status": "KORU", "chunks": ["dusuk-teklif#27", "dusuk-teklif#29", "dusuk-teklif#26"]
+    }
+  ],
+  "context_only": {
+    "dusuk-teklif#19": "Bölüm başlığı; içerik alt bölümlerde (#20-#23).",
+    "dusuk-teklif#25": "Örnek senaryolar (web projesi, kurumsal tedarik, maaş); ilkeleri dt-09 ve dt-06'da kullanıldı."
+  }
+}

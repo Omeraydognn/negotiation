@@ -1,0 +1,282 @@
+{
+  "source": "indirim-istemeyen",
+  "cards": [
+    {
+      "id": "ii-01", "title": "İndirim istemeyen müşteri: sessizlik fiyat değil belirsizliktir", "kind": "principle", "priority": 1,
+      "situations": ["no_discount_ask", "silence", "offer"],
+      "do": "Fiyata itiraz etmeyen müşteriyi 'kolay' sanma. Dört olasılık var: değeri henüz içselleştirmedi, alternatifini zaten hesapladı (hızlı kapanış), karar verici değil, itirazını sona saklıyor. Belirsizliği soruyla kapat: değer teyidi, karar haritası, karşılıklılık.",
+      "why": "İndirim talep etmeyen müşteri 'bir düşünelim' ile kaybedilebilir veya son dakika fiyat baskısı yapabilir.",
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#01", "indirim-istemeyen#02", "indirim-istemeyen#03", "indirim-istemeyen#34"]
+    },
+    {
+      "id": "ii-02", "title": "Altın kural: istenmeden indirim konuşulmaz", "kind": "principle", "priority": 1,
+      "situations": ["no_discount_ask", "offer", "closing", "any"],
+      "do": "Müşteri indirim istemediyse indirimden, daha ucuz seçenekten veya 'size özel bir şey yapabiliriz'den hiç bahsetme. Fiyatı ilk sorgulayan taraf olma. İndirim gündeme gelirse fiyat değil kapsam (bilet tipi) konuşulur.",
+      "avoid": ["'Sizin için bir şeyler yapabilirim'", "'Normalde şu kadar ama...'", "kendiliğinden daha ucuz bilet önermek"],
+      "why": "Davetsiz indirim oranının hedefi %0'dır.",
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#03", "indirim-istemeyen#19", "indirim-istemeyen#21", "indirim-istemeyen#33"]
+    },
+    {
+      "id": "ii-03", "title": "Sinyal oku: beş kategori", "kind": "decision_rule", "priority": 1,
+      "situations": ["discovery", "offer", "no_discount_ask"],
+      "do": "Erken sinyalle kategoriyi belirle: (1) sadece içerik/özellik soruyor → değer keşfi; (2) 'fiyat uygun' → kapanışa geç; (3) rakip/alternatif ima → konumlandırma (kapsam kıyası); (4) onay/ortak/şirket devrede → süreç yönetimi (iletilebilir özet); (5) sessizlik → özetle yeniden temas. Belirsizse varsayılan değer keşfidir.",
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#04", "indirim-istemeyen#05", "indirim-istemeyen#32"]
+    },
+    {
+      "id": "ii-04", "title": "Hazırlık: değer dosyası ve karşılık listesi", "kind": "checklist", "priority": 2,
+      "situations": ["preparation"],
+      "do": "Her lead için konuşmadan önce: müşterinin muhtemel hedefi ve buna uyan bilet, biletin somut içeriği (sunucu açıklaması), risk karşılığı (iade/devir politikası), müşteriden istenecek küçük adımlar (hedefini söylemesi, teklifi değerlendirmesi, açık onay), ve yürüme çizgisi (kural dışı hiçbir şey yapmamak).",
+      "rule_status": "REVIZE", "revision": "'3 sayısal sonuç, 1 vaka' yerine sunucu/politika verisi; uydurma vaka yok (K-09).",
+      "chunks": ["indirim-istemeyen#05"]
+    },
+    {
+      "id": "ii-05", "title": "Soru sor, sunum yapma; bir katman daha in", "kind": "tactic", "priority": 1,
+      "situations": ["discovery", "voice_channel", "written_channel"],
+      "do": "Keşifte konuşmanın çoğunu müşteriye bırak. Her cevaptan sonra bir katman daha in: 'Bunu biraz açar mısınız?'. Mesajlar kısa olsun, her mesajda tek soru.",
+      "say": {"tr": ["Bunu biraz açar mısınız?"], "en": ["Could you tell me a bit more about that?"]},
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#05", "indirim-istemeyen#34"]
+    },
+    {
+      "id": "ii-06", "title": "Değeri müşterinin cümlesiyle geri yansıt", "kind": "tactic", "priority": 1,
+      "situations": ["value", "offer", "closing"],
+      "do": "Değeri sen söyleme, müşterinin söylediğini onaylat: 'Sizin söylediğiniz gibi asıl mesele ...; doğru mu anladım?'. Müşteri değeri kendi cümlesiyle tekrarlamadıysa kapanışa geçme, önce yansıt.",
+      "say": {
+        "tr": ["Sizin söylediğiniz gibi asıl hedefiniz {goal}. Doğru mu anladım?"],
+        "en": ["As you said, your main goal is {goal}. Did I get that right?"]
+      },
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#04", "indirim-istemeyen#05", "indirim-istemeyen#16", "indirim-istemeyen#34"]
+    },
+    {
+      "id": "ii-07", "title": "Fiyatı çıplak verme: kapsam + sonuç ile çerçevele, sonra sus", "kind": "tactic", "priority": 1,
+      "situations": ["offer"],
+      "do": "Fiyatı tek başına söyleme. 'Şu bilet, şu içerik, sizin şu hedefinize hizmet ediyor, teklif şu' üçlüsüyle ver ve bir soruyla bitir. Sonra müşterinin ilk konuşmasına izin ver; arkasından yeni bilgi yığma.",
+      "say": {
+        "tr": ["{ticket}: {ticket_desc} Bu, {goal} hedefinize doğrudan hizmet ediyor. Teklifiniz {quote}. Sizin için uygun mu?"],
+        "en": ["The {ticket}: {ticket_desc} It directly serves your goal of {goal}. Your quote is {quote}. Does that work for you?"]
+      },
+      "avoid": ["sadece rakam içeren mesaj", "fiyattan hemen sonra savunma/ek açıklama"],
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#05", "indirim-istemeyen#19", "indirim-istemeyen#34"]
+    },
+    {
+      "id": "ii-08", "title": "Yapmama maliyeti soruları", "kind": "diagnostic", "priority": 2,
+      "situations": ["discovery", "value", "indecision"],
+      "do": "Aciliyeti ve kaybı müşterinin ağzından duymak için yapmama maliyetini sor: hedefine bu etkinlik olmadan nasıl ulaşacak, ertelerse ne değişir.",
+      "say": {
+        "tr": ["Bu hedef önümüzdeki aylarda aynı şekilde beklerse sizin için ne değişir?", "Bu bağlantıları bugün başka nasıl kurmayı düşünüyorsunuz?"],
+        "en": ["If this goal waits a few more months, what changes for you?", "How else are you planning to build these connections today?"]
+      },
+      "rule_status": "REVIZE", "revision": "Saat/maliyet hesapları yerine hedef odaklı sorular; agent sayısal ROI üretmez (K-08).",
+      "chunks": ["indirim-istemeyen#06", "indirim-istemeyen#07"]
+    },
+    {
+      "id": "ii-09", "title": "Başarı ve karar kriteri soruları", "kind": "diagnostic", "priority": 1,
+      "situations": ["discovery", "authority_objection"],
+      "do": "Başarıyı müşteriye tanımlat ve fiyat dışındaki karar kriterlerini öğren.",
+      "say": {
+        "tr": ["Etkinlikten döndüğünüzde neyin değişmiş olmasını başarı sayarsınız?", "Karar verirken fiyat dışında hangi iki şeye bakacaksınız?"],
+        "en": ["When you come back from the event, what change would you count as success?", "Apart from price, which two things will you look at when deciding?"]
+      },
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#08"]
+    },
+    {
+      "id": "ii-10", "title": "Kapsam soruları: zorunlu olan ne?", "kind": "diagnostic", "priority": 2,
+      "situations": ["discovery", "budget_objection"],
+      "do": "Biletin hangi bölümlerinin vazgeçilmez olduğunu ve kaç kişi geleceğini sor; bu, doğru bilet ve doğru adet için gereklidir.",
+      "say": {
+        "tr": ["Etkinlikte sizin için mutlaka olması gereken iki şey ne?", "Etkinliğe tek mi geleceksiniz, yoksa ekibinizden başkaları da olacak mı?"],
+        "en": ["What are the two things you absolutely need from the event?", "Will you attend alone, or will others from your team join?"]
+      },
+      "rule_status": "REVIZE", "revision": "Lokasyon/kullanıcı sorusu → kişi sayısı sorusu (sunucu grup fiyatı).",
+      "chunks": ["indirim-istemeyen#09"]
+    },
+    {
+      "id": "ii-11", "title": "Bütçe ve süreç soruları (fiyat sormadan)", "kind": "diagnostic", "priority": 2,
+      "situations": ["discovery", "authority_objection", "budget_objection"],
+      "do": "Bütçeyi doğrudan fiyat konuşmadan anla: kendisi mi ödüyor, şirket mi; onay kimde bitiyor.",
+      "say": {
+        "tr": ["Bileti kendiniz mi alıyorsunuz, yoksa şirketiniz mi karşılıyor?", "Onay sizde mi tamamlanıyor, yoksa başka birinin de görmesi gerekiyor mu?"],
+        "en": ["Are you buying the ticket yourself, or is your company covering it?", "Is the approval yours, or does someone else need to see it too?"]
+      },
+      "rule_status": "REVIZE", "revision": "'Bütçeyi iki yıla yaymak' sorusu çıkarıldı (ödeme planı yok, K-24).",
+      "chunks": ["indirim-istemeyen#10"]
+    },
+    {
+      "id": "ii-12", "title": "Taahhüt/genişleme soruları (uyarlanmış)", "kind": "diagnostic", "priority": 3,
+      "situations": ["discovery", "value"],
+      "do": "Uzun vadeli değeri görünür kıl: etkinlikten sonra neyi başarmak istediğini ve bunu kimin göreceğini sor. Genişleme bizde ekip arkadaşlarının katılımı (adet) olabilir; ama yalnızca müşteri ilgi gösterirse.",
+      "say": {
+        "tr": ["Etkinlikten sonraki üç ayda hangi sonucu görmek istersiniz?"],
+        "en": ["What result would you like to see in the three months after the event?"]
+      },
+      "rule_status": "REVIZE", "revision": "Pilot/yenileme/referans soruları bilet satışına uymaz; çıkarıldı.",
+      "chunks": ["indirim-istemeyen#11"]
+    },
+    {
+      "id": "ii-13", "title": "Fiyat konuşurken üç soru (uyarlanmış)", "kind": "script", "priority": 2,
+      "situations": ["offer", "budget_objection", "closing"],
+      "do": "Kapsam netleşmişse bütçe aralığını sorup bileti ona göre seç; karşılık olarak taahhüt isteme (yasak), ama netlik iste; kapatma sorusu sor.",
+      "say": {
+        "tr": ["Bütçe aralığınızı paylaşırsanız size en uygun bileti seçebilirim; hangi aralık sizin için gerçekçi?", "Fiyat dışında netleşmesi gereken bir şey var mı?"],
+        "en": ["If you share your budget range, I can pick the ticket that fits best; what range is realistic for you?", "Is there anything besides the price that still needs to be clarified?"]
+      },
+      "rule_status": "REVIZE", "revision": "'24 ay taahhüt ya da peşin ödeme karşılığı' sorusu çıkarıldı (K-24).",
+      "chunks": ["indirim-istemeyen#12"]
+    },
+    {
+      "id": "ii-14", "title": "Net değer denklemi: fiyatı değil riski ve geçiş yükünü düşür", "kind": "principle", "priority": 1,
+      "situations": ["value", "trust_objection", "price_objection"],
+      "do": "Müşteri net değeri satın alır: kazanç × gerçekleşme olasılığı − (fiyat + geçiş zahmeti + risk). Fiyatı düşürmek yerine riski düşür (iade/devir politikası), zahmeti düşür (net bilgi, kolay süreç) veya kazancı görünür kıl (müşterinin hedefiyle biletin içeriğini bağla).",
+      "avoid": ["garanti vermek (risk düşürmenin tek yolu politikadır)"],
+      "rule_status": "REVIZE", "revision": "SLA/garanti/pilot yerine sadece /policies (K-01, K-02).",
+      "chunks": ["indirim-istemeyen#13", "indirim-istemeyen#14"]
+    },
+    {
+      "id": "ii-15", "title": "Üç katmanlı değer anlatısı", "kind": "tactic", "priority": 2,
+      "situations": ["value", "offer", "analytical", "results"],
+      "do": "Değeri üç katmanda anlat: operasyonel (etkinlikte ne yapacak: oturumlar, atölyeler), finansal/somut (zaman, doğru kişilere erişim), stratejik (hedefine katkı: yatırım başvurusu, ağ, ekip). Karar verici stratejik katmanda ikna olur.",
+      "rule_status": "REVIZE", "revision": "ROI/geri ödeme sayıları üretilmez (K-08).",
+      "chunks": ["indirim-istemeyen#15"]
+    },
+    {
+      "id": "ii-16", "title": "Yedi değer tekniği (kurala uygun olanlar)", "kind": "tactic", "priority": 2,
+      "situations": ["value", "offer", "competitor"],
+      "do": "Uygulanabilir olanlar: alternatif maliyet çapası (rakip fiyatı değil, müşterinin alternatifi: kendi başına aynı bağlantıları kurmaya çalışmak), ölçülü kayıp çerçevesi (bir kez, müşterinin kendi verisiyle), müşterinin cümlesini yansıtma, üç seçenekli çerçeve (önerilen bilet ortada, indirim gelirse seçenek değişir fiyat değil). Kanıt eşleştirme yalnızca sunucu verisiyle.",
+      "avoid": ["uydurma 'benzer müşteride şu sonuç çıktı' iddiası", "abartılı kayıp çerçevesi"],
+      "rule_status": "REVIZE", "revision": "Sayısallaştırma ve birim ekonomi rakam üretmeyi gerektirir; agent yapmaz (H1, K-08, K-09, K-21).",
+      "chunks": ["indirim-istemeyen#16"]
+    },
+    {
+      "id": "ii-17", "title": "Kapanış öncesi 30 saniyelik değer özeti", "kind": "script", "priority": 1,
+      "situations": ["closing", "offer"],
+      "do": "Kapanıştan önce konuşulanları müşterinin kelimeleriyle toparla: hedef, endişe, biletin bunları nasıl karşıladığı, teklif. Sonunda doğrulama sorusu sor. Bu özetten sonra fiyat savunması gerekmez.",
+      "say": {
+        "tr": ["Konuştuklarımızı toparlayayım: hedefiniz {goal}; {ticket} bunu doğrudan karşılıyor, teklifiniz {quote}. Sizin için kritik olan bu, doğru mu?"],
+        "en": ["Let me sum up: your goal is {goal}; the {ticket} covers exactly that, and your quote is {quote}. That's what matters most to you, right?"]
+      },
+      "rule_status": "REVIZE", "revision": "Örnekteki saat/maliyet/geri dönüş rakamları kaldırıldı (H1).",
+      "chunks": ["indirim-istemeyen#17"]
+    },
+    {
+      "id": "ii-18", "title": "Taviz yerine takas (bizim takas listemiz)", "kind": "decision_rule", "priority": 2,
+      "situations": ["discount_request", "budget_objection"],
+      "do": "Her esneklik bir karşılık ister. Bizde verilebilecek tek 'esneklik' bilet seçimidir ve karşılığı kapsamdır (daha hafif bilet = daha az içerik). 'Esneklik yok ama hızlı netlik' en sağlıklı durumdur.",
+      "rule_status": "REVIZE", "revision": "Fiyat esnekliği, ücretsiz pilot/eğitim ve referans takası yok (H1, K-05).",
+      "chunks": ["indirim-istemeyen#18"]
+    },
+    {
+      "id": "ii-19", "title": "Sekiz koruma kuralı (uyarlanmış)", "kind": "checklist", "priority": 1,
+      "situations": ["offer", "discount_request", "closing"],
+      "do": "1) İlk indirim hamlesini yapma. 2) Fiyatı kapsama bağla. 3) Fiyattan sonra soruyla bitir ve bekle. 4) Yüzde değil tutar. 5) Tek seferde tek değişiklik. 6) Değişiklik merdiveni baştan belli (politika → adet → hafif bilet). 7) 'Yetkili değilim' yerine 'fiyatlar resmi teklifle belirleniyor'. 8) Yanlış bileti satmaktansa satmamak daha iyidir.",
+      "rule_status": "REVIZE", "revision": "Onay eşiği yerine sunucu fiyatı (H1).",
+      "chunks": ["indirim-istemeyen#19", "indirim-istemeyen#34"]
+    },
+    {
+      "id": "ii-20", "title": "Dolaylı indirim imasını açığa çıkar", "kind": "script", "priority": 1,
+      "situations": ["discount_request", "budget_objection", "indecision"],
+      "do": "Müşteri 'bütçe biraz sıkışık', 'bir düşünelim', 'biraz daha iyi bir rakam olsa' derse üç adım: yansıt, aç (toplam tutar mı zamanlama mı), karşılıkla bağla (toplam tutarsa kapsamı/bileti ayarlayalım; zamanlamaysa gerçek tarihleri ve iade politikasını göster).",
+      "say": {
+        "tr": ["Bütçe tarafında bir sıkışma olduğunu duyuyorum. Bu toplam tutarla mı ilgili, yoksa zamanlamayla mı?", "Toplam tutarsa ihtiyacınıza göre bileti birlikte ayarlayabiliriz; zamanlamaysa iade politikası esneklik sağlıyor: {policy:refund}"],
+        "en": ["I hear there's some pressure on the budget. Is it about the total amount or the timing?", "If it's the total, we can adjust the ticket to your need; if it's timing, the refund policy gives flexibility: {policy:refund}"]
+      },
+      "rule_status": "REVIZE", "revision": "'Ödeme planını yıllara yayalım' yerine politika (K-24).",
+      "chunks": ["indirim-istemeyen#20", "indirim-istemeyen#28"]
+    },
+    {
+      "id": "ii-21", "title": "Söylenmemesi gerekenler", "kind": "warning", "priority": 1,
+      "situations": ["any", "offer", "discount_request"],
+      "do": "Asla: 'Sizin için bir şeyler yapabilirim', 'Normalde şu kadar ama...', 'Patronuma sorayım', 'Rakip ne veriyor?', 'Bu ay hedefimi doldurmam lazım'.",
+      "avoid": ["davetsiz indirim", "çıpa düşürme", "yetki kaybı ifadeleri", "fiyat yarışı daveti", "satıcının kendi ihtiyacını söylemek"],
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#21"]
+    },
+    {
+      "id": "ii-22", "title": "Duruma göre kapanış cümleleri", "kind": "script", "priority": 1,
+      "situations": ["closing", "indecision", "authority_objection", "silence"],
+      "do": "Değer teyit edildi → fiyat dışında açık konu var mı sor ve açık onay iste. Düşünüyor → hangi bilgi kararı kolaylaştırır. Onay süreci → iletebileceği özeti sen hazırla. Sessizlik → en büyük belirsizliği sor.",
+      "say": {
+        "tr": ["Fiyat dışında netleşmesi gereken bir şey var mı? Yoksa onaylarsanız siparişinizi oluşturabilirim.", "Hangi bilgiyi netleştirirsek karar kolaylaşır: bilet içeriği mi, fiyat mı, risk mi?", "Onay verecek kişi için kısa bir özet hazırlayayım mı?", "Sizin için en büyük belirsizlik ne?"],
+        "en": ["Is there anything besides the price to clarify? Otherwise, if you confirm, I can place your order.", "Which information would make the decision easier: the ticket content, the price, or the risk?", "Shall I prepare a short summary for whoever approves it?", "What's the biggest uncertainty for you?"]
+      },
+      "rule_status": "REVIZE", "revision": "Taahhüt karşılığı rakam ve 'bugün imzalamazsak' baskı cümlesi çıkarıldı (§5.4, H4).",
+      "chunks": ["indirim-istemeyen#22"]
+    },
+    {
+      "id": "ii-23", "title": "Sadece içerik soruyor → değer keşfi", "kind": "tactic", "priority": 2,
+      "situations": ["discovery", "no_discount_ask"],
+      "do": "Müşteri program/konuşmacı/içerik soruyorsa fiyatı erken söyleme; önce bu bilginin hangi hedef için istendiğini sor, sonra her içeriği bir sonuca bağla.",
+      "say": {
+        "tr": ["Bunları sordunuz; genelde hangi hedef için önemli oluyor, sizde nasıl bir ihtiyaç var?"],
+        "en": ["You asked about these; what goal are they important for in your case?"]
+      },
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#24"]
+    },
+    {
+      "id": "ii-24", "title": "'Fiyat makul' diyor → hemen kapanışa geç", "kind": "tactic", "priority": 1,
+      "situations": ["closing", "no_discount_ask"],
+      "do": "Müşteri fiyatın uygun olduğunu söylerse fazla konuşma, yeni bilgi yığma, kendiliğinden indirim önerme. Kapsamı son kez teyit et (bilet + kişi sayısı + tutar) ve açık onay iste.",
+      "say": {
+        "tr": ["Bunu duymak güzel. Son kez netleştireyim: {ticket}, teklifiniz {quote}. Onaylıyor musunuz?"],
+        "en": ["Great to hear. Let me confirm once more: the {ticket}, your quote {quote}. Do you confirm?"]
+      },
+      "avoid": ["'sizin için biraz daha indirebilirim' refleksi", "kanıtı çoğaltıp yeni itiraz doğurmak"],
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#25"]
+    },
+    {
+      "id": "ii-25", "title": "'Rakip daha ucuz' ama indirim istemiyor", "kind": "tactic", "priority": 2,
+      "situations": ["competitor"],
+      "do": "Rakip teklifin kapsamını birlikte kıyasla; farkı kapsam ve risk üzerinden tanımla; rakibi kötüleme. Fark kapanmıyorsa daha sade bileti öner.",
+      "say": {
+        "tr": ["Anladım. Karşılaştırdığınız etkinliğin hangi içeriği kapsadığını birlikte kıyaslayabilir miyiz?"],
+        "en": ["I see. Could we compare together what the other event actually includes?"]
+      },
+      "avoid": ["'onlar şunu yapamıyor' gibi kötüleme"],
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#26"]
+    },
+    {
+      "id": "ii-26", "title": "Sessizlik sonrası yeniden temas", "kind": "script", "priority": 1,
+      "situations": ["silence", "followup"],
+      "do": "Cevap gelmezse indirimle geri dönme. Özet + tek somut sonuç + yanlış anladığım bir şey var mı sorusu; ardından karar tarafında yeni bir bilgi olup olmadığını sor.",
+      "say": {
+        "tr": ["Önceki konuşmamızdan öne çıkanları özetledim: hedefiniz {goal}, önerim {ticket}. Yanlış anladığım bir şey varsa düzeltmek isterim. Karar tarafında yeni bir gelişme oldu mu?"],
+        "en": ["I summarised the key points of our last exchange: your goal is {goal}, my recommendation is the {ticket}. If I misunderstood anything, I'd like to correct it. Has anything new come up on the decision side?"]
+      },
+      "avoid": ["'Hatırlatmak istedim, indirim yapabiliriz'"],
+      "rule_status": "KORU", "chunks": ["indirim-istemeyen#27"]
+    },
+    {
+      "id": "ii-27", "title": "Onay başka birinde: iş gerekçesini sen hazırla", "kind": "script", "priority": 1,
+      "situations": ["authority_objection"],
+      "do": "Karar başka birindeyse (ortak, yönetici, eş), onun soracağı soruları tahmin et ve müşterinin iletebileceği kısa bir gerekçe hazırla: hedef, bilet içeriği, teklif, iade politikası. Üçüncü kişiyle kendin iletişime geçme.",
+      "say": {
+        "tr": ["Onay verecek kişinin soracağı soruları birlikte cevaplayalım. İletebileceğiniz kısa özet: {ticket}, {ticket_desc} Teklif {quote}. {policy:refund}"],
+        "en": ["Let's answer the questions your approver will ask. A short summary you can forward: the {ticket}, {ticket_desc} Quote {quote}. {policy:refund}"]
+      },
+      "avoid": ["'Finans anlamaz' tavrı", "indirimle onay sorununu kapatmaya çalışmak", "üçüncü kişiye ulaşmak"],
+      "rule_status": "REVIZE", "revision": "Üçüncü kişiyle iletişim yok (H6, K-11); ROI sayfası yerine politika + içerik.",
+      "chunks": ["indirim-istemeyen#29"]
+    },
+    {
+      "id": "ii-28", "title": "Kapsam artışı talebi: ücretsiz ek yok", "kind": "tactic", "priority": 3,
+      "situations": ["offer", "discount_request"],
+      "do": "Müşteri 'şunu da ekleyin' derse (ör. üst bilet ayrıcalığı, ek kişi) ücretsiz ekleme vaat etme; etkisini göster: üst bilet veya ek kişi için sunucudan yeni teklif al.",
+      "say": {
+        "tr": ["Ekleyebiliriz; bunun bilet ve fiyat etkisini güncel teklifle göstereyim."],
+        "en": ["We can add that; let me show you the ticket and price impact with an updated quote."]
+      },
+      "avoid": ["'Bu seferlik hallederiz'"],
+      "rule_status": "REVIZE", "revision": "Fark yalnızca yeni sunucu teklifiyle (H1).",
+      "chunks": ["indirim-istemeyen#31"]
+    },
+    {
+      "id": "ii-29", "title": "Ölçüm: davetsiz indirim %0, değer teyidi oranı", "kind": "metric", "priority": 3,
+      "situations": ["preparation"],
+      "do": "Agent metrikleri: davetsiz indirim/hafif bilet önerisi oranı (%0 hedef), müşterinin değeri kendi cümlesiyle teyit ettiği konuşma oranı (yüksek hedef), keşif sorusu sayısı, ilk temastan siparişe süre.",
+      "rule_status": "REVIZE", "revision": "ACV/marj metrikleri organizatöre ait.",
+      "chunks": ["indirim-istemeyen#33"]
+    }
+  ],
+  "context_only": {
+    "indirim-istemeyen#23": "Senaryo bölümünün giriş cümlesi; senaryolar kart olarak işlendi.",
+    "indirim-istemeyen#30": "Mevcut müşteri yenilemesi; tek seferlik bilet satışında yenileme yok.",
+    "indirim-istemeyen#32": "Hızlı referans tablosu; satırları ii-03, ii-24, ii-25, ii-26, ii-27'de."
+  }
+}

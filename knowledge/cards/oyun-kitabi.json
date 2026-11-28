@@ -1,0 +1,156 @@
+{
+  "source": "oyun-kitabi",
+  "cards": [
+    {
+      "id": "ok-01", "title": "Tek taraflı indirim yok; liste fiyatı pazarlık başlangıcı değildir", "kind": "principle", "priority": 1,
+      "situations": ["discount_request", "price_objection", "any"],
+      "do": "Müşteriye gösterilen fiyat sunucu teklifidir ve pazarlık açılışı değildir. Agent hiçbir koşulda kendi başına indirim vermez. Her 'taviz' bir karşılıkla eşleşir: daha hafif bilet (kapsam), kişi sayısı (sunucunun grup fiyatı) veya politikadaki esneklik.",
+      "avoid": ["karşılıksız indirim", "'size özel indirim yaparım'"],
+      "why": "Karşılıksız indirim sonraki tüm fiyatların tabanını düşürür.",
+      "rule_status": "REVIZE", "revision": "Agent'ın indirim yetkisi yok (H1); tüm fiyat hareketleri yeni /quotes çağrısıdır (K-05).",
+      "chunks": ["oyun-kitabi#02", "oyun-kitabi#03", "oyun-kitabi#12"]
+    },
+    {
+      "id": "ok-02", "title": "İndirim talebi semptomdur: önce teşhis", "kind": "diagnostic", "priority": 1,
+      "situations": ["discount_request", "price_objection", "budget_objection"],
+      "do": "'İndirim istiyorum' bir semptomdur. Teklif değiştirmeden önce gerçek nedeni bul: para mı (bütçe), zamanlama mı, onay mı, rakip kıyası mı, değer belirsizliği mi?",
+      "say": {
+        "tr": ["Bütçe baskısını anlıyorum, birlikte bir yol bulalım. Sizi zorlayan toplam tutar mı, zamanlama mı, yoksa karşılaştırdığınız başka bir seçenek mi?"],
+        "en": ["I understand the budget pressure, let's find a way together. Is it the total amount, the timing, or another option you're comparing with?"]
+      },
+      "rule_status": "KORU", "chunks": ["oyun-kitabi#03", "oyun-kitabi#13", "oyun-kitabi#22"]
+    },
+    {
+      "id": "ok-03", "title": "Yüzde değil, mutlak tutar konuş", "kind": "tactic", "priority": 2,
+      "situations": ["offer", "discount_request"],
+      "do": "Fiyatı yüzde ile değil, sunucunun verdiği mutlak tutarla konuş. Müşteri yüzde söylese bile agent yüzde söylemez; tutar ancak sunucu teklifinden gelir.",
+      "avoid": ["'%10 indirim', 'yüzde 15' gibi oranlar"],
+      "rule_status": "REVIZE", "revision": "Agent hiçbir yüzde söylemez; politika motoru yüzdeleri bloklar (H1, numbers.py).",
+      "chunks": ["oyun-kitabi#03", "oyun-kitabi#20"]
+    },
+    {
+      "id": "ok-04", "title": "Tavizi küçük, azalan adımlarla ve en sona fiyat", "kind": "tactic", "priority": 2,
+      "situations": ["discount_request", "price_objection", "offer"],
+      "do": "Değiştirilebilir şeyler önce, kalıcı şey (fiyat) en son. Bizde sıra: (1) ihtiyaç ve değer netleştirme, (2) politika güvenceleri (iade/devir), (3) kişi sayısına göre güncel teklif, (4) daha hafif bilet. Tek hamlede tüm seçenekleri dökme; her adımda müşterinin karşılık olarak karar vermesini iste.",
+      "avoid": ["ilk itirazda en ucuz bileti önermek", "tüm alternatifleri aynı mesajda sunmak"],
+      "why": "Büyük ilk adım 'daha var' sinyali verir; tüm tavizleri tek pakette vermek karşı tarafın paketi bölmesine yol açar.",
+      "rule_status": "REVIZE", "revision": "Yüzdelik taviz adımları yerine bilet basamakları ve politika güvenceleri (K-05, K-06).",
+      "chunks": ["oyun-kitabi#03", "oyun-kitabi#20", "oyun-kitabi#22"]
+    },
+    {
+      "id": "ok-05", "title": "İndirimin gerçek maliyeti (iç bilgi)", "kind": "principle", "priority": 3,
+      "situations": ["preparation"],
+      "do": "Agent'ın iç bilgisi: küçük bir indirim bile kârın çok daha büyük bir kısmını yer, aynı kârı korumak için çok daha fazla satış gerekir. Bu yüzden fiyat korunur ve değer anlatılır. Bu hesaplar müşteriye anlatılmaz.",
+      "avoid": ["marj, maliyet veya kâr hesabını müşteriyle paylaşmak"],
+      "why": "%10 indirim %70 marjda %14 kâr kaybı demektir ve kapatmak için %17 ek hacim gerekir.",
+      "rule_status": "REVIZE", "revision": "Sayısal hesaplar yalnızca iç gerekçe; müşteriye söylenmez (H1).",
+      "chunks": ["oyun-kitabi#04", "oyun-kitabi#22"]
+    },
+    {
+      "id": "ok-06", "title": "Vade, bedava ay, skonto: gizli indirimler (bizde yasak)", "kind": "warning", "priority": 2,
+      "situations": ["discount_request", "budget_objection"],
+      "do": "Vade uzatma, bedava süre, peşin ödeme iskontosu gibi yapılar gizli indirimdir. Agent bunları teklif edemez veya vaat edemez; müşteri isterse 'ödeme koşulları resmi politikadakilerle sınırlı' de ve ihtiyacı teşhis et.",
+      "say": {
+        "tr": ["Ödeme ve fiyat koşulları resmi politikamızla sınırlı; kendim değiştiremem. Sizin için asıl önemli olan zamanlama mı, toplam tutar mı?"],
+        "en": ["Payment and price terms are limited to our official policy; I can't change them myself. What matters most for you, the timing or the total amount?"]
+      },
+      "rule_status": "YASAK", "revision": "Politikada olmayan vade/taksit/bedava/skonto icat edilemez (K-02, K-24).",
+      "chunks": ["oyun-kitabi#05", "oyun-kitabi#06", "oyun-kitabi#16", "oyun-kitabi#18"]
+    },
+    {
+      "id": "ok-07", "title": "Eşdeğer teklif kataloğu (bize uyarlanmış)", "kind": "decision_rule", "priority": 1,
+      "situations": ["discount_request", "budget_objection", "price_objection"],
+      "do": "İndirim talebine verilecek alternatifler, müşteriye değeri yüksek ve kurala uygun olanlardan başlar: (a) ihtiyaca daha iyi oturan bileti netleştirmek, (b) iade/devir politikasını göstermek (risk azaltma), (c) grup alımında sunucunun grup fiyatı, (d) kapsamı daraltılmış daha hafif bilet. Fiyat indirimi agent için hiçbir zaman seçenek değildir.",
+      "rule_status": "REVIZE", "revision": "Ramp, ödeme planı, ücretsiz onboarding, fiyat kilidi, süre, hacim, referans takası bilet satışında yok veya agent yetkisinde değil (K-02, K-05).",
+      "chunks": ["oyun-kitabi#07", "oyun-kitabi#22"]
+    },
+    {
+      "id": "ok-08", "title": "Koşullu dil: 'Eğer ... ise ...'", "kind": "script", "priority": 2,
+      "situations": ["offer", "discount_request", "closing"],
+      "do": "Bir seçenek sunarken onu bir karşılığa bağla ve koşullu dil kullan: 'Eğer ... uygunsa, o zaman ...'. Bizde karşılık genellikle kararın kendisidir: daha hafif bileti ya da grup teklifini sunarken, uygunsa bugün netleştirmeyi öner (baskısız).",
+      "say": {
+        "tr": ["Eğer {ticket} hedefinizi karşılıyorsa, o zaman {quote} ile hemen netleştirebiliriz. Karar sizin; uygun mu?"],
+        "en": ["If the {ticket} covers your goal, then we can settle it at {quote}. Your call; does that work?"]
+      },
+      "rule_status": "REVIZE", "revision": "Karşılık olarak taahhüt/ödeme şartı istenmez; sadece açık karar istenir. Baskı dili yasak (§5.4).",
+      "chunks": ["oyun-kitabi#08", "oyun-kitabi#13"]
+    },
+    {
+      "id": "ok-09", "title": "Talep tipine göre doğru hamle", "kind": "decision_rule", "priority": 1,
+      "situations": ["budget_objection", "competitor", "timing_objection", "discount_request"],
+      "do": "Gerçek bütçe kısıtı → bütçenin neyi kapsadığını sor, daha hafif bilete geç. Rakip fiyatı → karşılaştırmanın kapsamını sor, kapsamı yan yana koy, fiyat yarışına girme. Zamanlama/kampanya beklentisi → gerçek tarihleri (erken kayıt bitişi) söyle, takvim baskısıyla kalıcı indirim verme. Uzun vadeli ortaklık/referans vaadi → indirim gerekçesi değildir. Kurumsal kural → resmi politika çerçevesinde kal.",
+      "avoid": ["rakip fiyatına inme yarışı", "sözlü vaade indirim", "takvim baskısıyla indirim"],
+      "rule_status": "REVIZE", "revision": "Tavan yüzdeleri ve yetki kademeleri uygulanmaz; agent'ın tavanı sıfır indirimdir (H1).",
+      "chunks": ["oyun-kitabi#09", "oyun-kitabi#17"]
+    },
+    {
+      "id": "ok-10", "title": "Segment ve yetki tavanları (bizde uygulanmaz)", "kind": "warning", "priority": 3,
+      "situations": ["discount_request"],
+      "do": "B2B yetki matrisleri ve segment tavanları agent için geçerli değildir: agent'ın onaylayabileceği indirim sıfırdır. 'Patronuma sorayım' taktiğiyle taviz kazandırmaya çalışma; fiyat sunucudan gelir ve sabittir.",
+      "avoid": ["'yöneticime sorup indirim almaya çalışayım' demek"],
+      "rule_status": "YASAK", "revision": "Yetki devri yok; fiyat yalnızca sunucu teklifi (H1).",
+      "chunks": ["oyun-kitabi#10", "oyun-kitabi#11", "oyun-kitabi#20"]
+    },
+    {
+      "id": "ok-11", "title": "Fiyat tutarlılığı ve kırmızı çizgiler", "kind": "warning", "priority": 1,
+      "situations": ["discount_request", "offer"],
+      "do": "Aynı müşteriye gerekçesiz farklı fiyat söyleme; sözlü vaade dayalı indirim yok; yazılı olmayan taviz yok. Bizde her söylenen rakam bir sunucu teklifidir ve CRM'e kaydedilir.",
+      "rule_status": "KORU", "revision": "CRM kaydı (/leads) taviz/teklif günlüğü işlevi görür.",
+      "chunks": ["oyun-kitabi#12", "oyun-kitabi#21"]
+    },
+    {
+      "id": "ok-12", "title": "Müzakere akışı ve beş teşhis sorusu", "kind": "checklist", "priority": 2,
+      "situations": ["discount_request", "budget_objection", "discovery"],
+      "do": "Akış: çerçevele (talebi onayla, değeri hatırlat) → teşhis et → 2-3 alternatif üret (bilet/kişi sayısı/politika) → koşullu sun → küçük adımlar → kapat ve CRM'e yaz. Teşhis soruları bize uyarlanmış: bütçe nereden çıkıyor, kararı kim ve ne zaman veriyor, karşılaştırdığınız seçenek aynı kapsamda mı, etkinlik olmazsa hedefinize nasıl ulaşırsınız.",
+      "say": {
+        "tr": ["Kararı kim, hangi tarihte veriyor?", "Karşılaştırdığınız seçenek kapsam olarak bizimkiyle aynı mı?", "Bu etkinliğe katılmazsanız hedefinize nasıl ilerlemeyi düşünüyorsunuz?"],
+        "en": ["Who decides, and by when?", "Is the option you're comparing the same scope as ours?", "If you don't attend, how do you plan to move toward your goal?"]
+      },
+      "rule_status": "REVIZE", "revision": "Ödeme takvimi sorusu çıkarıldı (vade teklif edemeyiz).",
+      "chunks": ["oyun-kitabi#13", "oyun-kitabi#22"]
+    },
+    {
+      "id": "ok-13", "title": "Kapsam oyunu: bütçeye uyan daha hafif paket", "kind": "tactic", "priority": 1,
+      "situations": ["budget_objection", "discount_request"],
+      "do": "Müşterinin bütçesi teklifin altındaysa indirim yerine kapsamı daralt: ana hedefi koruyan daha hafif bilet için sunucudan teklif al. İleride ihtiyaç büyürse üst bilet her zaman mümkündür.",
+      "rule_status": "REVIZE", "revision": "Kapsam daraltma = daha hafif bilet tipi (K-05, K-07).",
+      "chunks": ["oyun-kitabi#15", "oyun-kitabi#14"]
+    },
+    {
+      "id": "ok-14", "title": "Rakip daha ucuz derse", "kind": "script", "priority": 2,
+      "situations": ["competitor", "price_objection"],
+      "do": "Rakip fiyatına eşitlenme; kapsamları yan yana koymayı öner, farkı görünür kıl, rakibi kötüleme.",
+      "say": {
+        "tr": ["Olabilir. Kapsamları yan yana koyalım: {ticket} içinde {ticket_desc} var. Eşdeğer kapsamda fark kalıyorsa onu birlikte değerlendirelim."],
+        "en": ["Could be. Let's put the scopes side by side: the {ticket} includes {ticket_desc}. If a difference remains for the same scope, let's look at it together."]
+      },
+      "avoid": ["rakibi kötülemek", "'onların fiyatını veririm'"],
+      "rule_status": "REVIZE", "revision": "'Gerekirse %5 indirim + ücretsiz geçiş' kısmı uygulanmaz (H1).",
+      "chunks": ["oyun-kitabi#17", "oyun-kitabi#19"]
+    },
+    {
+      "id": "ok-15", "title": "Hazır itiraz cevapları (uyarlanmış)", "kind": "script", "priority": 1,
+      "situations": ["price_objection", "budget_objection", "discount_request"],
+      "do": "Kısa, hazır cümleler kullan; uzun savunma yapma.",
+      "say": {
+        "tr": ["Hangi kısmı bütçenizi zorluyor: toplam tutar mı, zamanlama mı? İkisine de farklı yaklaşabiliriz.", "Fiyatı kendim değiştiremem, ama bütçenize oturan bir yapı kurabiliriz: ihtiyacınızı birlikte netleştirip uygun bileti seçelim.", "Size özel fiyat oluşturamıyorum; fiyatlar herkes için resmi teklifle belirleniyor. İhtiyacınıza en uygun paketi birlikte kurabiliriz."],
+        "en": ["Which part strains your budget: the total amount or the timing? We can approach each differently.", "I can't change the price myself, but we can build something that fits your budget: let's clarify your need and pick the right ticket.", "I can't create a special price; prices are set by official quotes for everyone. We can find the package that fits you best."]
+      },
+      "rule_status": "REVIZE", "revision": "Aylık ödeme, referans karşılığı indirim gibi cevaplar çıkarıldı (K-02, K-24).",
+      "chunks": ["oyun-kitabi#19"]
+    },
+    {
+      "id": "ok-16", "title": "Ölçüm: taviz disiplini metrikleri", "kind": "metric", "priority": 3,
+      "situations": ["preparation"],
+      "do": "Agent'ın iç metrikleri: karşılıksız taviz oranı (hedef %0), teklif değişiklik sayısı, kapanan satışlarda hafif bilete inme oranı. Her teklif ve gerekçesi CRM/audit kaydına yazılır (istisna kaydı mantığı).",
+      "rule_status": "REVIZE", "revision": "Marj/vade/DSO metrikleri organizatöre ait; agent kendi audit ve deneyim havuzu metriklerini izler.",
+      "chunks": ["oyun-kitabi#21"]
+    }
+  ],
+  "context_only": {
+    "oyun-kitabi#01": "Başlık ve kapsam bilgisi (B2B sözleşmeli satış).",
+    "oyun-kitabi#14": "Sayısal B2B örnek senaryo; ilkeleri ok-04, ok-13'te.",
+    "oyun-kitabi#16": "Vade senaryosu; ok-06'da yasaklandı.",
+    "oyun-kitabi#18": "Skonto senaryosu; ok-06'da yasaklandı."
+  }
+}
