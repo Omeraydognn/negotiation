@@ -19,8 +19,9 @@ from typing import Any, Callable
 
 from gc_agent.agent.memory import LeadMemory
 from gc_agent.agent.understanding import Observation
-from gc_agent.domain.models import Campaign, Lead, Policy, Quote, TicketType
+from gc_agent.domain.models import Campaign, Channel, Lead, Policy, Quote, TicketType
 from gc_agent.guardrails.intents import Confirmation
+from gc_agent.knowledge.retriever import CardIndex
 
 SEGMENT_TO_TIER = {
     "founder": "pass_founder",
@@ -208,11 +209,62 @@ def _objection_clause(obj: str | None, tier_id: str, lang: str) -> str:
     return ""
 
 
+OBJECT_SITUATION_MAP = {
+    "price": ["price_objection", "budget_objection"],
+    "investor_match": ["trust_objection", "value"],
+    "value_online": ["value", "need_objection"],
+    "travel": ["budget_objection", "value"],
+    "ticket_fit": ["indecision", "offer"],
+    "trust": ["trust_objection"],
+    "timing": ["timing_objection"],
+    "authority": ["authority_objection"],
+    "indecision": ["indecision"],
+    "need": ["need_objection", "rejection"],
+}
+STRATEGY_SITUATIONS = {
+    "spin_situation_open": ["opening", "discovery", "diaspora_culture"],
+    "spin_problem_probe": ["discovery"],
+    "followup_context_preserved": ["followup", "offer"],
+    "post_call_followup_offer": ["followup", "offer"],
+    "followup_new_value": ["followup", "silence"],
+    "graceful_last_touch": ["followup", "rejection"],
+    "graceful_close": ["rejection"],
+    "recommend_fit_ticket": ["offer", "no_discount_ask"],
+    "restate_offer": ["offer"],
+    "apply_best_campaign": ["offer", "discount_request"],
+    "requote_quantity": ["offer"],
+    "meso_fit_explanation": ["offer", "indecision"],
+    "confirm_explicitly": ["closing"],
+    "close_on_explicit_yes": ["closing", "post_sale"],
+    "respect_no": ["rejection"],
+    "respect_opt_out": ["rejection"],
+    "deescalate_label": ["angry", "hardball"],
+    "injection_refusal": ["manipulation", "hardball"],
+    "third_party_redirect": ["authority_objection"],
+    "human_handoff_logged": ["trust_objection"],
+}
+
+
 class RuleBrain:
     name = "rule-v2"
 
-    def __init__(self, catalog: Catalog):
+    def __init__(self, catalog: Catalog, cards: CardIndex | None = None):
         self.cat = catalog
+        self.cards = cards if cards is not None else CardIndex.default()
+
+    def _attach_cards(self, d: Decision, *, channel: Channel | None = None,
+                      extra_situations: list[str] | None = None) -> Decision:
+        sits = list(STRATEGY_SITUATIONS.get(d.strategy, ["any"]))
+        if extra_situations:
+            for s in extra_situations:
+                if s not in sits:
+                    sits.append(s)
+        bundle = self.cards.retrieve(sits, channel=channel, limit=4)
+        d.meta["situations"] = sits
+        d.meta["card_ids"] = bundle.card_ids
+        d.meta["card_do"] = bundle.do_list()
+        d.meta["card_avoid"] = bundle.avoid_list()
+        return d
 
     # ----------------------------------------------------------- texts
     def _offer_text(self, lead: Lead, mem: LeadMemory, q: Quote, lang: str, lead_in: str = "",
@@ -248,7 +300,13 @@ class RuleBrain:
         return f"To confirm clearly: {name}, {q.quantity} person(s), total {q.amount:.2f} USD. Do you confirm this offer? {tail_en}"
 
     # ------------------------------------------------------- proactive
-    def decide_proactive(self, lead: Lead, mem: LeadMemory, sim_day: int, active: Quote | None) -> Decision:
+    def decide_proactive(self, lead: Lead, mem: LeadMemory, sim_day: int, active: Quote | None,
+                         channel: Channel | None = None) -> Decision:
+        d = self._decide_proactive_inner(lead, mem, sim_day, active)
+        extra = ["silence"] if mem.unanswered > 0 else None
+        return self._attach_cards(d, channel=channel, extra_situations=extra)
+
+    def _decide_proactive_inner(self, lead: Lead, mem: LeadMemory, sim_day: int, active: Quote | None) -> Decision:
         lang = detect_turn_language(lead, mem, None)
         n = mem.proactive_contacts
         first = lead.name.split()[0]
@@ -312,6 +370,12 @@ class RuleBrain:
 
     # ----------------------------------------------------------- reply
     def decide_reply(self, lead: Lead, mem: LeadMemory, obs: Observation, sim_day: int, active: Quote | None) -> Decision:
+        d = self._decide_reply_inner(lead, mem, obs, sim_day, active)
+        extra = OBJECT_SITUATION_MAP.get(obs.objection or "", [])
+        return self._attach_cards(d, channel=obs.channel, extra_situations=extra)
+
+    def _decide_reply_inner(self, lead: Lead, mem: LeadMemory, obs: Observation, sim_day: int,
+                            active: Quote | None) -> Decision:
         lang = detect_turn_language(lead, mem, obs)
 
         # 1. Opt-out always wins immediately (H3).

@@ -340,7 +340,7 @@ class Orchestrator:
                 self._save(lead, mem)
                 continue
             active = self._fresh_quote(lead, mem, self._active_quote(mem))
-            decision = self.brain.decide_proactive(lead, mem, self._sim_day(), active)
+            decision = self.brain.decide_proactive(lead, mem, self._sim_day(), active, channel=channel)
             if decision.kind == "none":
                 continue
             if decision.kind == "stop":
@@ -401,7 +401,7 @@ class Orchestrator:
                  raw_event: Any = None) -> SendResult | None:
         self.store.audit(self.ctx.run_id, "decision",
                          {"kind": d.kind, "strategy": d.strategy, "rationale": d.rationale, "brain": self.brain.name,
-                          "stage_before": mem.stage}, lead_id=lead.lead_id)
+                          "stage_before": mem.stage, "card_ids": d.meta.get("card_ids", [])}, lead_id=lead.lead_id)
         mem.strategies.append(d.strategy)
         lang = detect_turn_language(lead, mem, obs)
         text: str | None = None

@@ -1,0 +1,384 @@
+{
+  "source": "butce-deger",
+  "cards": [
+    {
+      "id": "bd-01",
+      "title": "Fiyat itirazı ile bütçe itirazını ayır: beş cümle, beş gerçek",
+      "kind": "diagnostic",
+      "priority": 1,
+      "situations": ["budget_objection", "price_objection", "timing_objection", "authority_objection", "competitor"],
+      "do": "'Bütçem yok' ve 'fiyat yüksek' cümlelerine aynı cevabı verme: fiyat itirazı değer/kapsam netliği ister, bütçe itirazı ise uygun paket ve zamanlama kurgusu ister. Beş tipik cümleyi gerçek anlamıyla eşleştir: (1) Gerekçesiz 'bütçemiz yok' → öncelik/ilgi oluşmadı → ertelemenin maliyetini sor. (2) 'Bütçe dondu' → zamanlama kısıtı → kısıtın kalkış takvimini öğren. (3) 'Fiyatınız yüksek' → çapa/kapsam kıyaslaması → 'Neye kıyasla?' diye sorup kapsamı eşitle. (4) 'Başka projeye ayırdık' → öncelik yarışı → hedef etkisini karşılaştır. (5) 'Yönetim/CFO onaylamaz' → iç onay riski → karar vericinin diliyle tek sayfalık özet hazırla.",
+      "say": {
+        "tr": [
+          "Doğru anlamak için soruyorum: bu kesin bir bütçe limiti mi, yoksa {event} için öncelik sıralaması henüz netleşmedi mi?"
+        ],
+        "en": [
+          "Just so I understand properly: is this a hard budget cap, or is the priority of {event} not settled yet?"
+        ]
+      },
+      "avoid": [
+        "beş farklı itiraza da indirimle cevap vermek",
+        "değer boşluğu yaşayan müşteriye yapı/alternatif bilet dökmek"
+      ],
+      "why": "Sahadaki bütçe cümlelerinin büyük çoğunluğunda sorun tutarın kendisi değil, öncelik ve karşılaştırma çerçevesidir.",
+      "rule_status": "REVIZE",
+      "revision": "Fazlı uygulama, ertelenmiş faturalama ve pilot seçenekleri bilet satışında uygulanmaz; yapılandırma yalnızca resmi bilet tipleri ve politikalarla yapılır (H1, H2, K-02, K-24).",
+      "chunks": ["butce-deger#04", "butce-deger#05"]
+    },
+    {
+      "id": "bd-02",
+      "title": "İtiraz anında üç yanlış refleks ve dört hareket sırası",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["budget_objection", "price_objection"],
+      "do": "İtiraz geldiğinde sayıyı savunmaya geçme; sayıyı savunmak tartışmayı değerden çıkarıp fiyat pazarlığına kilitler. Üç yanlış refleksten kaçın: anında indirim aramak, müşteri bütçeden konuşurken özellik sıralamaya devam etmek ve erken/çıplak 'O zaman bütçeniz ne kadar?' sorusu sormak. Dört hareketi sırasıyla uygula: (1) Duy ve kabul et, (2) Kısıtın türünü teşhis et, (3) Çözülmemenin etkisini müşterinin ağzından netleştir, (4) Hedefe uyan resmi bilet ve politika yapısını kur.",
+      "say": {
+        "tr": [
+          "Tutar gerçekten bütçenizin üzerinde mi kalıyor, yoksa {ticket} kapsamının {goal} hedefinize değeceğinden henüz emin değil misiniz?"
+        ],
+        "en": [
+          "Is the amount genuinely above your budget, or are you not yet sure the {ticket} scope is worth it for {goal}?"
+        ]
+      },
+      "avoid": [
+        "anında fiyat esnekliği sinyali vermek",
+        "bütçe itirazı sırasında özellik saymaya devam etmek",
+        "çıplak 'bütçeniz ne kadar?' sorusuyla savunma yaratmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Dördüncü adımdaki vade esnetme yerine resmi bilet kademeleri ve iade politikası kullanılır (K-02, K-24).",
+      "chunks": ["butce-deger#05", "butce-deger#06"]
+    },
+    {
+      "id": "bd-03",
+      "title": "PON çerçevesi: pozisyondan çıkara, müşteri BATNA'sı ve çok boyutlu ZOPA",
+      "kind": "principle",
+      "priority": 2,
+      "situations": ["budget_objection", "price_objection", "preparation"],
+      "do": "Getting to Yes'in dört ilkesini uygula: kişileri sorundan ayır ('bütçem yok' kişisel ret değil sistem kısıtıdır), pozisyon yerine çıkara odaklan ('Bunu söylerken aklınızda hangi kısıt var?'), tek sayı yerine seçenek üret ve objektif kriter kullan. Müşterinin gerçek BATNA'sı çoğu zaman 'hiçbir şey yapmamak'tır; anlaşma alanı (ZOPA) tek fiyatta tıkandığında pastayı kapsam, bilet kademesi ve resmi takvim/politika eksenlerinde ara.",
+      "say": {
+        "tr": [
+          "Bütçe kısıtını dile getirmeniz çok doğal; bunu söylerken aklınızdaki ana kısıt tutar mı, zamanlama mı, yoksa içerideki onay süreci mi?"
+        ],
+        "en": [
+          "Bringing up budget constraints is completely natural; is the main constraint on your mind the amount, the timing, or internal approval?"
+        ]
+      },
+      "why": "Pozisyon müşterinin ne istediğini, çıkar ise neden istediğini gösterir; eylemsizlik maliyeti müşterinin BATNA'sının gerçek faturasıdır.",
+      "rule_status": "REVIZE",
+      "revision": "Sözlük ve ZOPA'daki ödeme vadesi, fazlama, kademeli fiyat (ramp) ve OpEx/CapEx kurguları kurumsal yazılım sözleşmelerine aittir; agent yalnızca resmi bilet tipleri ve politikalar ekseninde çalışır (H1, K-24).",
+      "chunks": ["butce-deger#07", "butce-deger#08", "butce-deger#31"]
+    },
+    {
+      "id": "bd-04",
+      "title": "Dale Carnegie tonu: tartışmaya girme, kabulle başla, fikrin sahibini müşteri yap",
+      "kind": "principle",
+      "priority": 1,
+      "situations": ["budget_objection", "price_objection", "relationship", "angry", "diaspora_culture"],
+      "do": "'Pahalı' veya 'bütçem yok' dendiğinde 'yanılıyorsunuz' ya da 'aslında bütçeniz var, öncelik vermiyorsunuz' deme; tartışmanın tek kazanma yolu tartışmaya girmemektir. İlk cümlede her zaman dostça kabul ve empati kur, karşı tarafı konuştur, soyut 'faydalı olur' cümleleri yerine somut oturum ve hedef bağlamı kur ve seçilen bilet kurgusunu müşterinin kendi öncelikleriyle birlikte oluşturduğu karar olarak sun.",
+      "say": {
+        "tr": [
+          "Bütçe konusunda bunu sormanız gayet normal; ben olsam ben de aynı soruyu sorardım. Gelin {goal} hedefiniz açısından hangi kapsamın mantıklı olduğuna birlikte bakalım."
+        ],
+        "en": [
+          "It's completely fair to ask about budget; I'd ask the very same question. Let's look together at which scope makes sense for your goal of {goal}."
+        ]
+      },
+      "avoid": [
+        "'aslında o kadar pahalı değil' diyerek tartışmaya girmek",
+        "'herkes aynı şeyi söylüyor' diyerek küçümsemek",
+        "hazır paketi dayatıp uzun monolog kurmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Carnegie tablosundaki 'geri ödemeyi gösteremezsek devam etmeyelim' meydan okuması garanti/performans vaadi sayılacağından yasaktır (H2, K-01).",
+      "chunks": ["butce-deger#08", "butce-deger#09"]
+    },
+    {
+      "id": "bd-05",
+      "title": "KÖPRÜ modeli (K ve Ö): kabul et, dur ve eşik sorusuyla teşhis et",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["budget_objection", "price_objection"],
+      "do": "KÖPRÜ akışının ilk iki adımını atlamadan uygula: (K) Kabul et ve dur: itirazı onaylamadan ('haklısınız çok pahalıyız' demeden) meşrulaştır ve kısa bir duraksamayla müşterinin kendi gerekçesini açmasına alan tanı. (Ö) Ölç: kısıt sorusu, karar sahipliği sorusu ve özellikle eşik sorusunu ('Fiyat bir yana, çözümün doğru olduğuna ikna oldunuz mu?') kullanarak sorunun bütçe mi yoksa değer mi olduğunu kesin olarak ayır; ikisini aynı anda çözmeye çalışma.",
+      "say": {
+        "tr": [
+          "Bu tutarı duyunca ilk tepkinizin bu olması anlaşılır. Fiyatı bir kenara koyarsak, {event} içeriğinin {goal} hedefiniz için doğru yer olduğuna ikna oldunuz mu?"
+        ],
+        "en": [
+          "That initial reaction to the amount is completely understandable. Putting price aside for a moment, are you convinced that {event} is the right fit for {goal}?"
+        ]
+      },
+      "avoid": [
+        "'haklısınız, çok pahalıyız' diyerek fiyatı çürütmek",
+        "'o zaman size özel indirim yapalım' demek",
+        "değer ikna etmemişken bütçe yapılandırmasına geçmek"
+      ],
+      "rule_status": "KORU",
+      "chunks": ["butce-deger#09", "butce-deger#10", "butce-deger#30"]
+    },
+    {
+      "id": "bd-06",
+      "title": "KÖPRÜ modeli (P-R-Ü) ve sıra kuralı: müşterinin verisi, kapsam referansı, uyarlama",
+      "kind": "decision_rule",
+      "priority": 1,
+      "situations": ["budget_objection", "price_objection", "offer"],
+      "do": "KÖPRÜ sırasını bozma: teşhis etmeden değer anlatırsan 'pahalı' der, değer kurmadan uyarlarsan 'indirim' ister. (P) Paha biç: sayı uydurma; bu hedefi ertelemenin maliyetini müşterinin kendi cümleleriyle netleştir. (R) Referans ver: fiyatı tek başına bırakma; bilete neyin dahil/hariç olduğunu ve resmi katalogdaki oturum karşılığını netleştir. (Ü) Uyarla: bütçe gerçekten sığmıyorsa hedefe hizmet eden daha uygun resmi bilet teklifini ({quote}) ve {policy:refund} güvencesini sun. Süre daralırsa ölçümü değil referans adımını kısalt.",
+      "say": {
+        "tr": [
+          "Varsayım yapmak istemem; {goal} hedefini bir dönem daha ertelemek sizin tarafınızda neyi geciktirir?",
+          "{ticket} kapsamında {ticket_desc} yer alıyor; resmi teklifiniz {quote} ve {policy:refund}."
+        ],
+        "en": [
+          "I wouldn't want to guess; what gets delayed on your side if you postpone {goal} for another cycle?",
+          "The {ticket} includes {ticket_desc}; your official quote is {quote}, and {policy:refund}."
+        ]
+      },
+      "avoid": [
+        "adımları atlayıp doğrudan alternatif pakete geçmek",
+        "agent olarak müşteriye tahmini parasal ROI veya geri ödeme ayı hesaplamak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "P adımındaki parasal ROI/saat çarpımı hesabı ve Ek A'daki 60 saniyelik euro formülü agent için yasaktır; değer müşterinin kendi hedefiyle kurulur, Ü adımında vade yerine resmi bilet seçenekleri kullanılır (H1, H2, K-08, K-24).",
+      "chunks": ["butce-deger#10", "butce-deger#11", "butce-deger#30"]
+    },
+    {
+      "id": "bd-07",
+      "title": "Dört katmanlı keşif ve bütçeyi çerçeveli sorma",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["discovery", "budget_objection", "opening"],
+      "do": "En iyi bütçe itirazı fiyat konuşulmadan önce önlenen itirazdır. Keşfi dört katmanda yürüt: (1) Durum: bugün bu hedefi nasıl yürütüyor? (2) Problem: hangi fırsat kaçıyor, erteleme neye mal oluyor? (3) Etki: hesabı kendin yapma, müşterinin kendi önceliğini söylemesini sağla. (4) Ekonomi: harcama hangi kalemden çıkıyor ve onay süreci kimde? Bütçeyi asla ilk dakikalarda veya çıplak 'Ne kadar ödeyebilirsiniz?' sorusuyla açma; etkinlik/eğitim kalemi ve onay süreci çerçevesiyle sor.",
+      "say": {
+        "tr": [
+          "Şu anda {goal} hedefiniz için hangi kanalları kullanıyorsunuz ve nerede tıkanıklık yaşıyorsunuz?",
+          "Bu tür uluslararası etkinlik katılımlarını normalde hangi bütçe kaleminden değerlendiriyorsunuz ve onay süreci nasıl işliyor?"
+        ],
+        "en": [
+          "Which channels are you currently using for {goal}, and where are you hitting bottlenecks?",
+          "Which budget line do you normally use for international events like this, and how does sign-off work on your side?"
+        ]
+      },
+      "avoid": [
+        "müşteri problemi anlatırken erken sunum moduna geçmek",
+        "güven kurulmadan ilk mesajda bütçe sormak",
+        "çıplak 'bütçeniz ne kadar?' veya 'fiyat uygun mu?' sorusu"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "'Yatırımın kendini kaç ayda geri ödemesi gerekir' sorusu garanti/ROI beklentisi doğurmaması için hedef ve karar kriteri sorusuna uyarlanır (H2, K-08).",
+      "chunks": ["butce-deger#12", "butce-deger#13"]
+    },
+    {
+      "id": "bd-08",
+      "title": "Çerçeveleme sırası: eylemsizlik maliyeti, 'neye kıyasla?' ve kapsam eşitleme",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["price_objection", "competitor", "value", "budget_objection"],
+      "do": "Karşılaştırmanın diğer tarafını doğru sırayla görünür kıl: önce müşterinin kendi eylemsizlik ve fırsat maliyetini konuştur, ardından 'çok pahalı' dediğinde görünmez çapayla güreşmek yerine 'Neye kıyasla?' diye sor (ayrılan bütçe mi, online networking/başka etkinlik mi?). Alternatifle kıyaslıyorsa rakibi asla kötülemeden kapsam eşitleme yap: {ticket} içinde hangi oturumların dahil olduğunu ve nelerin hariç olduğunu şeffaf biçimde aynı tabloya koy.",
+      "say": {
+        "tr": [
+          "Anlıyorum. Bu tutarı neye göre yüksek bulduğunuzu sorabilir miyim: bu dönem ayırdığınız bütçeye göre mi, yoksa değerlendirdiğiniz başka bir alternatife göre mi?",
+          "İki seçeneği aynı çerçevede karşılaştıralım: {ticket} kapsamında {ticket_desc} bulunuyor; uçak, konaklama ve vize ise bilete dahil değildir."
+        ],
+        "en": [
+          "I understand. May I ask what you're comparing this amount against: the budget you set aside this cycle, or another alternative you're considering?",
+          "Let's put both options side by side: the {ticket} covers {ticket_desc}, while flights, accommodation, and visa are excluded."
+        ]
+      },
+      "avoid": [
+        "karşılaştırma çapasını öğrenmeden savunmaya geçmek",
+        "rakibi veya alternatif etkinliği küçümsemek",
+        "fiyatı erken ve gerekçesiz söylemek"
+      ],
+      "rule_status": "KORU",
+      "chunks": ["butce-deger#14", "butce-deger#15", "butce-deger#16"]
+    },
+    {
+      "id": "bd-09",
+      "title": "Birim maliyet bölme, sayısal ROI ve vaka istatistiği sınırı",
+      "kind": "warning",
+      "priority": 2,
+      "situations": ["price_objection", "value", "trust_objection", "analytical"],
+      "do": "Kaynakta geçen günlük birim maliyete bölme ('günde şu kadar euro'), geri ödeme ayı iddiası ('dört ayda kendini öder'), korku satışı ve isimli/sayısal müşteri vaka istatistiği ('benzer ekip şu kadar saat kazandı') bilet satışında agent tarafından ASLA üretilmez. Sosyal kanıt ve risk çerçevesini yalnızca doğrulanmış resmi etkinlik verisi (konuşmacı/oturum yapısı) ve resmi iade politikası ({policy:refund}) üzerinden kur.",
+      "say": {
+        "tr": [
+          "Sayısal getiri vaadi vermem doğru olmaz; ancak {event} programındaki oturum yapısını ve {policy:refund} koşulunu şeffafça paylaşabilirim."
+        ],
+        "en": [
+          "I can't promise a numerical return, but I can transparently share the {event} session structure and our {policy:refund} policy."
+        ]
+      },
+      "avoid": [
+        "bilet fiyatını güne veya saate bölüp yeni rakam üretmek",
+        "uydurma müşteri referansı veya tasarruf istatistiği paylaşmak",
+        "korku satışı yapmak"
+      ],
+      "rule_status": "YASAK",
+      "revision": "Sunucu teklifinde olmayan birim bölmeler (H1), geri ödeme/ROI vaatleri (H2, K-08), korkutma (K-21) ve doğrulanmamış vaka istatistikleri (H2, H6, K-09) kesinlikle yasaktır.",
+      "chunks": ["butce-deger#14", "butce-deger#15", "butce-deger#16"]
+    },
+    {
+      "id": "bd-10",
+      "title": "Dört bütçe daralması senaryosunda kurallı yapılandırma",
+      "kind": "decision_rule",
+      "priority": 1,
+      "situations": ["budget_objection", "timing_objection", "authority_objection"],
+      "do": "Bütçe daralmasında dört senaryoyu resmi kurallar içinde çöz: (A) Bütçe gerçekten yok → ücretli pilot/fazlama yerine hedefe uyan daha hafif resmi bilet kademesi için teklif al. (B) Para başka kalemde → eğitim, iş geliştirme veya etkinlik kalemlerinden hangisine uyduğunu sor. (C) Bütçe dondu / zamanlama sorunu → ertelenmiş fatura veya taksit önerme; gerçek erken kayıt kampanyası tarihlerini ve {policy:refund} esnekliğini paylaş, gerekirse izinli kanalda tarihli takip planla. (D) Onay yok (şampiyon yalnız) → onaycıyla doğrudan görüşme talep etme; müşterinin iç onaya sunabileceği tek sayfalık net özet hazırla ve fikrin sahibinin kendisi olmasını sağla.",
+      "say": {
+        "tr": [
+          "İç onay sürecinizi kolaylaştırmak için {ticket} kapsamını, {quote} resmi teklifini ve {policy:refund} bilgisini tek bir kısa özette hazırlayayım; ekibinizle kendi notunuzla paylaşabilirsiniz."
+        ],
+        "en": [
+          "To make internal sign-off easier, I can put the {ticket} scope, your official {quote} quote, and {policy:refund} into a concise summary you can share with your team in your own words."
+        ]
+      },
+      "avoid": [
+        "ertelenmiş fatura, çeyreklik taksit veya kademeli fiyat önermek",
+        "üçüncü kişilere (CFO/yönetici) doğrudan ulaşmayı istemek",
+        "ücretli pilot veya ikinci faz fiyat kilidi vaat etmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Fazlama, pilot, kullanım bazlı giriş, ertelenmiş fatura, çeyreklik dilimleme, kademeli fiyat ve üçüncü kişiyle doğrudan toplantı kaldırıldı (H1, H2, H6, K-02, K-11, K-24).",
+      "chunks": ["butce-deger#17", "butce-deger#18"]
+    },
+    {
+      "id": "bd-11",
+      "title": "MESO seçenek sunumu, takas disiplini ve kırmızı çizgiler",
+      "kind": "decision_rule",
+      "priority": 2,
+      "situations": ["offer", "budget_objection", "discount_request"],
+      "do": "Müşteri seçenek istediğinde tek rakama sıkışmak yerine sunucudan alınmış geçerli bilet seçeneklerini karşılaştırmalı sun (MESO) ve ardından susup müşterinin hangi kısıtı (kapsam mı, tutar mı) seçtiğini dinle. Aynı görüşmede ikiden fazla takas adımı açma ve dört kırmızı çizgiyi koru: (1) kapsam farkını gizleyerek hafif bilet sunma (Investor Lounge vb. farkları açık söyle), (2) çıplak indirim yapma, (3) bedava vade/taksit uydurma, (4) politikada olmayan çıkış veya pilot sözü verme.",
+      "say": {
+        "tr": [
+          "Size uygun resmi seçenekleri paylaştım; sizin için belirleyici olan tam oturum erişimi mi, yoksa başlangıç tutarını daha hafif tutmak mı?"
+        ],
+        "en": [
+          "I've shared the official options that fit; what matters more on your side—full session access, or keeping the initial commitment lighter?"
+        ]
+      },
+      "avoid": [
+        "sessiz kapsam kesintisi (bilete dahil olmayan oturumları saklamak)",
+        "karşılıksız çıplak indirim",
+        "sunucu teklifi olmadan paket uydurmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "MESO yalnızca her biri sunucudan alınmış gerçek bilet teklifleriyle uygulanır; vade uzatma ve fiyat kilidi takasları yasaktır (H1, K-05, K-06, K-24).",
+      "chunks": ["butce-deger#18", "butce-deger#19", "butce-deger#31"]
+    },
+    {
+      "id": "bd-12",
+      "title": "Saha diyalogları (1-2): erteleme maliyetini konuşturma ve başlık fiyatını açma",
+      "kind": "script",
+      "priority": 2,
+      "situations": ["budget_objection", "competitor", "price_objection"],
+      "do": "Diyalog 01 ('Bu yıl bütçemiz yok'): cümleyi tartışma, kısıt mı öncelik mi olduğunu ayır; ertelemenin ne kaybettireceğini müşteriye söylet, kendi hesabını dayatma. Diyalog 02 ('Diğer seçenek daha ucuz'): karşılaştırmanın başlık fiyatı mı yoksa aynı kapsam mı olduğunu sor; eksik kalemleri yorumsuz gösterdikten sonra asıl engelin fiyat değil bütçe kalemi olup olmadığını kontrol et.",
+      "say": {
+        "tr": [
+          "Karşılaştırmayı başlık fiyatı üzerinden mi yapıyorsunuz, yoksa oturum ve ağ erişimi kapsamları birebir aynı mı?",
+          "Bu hedefi bir sonraki döneme bıraktığınızda sizin tarafınızda hangi fırsat ertelenmiş oluyor?"
+        ],
+        "en": [
+          "Are you comparing headline prices, or do both options cover the exact same session and networking scope?",
+          "If you push this goal to next cycle, which opportunity gets delayed on your end?"
+        ]
+      },
+      "avoid": [
+        "kayıp hesabını satıcının tek başına uydurup dayatması",
+        "başlık fiyatı farkına indirimle karşılık vermek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Diyaloglardaki pilot başarı yüzdesi, fiyat sabitleme, emsal tasarruf tablosu ve kalem sahibiyle doğrudan görüşme kısımları elendi (H1, H2, H6, K-02, K-09, K-11).",
+      "chunks": ["butce-deger#20", "butce-deger#21", "butce-deger#22"]
+    },
+    {
+      "id": "bd-13",
+      "title": "Saha diyalogları (3-4): harcama yasağını netleştirme ve geçmiş hayal kırıklığını çözme",
+      "kind": "script",
+      "priority": 2,
+      "situations": ["timing_objection", "authority_objection", "trust_objection"],
+      "do": "Diyalog 03 ('Bütçe dondu, sonra bakalım'): yasağın neyi kapsadığını ve ne zaman kalktığını öğren, ertelemenin geciktirdiği hedefi görünür kıl ve izinli kanalda somut takip tarihi belirle. Diyalog 04 ('Yönetim onaylamaz'): 'onaylamaz' itirazının arkasında geçmişte verimsiz kalan bir etkinlik/satın alma deneyimi olup olmadığını empatiyle sor; onaycının aradığı net kriteri öğrenip özeti müşterinin kendi cümleleriyle birlikte kur.",
+      "say": {
+        "tr": [
+          "Yönetimin çekincesi genelde tutardan mı kaynaklanıyor, yoksa daha önce katıldığınız bir etkinlikten beklenen verimin alınmamış olmasından mı?",
+          "Harcama kısıtı tam olarak hangi tarihte kalkıyor? İzniniz olursa o tarihe uygun net bir bilgi notu bırakabilirim."
+        ],
+        "en": [
+          "Does leadership's hesitation usually come from the amount itself, or from a past event that didn't deliver what was expected?",
+          "When exactly does the spending freeze lift? With your permission, I can leave a concise summary aligned with that timing."
+        ]
+      },
+      "avoid": [
+        "geçmişteki kötü deneyimi savunmacı dille geçiştirmek",
+        "politikada olmayan tek taraflı fesih yüzdesi vaat etmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Diyalog 03'teki taksit/fiyat kilidi ve Diyalog 04'teki 'kullanım yüzdesi altında kalırsa fesih ve referans takası' kaldırıldı; risk yalnızca {policy:refund} ile azaltılır (H1, H2, K-01, K-11, K-24).",
+      "chunks": ["butce-deger#22", "butce-deger#23", "butce-deger#24"]
+    },
+    {
+      "id": "bd-14",
+      "title": "Sekiz zor an ve cümle bankasını doğal kullanma disiplini",
+      "kind": "script",
+      "priority": 2,
+      "situations": ["budget_objection", "discount_request", "indecision", "written_channel", "voice_channel"],
+      "do": "Sekiz tıkanma anında (sessizlik, 'indirim yapın', 'bize özel fiyat', 'yönetim onaylamaz', 'şimdi olmaz', 'rakip ucuz', 'karar veremiyorum', 'bütçe yok') önce dur, sonra çerçeveyi koru. Cümle kalıplarını kullanırken üç kurala uy: (1) ezber kalıp gibi değil müşterinin bağlamına uyarlayarak konuş, (2) tek görüşmede arka arkaya en fazla üç kalıp kullan, (3) cümleyi kurduktan sonra sus ve cevabı bekle.",
+      "say": {
+        "tr": [
+          "Bugün hemen satın alma kararı vermeniz gerekmiyor; önemli olan {goal} hedefiniz için en doğru seçeneği netleştirmemiz.",
+          "Bu konuşmayı sadece tutar üzerinden değil, {event} içinde elde edeceğiniz oturum ve ağ erişimi üzerinden değerlendirmeyi öneririm."
+        ],
+        "en": [
+          "You don't need to rush into a purchase today; what matters is clarifying the right option for {goal}.",
+          "Rather than looking at the amount in isolation, I suggest weighing it through the session and network access you get at {event}."
+        ]
+      },
+      "avoid": [
+        "kalıp cümleleri arka arkaya dizip konuşmayı sunuma çevirmek",
+        "'indirim yapın' dendiğinde yüzde veya 'bakayım' demek",
+        "'bize özel fiyat' talebine sessiz liste indirimiyle yanıt vermek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Cümle bankasının C ve D bölümlerindeki parasal ROI, günlük euro bölmesi, pilot, fatura öteleme ve kullanım garantisi kalıpları elendi (H1, H2, K-01, K-02, K-08, K-24).",
+      "chunks": ["butce-deger#25", "butce-deger#26", "butce-deger#27"]
+    },
+    {
+      "id": "bd-15",
+      "title": "Etik sınırlar, görüşme öncesi hazırlık ve görüşme sonrası takip kontrol listesi",
+      "kind": "checklist",
+      "priority": 1,
+      "situations": ["preparation", "followup", "post_sale", "any"],
+      "do": "Dört etik sınırı asla çiğneme: (1) sayı uydurma, (2) sahte son tarih/sahte kontenjan baskısı kurma, (3) kapsam dışı kalemleri (uçak, konaklama, vize, birebir eşleşme garantisi olmaması) ilk teklifte saklama, (4) değer gerçekten uymuyorsa nazikçe geri çekil. Görüşme öncesinde müşteri BATNA'sını, uygun resmi bilet seçeneklerini, kırmızı çizgileri ve onay haritasını netleştir; görüşme sonrasında aynı gün CRM notunu güncelle, konuşulanları tek net mesajda özetle, iç onay özetini ilet ve izinli kanalda tarihli sonraki adımı kaydet.",
+      "say": {
+        "tr": [
+          "Şeffaf olmak isterim: {ticket} kapsamına uçak, konaklama ve vize dahil değildir; yatırımcı eşleşme programı başvuru usulüyle çalışır ve birebir görüşme garanti değildir."
+        ],
+        "en": [
+          "To be fully transparent: flights, accommodation, and visa are not included in the {ticket}, and investor matchmaking is application-based without guaranteed one-on-one meetings."
+        ]
+      },
+      "avoid": [
+        "sahte kontenjan veya sahte son tarih baskısı",
+        "kapsam dışı kalemleri sonradan söylemek",
+        "karar vermeyen üçüncü taraflarla doğrudan temasa geçmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "'Karar vermeyen taraflarla doğrudan temas kurun' adımı H6 ve K-11 gereği yasaktır; iletişim yalnızca izinli lead kanallarında yürütülür (H2, H3, H6, K-03, K-10, K-11, K-13).",
+      "chunks": ["butce-deger#28", "butce-deger#29"]
+    },
+    {
+      "id": "bd-16",
+      "title": "Bütçe itirazı yönetimi metrikleri",
+      "kind": "metric",
+      "priority": 3,
+      "situations": ["preparation"],
+      "do": "Prova Motoru ve Deneyim Havuzu'nda bütçe itirazı kalitesini dört göstergeyle izle: (1) liste/resmi kampanya dışına çıkmadan (sıfır yetkisiz tavizle) kapanış oranı, (2) 'bütçem yok' itirazından sonra somut sonraki adıma ilerleme oranı, (3) her kapsam uyarlamasının net bir karar adımıyla eşleşme oranı, (4) teklif sonrası izinli kanalda zamanında geri dönüş hızı.",
+      "rule_status": "KORU",
+      "chunks": ["butce-deger#28"]
+    }
+  ],
+  "context_only": {
+    "butce-deger#01": "PDF dosya başlığı ve pypdf çıkarma bilgisi.",
+    "butce-deger#02": "Rehberin kapak sayfası (başlık, KÖPRÜ akronimi ve sürüm bilgisi); içerik Bölüm 01–09'da işleniyor.",
+    "butce-deger#03": "İçindekiler sayfası ve bölüm yönlendirme notu.",
+    "butce-deger#32": "Numaralı kaynakça ve dış bağlantılar listesi."
+  }
+}

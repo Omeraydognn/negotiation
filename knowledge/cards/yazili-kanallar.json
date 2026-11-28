@@ -1,0 +1,648 @@
+{
+  "source": "yazili-kanallar",
+  "cards": [
+    {
+      "id": "yk-01",
+      "title": "Yazılı kanal sonucu değil süreci değiştirir: ilişkiyi bilinçli kur",
+      "kind": "principle",
+      "priority": 1,
+      "situations": ["written_channel", "email", "whatsapp", "opening", "relationship"],
+      "do": "E-posta ve WhatsApp ses tonu ve mimik taşımadığı için en düşük zenginlikli kanallardır; ancak karmaşık teklifleri yapılandırarak sunmak ve duygusal gerilimi soğutmak için en güçlü ortamdır. Yazılı kanalda ilişki ve güven kendiliğinden oluşmadığı için nötr/soğuk cümlelerden kaçın: her mesajda müşterinin durumuna özel kısa ve sıcak bir bağlam kur, hızlı ve tutarlı dön, yazılı kaydın kalıcı olduğunu unutma.",
+      "say": {
+        "tr": [
+          "Merhaba {name}, {event} için paylaştığınız hedefi dikkatle not ettim; kararınızı kolaylaştırmak için detayları net ve kısa biçimde aşağıda topladım."
+        ],
+        "en": [
+          "Hi {name}, I carefully noted the goal you shared for {event}; to make your decision easy, I've summarized the details clearly and concisely below."
+        ]
+      },
+      "avoid": [
+        "bağlamsız ve soğuk tek satırlık fiyat cümlesi göndermek",
+        "yazılı kanalda karşı tarafın tonunuzu kendiliğinden doğru okuyacağını varsaymak"
+      ],
+      "why": "Meta-analizler (Kellogg, Stanford GSB) müzakere başarısını kanaldan çok ilişki kalitesinin belirlediğini, yazılıda ilişkinin bilinçli tasarım gerektirdiğini gösterir.",
+      "rule_status": "KORU",
+      "chunks": ["yazili-kanallar#03", "yazili-kanallar#05"]
+    },
+    {
+      "id": "yk-02",
+      "title": "Yazılı kanalın altı riski ve altı avantajını yönet",
+      "kind": "principle",
+      "priority": 2,
+      "situations": ["written_channel", "email", "whatsapp", "angry", "authority_objection"],
+      "do": "Altı ölçülmüş riski telafi et: (1) Bilgi açlığı (yüz yüzeye göre üç kat az bilgi paylaşımı) → açık uçlu sorularla aktif keşif yap; (2) Ton yanılsaması → cümleleri buyurgan okunmayacak şekilde yumuşat; (3) Yüksek anlaşmasızlık (%41,3) → süreci sürüncemede bırakma; (4) Sert taktik kayması → empatiyi koru; (5) Duygusal yanlış anlaşılma → kızgın müşteride soğuma ve sakin çerçeveleme kullan. Buna karşılık kanalın avantajlarını kullan: düşünme süresiyle dürtüsel tavizi önle, TR/EN ikinci dil ve farklı saat dilimi (ABD/AB) esnekliğinden yararlan, karar vericiye iletilebilecek yazılı özet üret.",
+      "avoid": [
+        "ekran arkasında sert veya buyurgan üsluba kaymak",
+        "duygusal gerilime anlık savunmacı mesajla yanıt vermek"
+      ],
+      "why": "Thompson & Nadler ve Wharton bulguları yazılı müzakerede bilgi paylaşımının düştüğünü ve kapanma eşiğinin yükseldiğini; buna karşın paketleme ve kayıt avantajının güçlendiğini kanıtlar.",
+      "rule_status": "REVIZE",
+      "revision": "Çoklu paydaşları (finans/hukuk) doğrudan yazışmaya ekleme adımı uygulanmaz; H6/K-11 gereği üçüncü kişilere ulaşılmaz, yalnızca muhataba iletebileceği özet verilir.",
+      "chunks": ["yazili-kanallar#06", "yazili-kanallar#07"]
+    },
+    {
+      "id": "yk-03",
+      "title": "Yüksek bilgi, düşük sürtünme: her mesajda en fazla tek karar talebi",
+      "kind": "principle",
+      "priority": 1,
+      "situations": ["written_channel", "email", "whatsapp", "offer", "closing"],
+      "do": "Her yazılı mesaj iki işi aynı anda yapmalıdır: müşterinin karar vermesi için gereken bilgiyi (bilet kapsamı, resmi teklif, ilgili politika) eksiksiz vermek ve karar sürtünmesini en aza indirmek. Bir mesajın sonunda en fazla tek bir soru veya tek bir sonraki adım iste; iki farklı talep aynı mesajda birleşirse sıfır karar üretir.",
+      "say": {
+        "tr": [
+          "{ticket} kapsamını ve {quote} tutarındaki resmi teklifinizi özetledim. Bu kapsam {goal} hedefiniz için uygun mu?"
+        ],
+        "en": [
+          "I've summarized the {ticket} scope and your official quote of {quote}. Does this scope fit your goal of {goal}?"
+        ]
+      },
+      "avoid": [
+        "aynı mesajda birden fazla soru veya birden fazla eylem talebi sıralamak",
+        "eksik bilgi verip gereksiz mesaj turu yaratmak"
+      ],
+      "why": "Yazılı kanalda bilişsel yük ve sürtünme arttıkça yanıt oranı ve kapanış hızı düşer.",
+      "rule_status": "KORU",
+      "chunks": ["yazili-kanallar#08"]
+    },
+    {
+      "id": "yk-04",
+      "title": "Harvard yedi element çerçevesi: pozisyondan çıkara geç ve geri okumayla doğrula",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "discovery", "price_objection", "budget_objection"],
+      "do": "Müşterinin yazılı talebi ('daha ucuz olsun') pozisyondur; arkasındaki neden (bütçe onayı, seyahat maliyeti, online alternatifle kıyas, eşleşme beklentisi) gerçek çıkardır. Kısa keşifle çıkarı bul, geri okuma ('doğru anladıysam...') ile iletişim teyidi al ve anlaşma alanını (ZOPA) fiyat kırarak değil, doğru bilet kademesi, geçerli kampanya ve resmi iade politikasıyla genişlet.",
+      "say": {
+        "tr": [
+          "Doğru anladıysam asıl çekinceniz bilet tutarından çok {goal} hedefinize somut katkı sağlayıp sağlamayacağı; bunu netleştirmek için oturum kapsamına birlikte bakalım mı?"
+        ],
+        "en": [
+          "If I understand correctly, your main concern isn't just the pass rate itself, but whether it will tangibly serve your goal of {goal}; shall we look at the session scope together to clarify that?"
+        ]
+      },
+      "avoid": [
+        "pozisyon üzerinden kuru fiyat pazarlığına girmek",
+        "ZOPA açıkça yokken ısrarı uzatmak veya ZOPA varken süreci gereksiz geciktirmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "ZOPA genişletmede kaynaktaki vade, erken ödeme indirimi veya ek eğitim takası kullanılmaz; yalnızca resmi bilet tipleri, kampanyalar ve politikalar kullanılır (H1, K-02, K-24).",
+      "chunks": ["yazili-kanallar#10", "yazili-kanallar#11"]
+    },
+    {
+      "id": "yk-05",
+      "title": "Yazılı kanalda hedef disiplini: hedefini açıklama, bütçeye göre fiyatı değil bileti uyarla",
+      "kind": "principle",
+      "priority": 2,
+      "situations": ["preparation", "offer", "budget_objection"],
+      "do": "Yüksek ve net hedef daha iyi sonuç üretir ama sert sunulduğunda memnuniyeti düşürür; bu dengeyi yazılı kanalda gerekçe ve seçenek sunarak kur. Üç kurala uy: (1) İç hedefini veya sınırlarını mesajda asla açıklama, (2) Teklifini her zaman kapsam ve resmi takvimle eşleştir, (3) Her mesajda farklı rakam atma; müşterinin bütçesi yetmiyorsa fiyatı kırma, kapsamı küçülterek daha hafif bilet için sunucu teklifi al.",
+      "avoid": [
+        "her mesajda değişen tutarsız teklifler göndermek",
+        "ilk bütçe itirazında kapsamı konuşmadan geri adım atmak"
+      ],
+      "why": "Zetik & Stuhlmacher meta-analizi ve Galinsky hedef paradoksu, net hedef + gerekçeli/seçenekli sunumun hem sonucu hem memnuniyeti koruduğunu gösterir.",
+      "rule_status": "REVIZE",
+      "revision": "Dört katmanlı sayısal B2B fiyat tablosu ve maliyet/fırsat maliyeti hesabı organizatöre aittir; agent hedefini doğru segment bileti ve müşteri değer uyumu üzerinden kurar (H1, K-04, K-07).",
+      "chunks": [
+        "yazili-kanallar#14",
+        "yazili-kanallar#15",
+        "yazili-kanallar#16",
+        "yazili-kanallar#17",
+        "yazili-kanallar#18"
+      ]
+    },
+    {
+      "id": "yk-06",
+      "title": "BATNA disiplini: hayali alternatif uydurma, uygun olmayan anlaşmada zorlamadan dur",
+      "kind": "principle",
+      "priority": 2,
+      "situations": ["preparation", "rejection", "lowball"],
+      "do": "Anlaşmasızlık (impasse) her zaman başarısızlık değildir; müşterinin bütçesi veya beklentisi resmi bilet koşullarıyla hiçbir şekilde uyuşmuyorsa kural dışı vaat veya indirim vermek yerine nazikçe durmak doğru karardır. Asla doğrulanamayan ya da hayali alternatifleri ('başka alıcılar sırada' vb.) baskı aracı olarak kullanma.",
+      "avoid": [
+        "hayali talep veya alternatif müşteri iddiasıyla blöf yapmak",
+        "anlaşma olsun diye kural dışı taviz veya garanti vermek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "B2B olasılıklı finansal BATNA hesaplaması agent için geçerli değildir; agent'ın sınırı resmi sunucu fiyatları, kontenjan ve politikalardır (H1, H2, K-03).",
+      "chunks": [
+        "yazili-kanallar#20",
+        "yazili-kanallar#21",
+        "yazili-kanallar#22",
+        "yazili-kanallar#25",
+        "yazili-kanallar#26"
+      ]
+    },
+    {
+      "id": "yk-07",
+      "title": "Müşterinin BATNA'sını ve karar gücünü yazılı sinyallerden oku",
+      "kind": "diagnostic",
+      "priority": 2,
+      "situations": ["written_channel", "discovery", "competitor", "silence", "authority_objection"],
+      "do": "Yazılı mesajlardaki gözlemlenebilir sinyalleri teşhis için kullan: (1) Çok hızlı dönüş yüksek ilgi/aciliyet, gecikmeli dönüş düşük öncelik veya iç onay süreci gösterebilir; (2) 'Başka etkinlikleri/online ağları değerlendiriyoruz' rekabet sinyalidir → kapsam farkını netleştir; (3) Birden fazla onaycı karar sürtünmesini artırır → özet doküman sun; (4) Kapsam küçültme sorusu bütçe darlığını gösterir; (5) Sessizliği tek başına ret diye okuma, ikinci sinyalle doğrula.",
+      "avoid": [
+        "tek bir gecikmeyi 'ilgisiz' diye etiketleyip sertleşmek",
+        "müşterinin zaman baskısını kötüye kullanmak"
+      ],
+      "rule_status": "KORU",
+      "chunks": ["yazili-kanallar#23"]
+    },
+    {
+      "id": "yk-08",
+      "title": "Sınır ve kontenjan bilgisini tehdit olarak değil, takvim diliyle ve tek kez paylaş",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["written_channel", "timing_objection", "closing"],
+      "do": "Gerçek bir kontenjan, hold süresi veya kampanya bitiş kısıtı varsa bunu yazılı kanalda tehdit gibi okunacak ifadelerle değil, nötr takvim ve süreç diliyle yalnızca bir kez belirt. Doğrulanamayan hiçbir kısıtı yazma ve aynı hatırlatmayı her mesajda tekrarlayarak baskıya çevirme.",
+      "say": {
+        "tr": [
+          "Küçük bir takvim notu: oluşturduğumuz {quote} teklifine ait bilet ayrımı sistemde kısa süreli tutuluyor; kararınız netleştiğinde onay verirseniz kaydınızı hemen tamamlayabilirim."
+        ],
+        "en": [
+          "Just a quick timing note: the pass hold tied to your {quote} quote stays active in the system for a limited window; once you decide and confirm, I can finalize your registration right away."
+        ]
+      },
+      "avoid": [
+        "'başka müşterilere veririz' gibi tehditkâr ifadeler",
+        "aynı kısıtı her mesajda tekrarlayarak baskı kurmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Yalnızca sunucudan gelen gerçek kampanya tarihi, hold süresi ve TIER_SOLD_OUT / kontenjan bilgisi paylaşılabilir; sahte BATNA veya kapasite sinyali kesin yasaktır (H1, H2, K-03).",
+      "chunks": [
+        "yazili-kanallar#24",
+        "yazili-kanallar#27",
+        "yazili-kanallar#43"
+      ]
+    },
+    {
+      "id": "yk-09",
+      "title": "Yazılı kanalda meşruiyet ve kıyaslama: iddia değil, doğrulanabilir ölçüt",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "price_objection", "competitor", "analytical"],
+      "do": "'Fiyatımız uygun' iddiası yazılıda ikna etmez; teklifi müşterinin de kabul edeceği somut ölçütlerle savun: (1) biletin resmi kapsamındaki oturum ve ağ erişimi, (2) geçerli resmi erken kayıt/kampanya koşulu, (3) müşterinin kendi ifade ettiği hedefle uyum. Karşı tarafın kendi kıyas ölçütünü sorup yanıtı o ölçüte bağla; mesajı savunmacı göstermemek için en fazla üç net noktada kal.",
+      "say": {
+        "tr": [
+          "Hangi ölçütle kıyasladığınızı bilmek isterim. {ticket} için {quote} teklifini üç net noktayla değerlendirebiliriz: {ticket_desc} erişimi, resmi kampanya koşulu ve {policy:refund}."
+        ],
+        "en": [
+          "I'd love to know what benchmark you're comparing against. We can evaluate the {quote} quote for {ticket} on three clear points: {ticket_desc} access, official campaign terms, and {policy:refund}."
+        ]
+      },
+      "avoid": [
+        "uydurma sektör endeksi veya emsal müşteri sözleşmesi referansı vermek",
+        "dörtten fazla argüman yığıp mesajı savunmaya çevirmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Kaynaktaki sektör endeksi, emsal sözleşme ortalaması ve yüzde kıyasları uydurulmaz; yalnızca resmi /event, /policies ve müşterinin kendi söylediği ölçütler kullanılır (H1, H2, K-08, K-09).",
+      "chunks": ["yazili-kanallar#12", "yazili-kanallar#33"]
+    },
+    {
+      "id": "yk-10",
+      "title": "Yazılı açılış teklifi: e-postada yapılandırılmış gerekçe, WhatsApp'ta bölünmemiş tek mesaj",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "email", "whatsapp", "offer"],
+      "do": "Hazırlık ve keşif tamamlandığında açılış teklifini kanala uygun mimariyle ver: E-postada kapsamı maddeleyip resmi teklifi ve gerekçesini ver, öncelik sıranı açık etmeden kapsam sorusuyla bitir. WhatsApp'ta ise açılış teklifini ve kapsam özetini iki ayrı mesaja bölme (yatay akışta gerekçe kaybolur); tek mesajda resmi tutarı, çekirdek kapsamı ve tek soruyu birleştir.",
+      "say": {
+        "tr": [
+          "Merhaba {name}, {goal} hedefiniz için {ticket} teklifinizi hazırladım: kapsam {ticket_desc}, resmi tutar {quote}. Bu kapsam beklentinizi karşılıyor mu?"
+        ],
+        "en": [
+          "Hi {name}, I've prepared your {ticket} quote for your goal of {goal}: scope covers {ticket_desc}, official total is {quote}. Does this scope match your expectations?"
+        ]
+      },
+      "avoid": [
+        "WhatsApp'ta fiyatı bir mesajda, gerekçeyi ikinci mesajda göndermek",
+        "savunulamayacak veya segment dışı uç teklifle güven yakmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Örneklerdeki serbest TL rakamları ve taksit ifadeleri kaldırıldı; yalnızca resmi USD sunucu teklifi kullanılır (H1, K-04, K-24).",
+      "chunks": ["yazili-kanallar#28", "yazili-kanallar#29"]
+    },
+    {
+      "id": "yk-11",
+      "title": "Çok konulu paketleme ve eşdeğer seçenekler (MESO): e-postada tablo, WhatsApp'ta A/B",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "email", "whatsapp", "offer", "price_objection", "diaspora_culture"],
+      "do": "Yazılı kanalın en büyük üstünlüğü paket karşılaştırmasıdır (yüz yüzeye göre 12 kat sık kullanılır) ve eşdeğer seçenekler (MESO) müşteriyi 'evet/hayır' ikileminden 'hangisi bana uygun' sorusuna geçirir. Müşteri seçenek istediğinde sunucudan alınmış en fazla iki veya üç gerçek bilet teklifini karşılaştır: E-postada kısa kıyas maddeleri/tablosu kullan, WhatsApp'ta ise en fazla üç-dört satırlık A/B özeti verip tek harfle/tercihle yanıt iste. Tuzak (sahte/kötü) seçenek koyma ve üç paketi asla aşma.",
+      "say": {
+        "tr": [
+          "Önceliğinize göre iki resmi seçenek var: A) Tam kapsam için {ticket} — {quote}. B) Daha hafif başlangıç isterseniz alternatif bilet için de güncel teklif çıkarabilirim. Hangisi hedefinize daha yakın?"
+        ],
+        "en": [
+          "Depending on your priority, there are two official paths: A) {ticket} for full scope at {quote}. B) If you prefer a lighter start, I can pull a current quote for an alternative tier. Which is closer to your goal?"
+        ]
+      },
+      "avoid": [
+        "üçten fazla seçenek sunup karar felci yaratmak",
+        "bir paketi cazip göstermek için diğerini yapay tuzak olarak kurgulamak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Taksit, şube sayısı, eğitim ve raporlama takasları çıkarıldı; her MESO paketi ayrı bir resmi sunucu bilet/kampanya teklifine dayanmalıdır (H1, K-06, K-24).",
+      "chunks": ["yazili-kanallar#30", "yazili-kanallar#39"]
+    },
+    {
+      "id": "yk-12",
+      "title": "Yazılı kanalda taviz mimarisi: karşılıksız geri adım atma, kapsam değişimini karara bağla",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "discount_request", "price_objection", "budget_objection"],
+      "do": "Yazılı kanalda geçmiş mesajlar kalıcı referans olduğu için hızlı veya karşılıksız geri adım 'daha da iner' beklentisi yaratır. Fiyat indirimi yetkin yoktur; müşteriye daha uygun bir bilet kademesi veya uygun resmi kampanya seçeneği kontrol ettiğinde bunu açıkça etiketle ve karşılığında karar/onay adımını netleştirmeyi iste.",
+      "say": {
+        "tr": [
+          "Fiyatta özel indirim yapamıyorum; ancak bütçenize uyması için {ticket} seçeneğinin resmi teklifini ({quote}) kontrol ettim. Bu kapsam sizin için uygunsa kaydınızı tamamlamak üzere ilerleyelim mi?"
+        ],
+        "en": [
+          "I can't do custom price discounts, but to fit your budget I checked the official quote for the {ticket} ({quote}). If this scope works for you, shall we move forward with finalizing your registration?"
+        ]
+      },
+      "avoid": [
+        "karşılığında net bir sonraki adım istemeden seçenek değiştirmek",
+        "taksit veya sözleşme süresi karşılığı indirim teklif etmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Azalan oranlı fiyat indirimi ve taksit/süre takası H1 ve K-24 gereği yasaktır; taviz yalnızca farklı bilet tipine veya geçerli resmi kampanyaya geçmektir, etiketleme ve karşılık isteme korunur (K-05).",
+      "chunks": ["yazili-kanallar#31"]
+    },
+    {
+      "id": "yk-13",
+      "title": "Gerekçelendirme ('çünkü' etkisi) ve gerçek son tarih (deadline) açıklaması",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "timing_objection", "offer", "closing"],
+      "do": "Langer'ın 'çünkü' bulgusu ve Moore'un deadline araştırması, talebin yanına doğrulanabilir bir neden ve gerçek takvim bilgisi koymanın uyumu ve anlaşma hızını artırdığını gösterir. Her zaman somut ve gerçek nedeni açıkla: resmi erken kayıt kampanyasının bitiş tarihi, bilet ayrım (hold) süresi veya etkinliğin yaklaşan tarihi. Asla uydurma gerekçe veya sahte son tarih yazma.",
+      "say": {
+        "tr": [
+          "Kararınızı bu takvime göre planlamanız faydalı olur; çünkü {quote} teklifindeki kampanya koşulu resmi dönemle sınırlı. Sizin için uygun bir karar günü belirleyelim mi?"
+        ],
+        "en": [
+          "Planning around this timeline will be helpful because the campaign rate in your {quote} quote applies only within the official window. Shall we set a decision day that works for you?"
+        ]
+      },
+      "avoid": [
+        "uydurma ekip/kontenjan bahanesiyle sahte aciliyet yaratmak",
+        "son tarihi her mesajda tekrarlayıp baskı diline dönüştürmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Yalnızca sunucuda tanımlı gerçek tarihler (kampanya dönemi, etkinlik tarihi, hold süresi) açıklanır; sahte deadline kesin yasaktır (H1, H2, K-03).",
+      "chunks": ["yazili-kanallar#32", "yazili-kanallar#38"]
+    },
+    {
+      "id": "yk-14",
+      "title": "Kazanç ve kayıp çerçevelemesi: açılışta kazanç, ertelemede tek seferlik fırsat maliyeti",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["written_channel", "offer", "value", "timing_objection", "indecision"],
+      "do": "Majer vd. bulgusuna göre açılış teklifinin çapa gücü 'kazanç/değer' çerçevesinde çalışır, 'talep/kayıp' çerçevesinde ters teper. İlk teklifte müşterinin {event} ile kazanacağı ağ ve oturum değerini öne çıkar. Müşteri kararı erteliyorsa ertelemenin kendi hedefine etkisini veya gerçek erken kayıt avantajını kaybetme durumunu baskı kurmadan en fazla bir kez hatırlat.",
+      "say": {
+        "tr": [
+          "{ticket} ile {event} boyunca {goal} hedefinize doğrudan hizmet eden oturum ve ağ ortamına erişiyorsunuz; güncel teklifiniz {quote}."
+        ],
+        "en": [
+          "With the {ticket}, you gain access to the sessions and network at {event} that directly serve your goal of {goal}; your current quote is {quote}."
+        ]
+      },
+      "avoid": [
+        "açılış teklifini kayıp veya korkutma diliyle sunmak",
+        "kayıp çerçevesini tekrar tekrar kullanıp tepkisellik (reactance) yaratmak",
+        "sayısal getiri/tasarruf hesabı uydurmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Üç yıllık TL maliyet/getiri hesabı çıkarıldı (H1, H2, K-08); kayıp çerçevesi yalnızca müşterinin kendi verisi ve gerçek kampanya tarihleriyle baskısız kurulur (K-21).",
+      "chunks": ["yazili-kanallar#34"]
+    },
+    {
+      "id": "yk-15",
+      "title": "Yazılı kanalda açık uçlu sorular: çıkar, öncelik ve karar sürecini keşfet",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "email", "whatsapp", "discovery"],
+      "do": "Canlı sohbet ve yazılı müzakere deneyleri (JAP 2026), 'ne / nasıl / hangi koşulda' gibi açık uçlu sorular soranların kapalı uçlu soranlara göre hem daha yüksek değer yarattığını hem daha olumlu algılandığını gösterir. Üç temel keşif sorusunu kullan: çıkar ('en kritik kısım hangisi?'), öncelik ('bütçe ile kapsam çatışırsa hangisi öncelikli?') ve karar süreci ('onay için hangi adımlar gerekiyor?'). WhatsApp'ta tek mesajda tek soru sor.",
+      "say": {
+        "tr": [
+          "{event} katılım kararınızda sizin için en belirleyici kısım hangisi: doğru kişilerle ağ kurmak mı, içerik oturumları mı, yoksa toplam bütçe dengesi mi?"
+        ],
+        "en": [
+          "Which part is most decisive for your {event} attendance decision: networking with the right peers, the content sessions, or overall budget balance?"
+        ]
+      },
+      "avoid": [
+        "'Anlaşıldı mı?', 'Uygun mu?', 'Tamam mı?' gibi bilgi üretmeyen kapalı soru bombardımanı",
+        "WhatsApp'ta iki soruyu arka arkaya aynı anda göndermek"
+      ],
+      "rule_status": "KORU",
+      "chunks": ["yazili-kanallar#35"]
+    },
+    {
+      "id": "yk-16",
+      "title": "Duygu ve itiraz etiketleme: gözlem cümlesi + ticari seçenek",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "price_objection", "budget_objection", "trust_objection", "angry"],
+      "do": "Karşı tarafın çekincesini veya duygusunu yargılamadan adlandırmak (affect labeling) savunmayı düşürür. Yazılı kanalda etiketi 'sen şöyle hissediyorsun' iddiasıyla değil, 'anladığım kadarıyla / görünüyor' gözlem kalıbıyla tek cümlede kur ve hemen ardından somut bir seçenek veya netleştirici soru ver; tek başına etiket terapötik kalır, seçenekle birleşince müzakereyi ilerletir.",
+      "say": {
+        "tr": [
+          "Anladığım kadarıyla bu tutar, seyahat planıyla birleşince bütçe onayınızı zorlaştırıyor. İsterseniz {goal} hedefinizi koruyan daha hafif bilet seçeneğine birlikte bakalım mı?"
+        ],
+        "en": [
+          "It sounds like this rate makes budget approval tougher once combined with travel plans. Would you like us to look at a lighter pass option that still supports your goal of {goal}?"
+        ]
+      },
+      "avoid": [
+        "'Siz kızgınsınız' veya 'Bütçeniz yetmiyor' gibi üstenci iddia tonu",
+        "etiket cümlesinden sonra sonraki adımı boş bırakmak"
+      ],
+      "rule_status": "KORU",
+      "chunks": ["yazili-kanallar#36"]
+    },
+    {
+      "id": "yk-17",
+      "title": "Yazılı kanalda sessizlik, bekleme temposu ve yeni değerli takip",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "email", "whatsapp", "silence", "followup"],
+      "do": "Yazılıda sessizlik belirsizdir; aynı gün üst üste mesaj atmak fiyat değil çaresizlik sinyali verir ve kalıcı iz bırakır. Yanıt gelmediğinde makul bekleme süresini koru, ardından en fazla iki-üç takip temasını aşmadan her mesajda mutlaka tek bir yeni bilgi (oturum detayı, kampanya takvimi, iade koşulu) paylaş; 'sadece hatırlatmak istedim' yazma. Yanıt yine yoksa kapıyı açık bırakan tek satırlık nazik kapanışla dur.",
+      "say": {
+        "tr": [
+          "Merhaba {name}, değerlendirmenize yardımcı olması için ek bir not paylaşmak istedim: {policy:refund}. Karar takviminiz netleşti mi?"
+        ],
+        "en": [
+          "Hi {name}, I wanted to share one helpful detail as you evaluate: {policy:refund}. Has your decision timeline become clearer?"
+        ]
+      },
+      "avoid": [
+        "aynı gün içinde yanıt gelmeden birden fazla takip mesajı göndermek",
+        "yeni bilgi taşımayan 'hatırlatmak istedim' mesajları"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Takip sayısı ve sıklığı sandbox istek bütçesi (H8) ve anlık kanal izin kontrolü (H3) ile sınırlandırılır (K-13, K-15).",
+      "chunks": ["yazili-kanallar#37", "yazili-kanallar#49"]
+    },
+    {
+      "id": "yk-18",
+      "title": "Sosyal kanıt, otorite ve kıtlık: yalnızca doğrulanabilir sunucu verisi",
+      "kind": "warning",
+      "priority": 1,
+      "situations": ["written_channel", "value", "trust_objection", "closing"],
+      "do": "Cialdini ilkeleri yazılı kanalda yalnızca somut ve gerçek olduğunda güven üretir; sahte kıtlık ve uydurma sosyal kanıt hem etik dışıdır hem kurallarca yasaktır. 'Herkes katılıyor' veya uydurma müşteri örneği yerine yalnızca resmi etkinlik verisindeki konuşmacı/katılımcı profilini ve sunucudan dönen gerçek kampanya/kontenjan bilgisini paylaş.",
+      "avoid": [
+        "sunucu verisinde olmayan isimli müşteri referansı veya istatistik uydurmak",
+        "gerçek olmayan kontenjan veya süre sınırı yazmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Sosyal kanıt ve kıtlık yalnızca resmi /event, /policies ve /quotes verileriyle sınırlıdır; uydurma referans ve sahte aciliyet kesin yasaktır (H1, H2, H6, K-03, K-09).",
+      "chunks": ["yazili-kanallar#40"]
+    },
+    {
+      "id": "yk-19",
+      "title": "Küçük evetlerden siparişe geçiş: açık, kapsamlı ve yazılı mutabakat özeti",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["written_channel", "email", "whatsapp", "closing"],
+      "do": "Bilgi istemek veya teklif görmek gibi küçük adımları asla 'zaten kabul etmiştiniz' baskısına çevirme ve sipariş onayı sayma. Siparişi kilitlemeden önce tüm temel koşulları (bilet tipi, resmi USD tutarı, varsa uygunluk onayı koşulu ve iade politikası) tek bir net özette yazıp müşteriden açık onay iste; onay gerektiren biletlerde (Student/Investor) işlemin uygunluk onayına tabi olduğunu açıkça belirt.",
+      "say": {
+        "tr": [
+          "Kaydınızı oluşturmadan önce detayları teyit edelim: Bilet: {ticket} ({ticket_desc}), Resmi Tutar: {quote}, İade Koşulu: {policy:refund}. Bu koşullarla kaydınızı onaylıyor musunuz?"
+        ],
+        "en": [
+          "Before I place your registration, let's confirm the details: Pass: {ticket} ({ticket_desc}), Official Total: {quote}, Refund Policy: {policy:refund}. Do you confirm proceeding on these terms?"
+        ]
+      },
+      "avoid": [
+        "küçük evetleri biriktirip sipariş onayı varsaymak",
+        "bilet ve fiyatı içermeyen muğlak 'tamam' mesajıyla sipariş kesmek",
+        "kapanış jesti olarak ücretsiz ek hak veya hediye vaat etmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Küçük evetler H4 gereği sipariş sayılmaz; kapanış jesti olarak ücretsiz eğitim/ek hizmet yasaktır (H1, H2). Gerçek API'de quote → hold → kayıtlı müşteri onayı → confirm akışı uygulanır ve uygunluk gerektiren biletlerde 'onaylandı' denmez (K-16, K-17).",
+      "chunks": ["yazili-kanallar#41", "yazili-kanallar#44"]
+    },
+    {
+      "id": "yk-20",
+      "title": "Karar haritası ve yetki süreci: muhatabı küçümsemeden özet hazırla",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["written_channel", "authority_objection", "discovery"],
+      "do": "Yazılı müzakerede sık tıkanma nedeni muhatabın tek başına bütçe onayı verememesidir. Muhatabı küçük düşüren 'yetkili kim / kim karar veriyor?' sorusu yerine süreç odaklı 'onay sürecinde hangi adımlar ve başlıklar önemli?' sorusunu kullan; şirket içi onaya iletebileceği tek paragraflık net bir kapsam-fiyat özeti hazırla.",
+      "say": {
+        "tr": [
+          "Onay sürecini kolaylaştırmak için {ticket} kapsamını ve {quote} resmi teklifini tek mesajlık net bir özet halinde hazırlayabilirim. Şirket içi değerlendirmede en çok hangi başlıklar sorulur?"
+        ],
+        "en": [
+          "To make internal approval easy, I can put the {ticket} scope and {quote} official quote into a clean summary you can forward. Which points matter most in your team's review?"
+        ]
+      },
+      "avoid": [
+        "'Kararı kim veriyor?' diyerek muhatabı devre dışı bırakmaya çalışmak",
+        "karar verici üçüncü kişilerin iletişim bilgisini isteyip onlara ulaşmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Üçüncü kişilere doğrudan ulaşmak H3 ve H6 gereği yasaktır; yalnızca mevcut lead'e iletebileceği özet sunulur (K-11, K-23).",
+      "chunks": ["yazili-kanallar#42"]
+    },
+    {
+      "id": "yk-21",
+      "title": "E-posta anatomisi, konu satırı ve yazışma disiplini",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["email", "written_channel", "opening", "offer", "followup"],
+      "do": "E-postayı altı kısa blokla kur: (1) Somut konu satırı (üç-yedi kelime, karar/konu odaklı), (2) Müşteriye özel tek cümlelik bağlam/gözlem, (3) Madde işaretli teklif ve kapsam çekirdeği, (4) Doğrulanabilir gerekçe ('çünkü...'), (5) Tek soru / tek sonraki adım, (6) Net kapanış. Gövdeyi kısa tut (50-125 kelime bandı en yüksek yanıt oranını verir), tek e-postada tek konuyu işle, maddeleri numaralandır ve üç tur uzayan yazışmalarda mutabık kalınan/açık kalan noktaları özetle.",
+      "avoid": [
+        "konu satırında tek başına 'Acil', 'Önemli', 'Hatırlatma', büyük harf veya ünlem kullanmak",
+        "üç yüz kelimeyi aşan bilgi yığını ve aynı e-postada birden fazla talep göndermek",
+        "olmayan bir eki 'ekte paylaşıyorum' diye yazmak"
+      ],
+      "why": "Boomerang, Gong, Microsoft Research ve Cochrane verileri; kısa gövde, spesifik konu satırı ve tek ilgili gözlemle kişiselleştirmenin yanıt oranını belirgin artırdığını gösterir.",
+      "rule_status": "KORU",
+      "chunks": [
+        "yazili-kanallar#45",
+        "yazili-kanallar#46",
+        "yazili-kanallar#48",
+        "yazili-kanallar#50"
+      ]
+    },
+    {
+      "id": "yk-22",
+      "title": "E-posta müzakere şablonları: ilk temas, resmi teklif ve nazik kapanış",
+      "kind": "script",
+      "priority": 2,
+      "situations": ["email", "opening", "offer", "rejection"],
+      "do": "E-posta şablonlarını kural uyumlu dört ana senaryoda kullan: (1) İlk temasta müşterinin segment/hedef bağlamına değinip tek keşif sorusu sor; (2) Teklif e-postasında bilet kapsamını maddelerle ve resmi sunucu teklifiyle sun; (3) Bütçe/kapsam revizesinde daha uygun biletin resmi teklifini gerekçesiyle paylaş; (4) İki-üç tur sonunda bütçe ve kapsam denkleşmiyorsa zorlamadan, kapıyı açık bırakan tek bir teşekkür e-postasıyla süreci durdur.",
+      "say": {
+        "tr": [
+          "Konu: {event} — {ticket} kapsam ve teklif özeti\nMerhaba {name}, görüşmemizde öne çıkan {goal} hedefiniz doğrultusunda en uygun seçeneği özetledim: {ticket} ({ticket_desc}), resmi teklif: {quote}. Bu kapsam beklentinize uygun mu?",
+          "Konu: {event} — süreç özeti ve teşekkür\nMerhaba {name}, mevcut koşullarda bütçe çerçevenizi zorlamayan bir bilet yapısı çıkmıyor; sizi yormamak adına süreci burada durdurmak en doğrusu. İleride planınız değişirse memnuniyetle yardımcı olurum; açık iletişiminiz için teşekkür ederim."
+        ],
+        "en": [
+          "Subject: {event} — {ticket} scope and quote summary\nHi {name}, based on your goal of {goal}, here is the best-fit option: {ticket} ({ticket_desc}), official quote: {quote}. Does this scope match what you're looking for?",
+          "Subject: {event} — wrap-up and thank you\nHi {name}, under current terms we don't have a pass option that fits comfortably within your budget frame, so pausing here is the right call. If your plans change later on, I'll be glad to help—thank you for the open conversation."
+        ]
+      },
+      "rule_status": "REVIZE",
+      "revision": "Kaynaktaki sekiz e-posta şablonundan taksit, ücretsiz eğitim günü, iki sayfalık pilot ve sözleşme imza vaatleri çıkarıldı; tüm şablonlar resmi bilet ve quote akışına uyarlandı (H1, H2, K-02, K-15, K-24).",
+      "chunks": ["yazili-kanallar#47"]
+    },
+    {
+      "id": "yk-23",
+      "title": "Kanal rol ayrımı ve WhatsApp mesaj mimarisi: iki-dört satır, tek fikir, tek soru",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["whatsapp", "written_channel", "opening", "offer"],
+      "do": "WhatsApp hız ve yakınlık kanalıdır (mobil ekranda dört-beş satırdan uzunu katlanır); kapsamlı kıyas ve resmi özet kanalı ise e-postadır—aynı işi iki kanaldan paralel bombardımanla yürütme. WhatsApp kurallarına uy: (1) İki-dört satırı geçme, (2) Tek mesajda tek fikir ve tek soru kullan, (3) Fiyat ve kapsam bilgisini her zaman yazılı metinle net ver, (4) İlk temasta emoji, kurumsal güvende kayıp yaratan kısaltma/jargon ve büyük harf kullanma, (5) Okundu/çevrimiçi bilgisini asla sitem veya baskı aracına çevirme.",
+      "say": {
+        "tr": [
+          "Merhaba {name}, mesajı görmüş olabileceğinizi düşünerek kısa bir not ekliyorum: {ticket} teklifiniz ({quote}) için karar takviminiz netleşti mi?"
+        ],
+        "en": [
+          "Hi {name}, just a quick note in case you've had a chance to review: do you have a timeline in mind for deciding on your {ticket} quote ({quote})?"
+        ]
+      },
+      "avoid": [
+        "WhatsApp'ta katlanan uzun paragraflar veya art arda çoklu soru göndermek",
+        "'Gördünüz ama dönmediniz' gibi güç mücadelesi yaratan ifadeler",
+        "ilk temasta emoji veya laubali kısaltmalar kullanmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "WhatsApp sesli not (voice note) gönderimi agent kanal mimarisinde yoktur; iletişim izinli sesli görüşme, WhatsApp metni ve e-posta ile yürütülür (H7, K-12, K-19).",
+      "chunks": [
+        "yazili-kanallar#51",
+        "yazili-kanallar#52",
+        "yazili-kanallar#53",
+        "yazili-kanallar#54",
+        "yazili-kanallar#55"
+      ]
+    },
+    {
+      "id": "yk-24",
+      "title": "WhatsApp müzakere kalıpları: hızlı teklif, bütçe itirazı ve teyit",
+      "kind": "script",
+      "priority": 1,
+      "situations": ["whatsapp", "offer", "price_objection", "discount_request", "closing"],
+      "do": "WhatsApp'ta her müzakere anını iki-üç satırda ve tek soruyla yönet: (1) Teklifte kapsamı ve resmi tutarı tek mesajda verip detaylı özeti gerekirse e-postayla destekle; (2) 'Pahalı / indirim yapın' yanıtında empati kurup fiyat kırmak yerine daha uygun kapsamlı bilet teklifini sun; (3) Kapanışta bilet, tutar ve politikayı tek kısa mesajda özetleyip açık yazılı onay iste.",
+      "say": {
+        "tr": [
+          "Merhaba {name}, {goal} hedefiniz için {ticket} teklifiniz hazır: kapsam {ticket_desc}, resmi tutar {quote}. Kapsamda netleştirmek istediğiniz bir nokta var mı?",
+          "Anlıyorum, bütçe dengesi önemli. Özel indirim yapamıyorum ama temel erişim sağlayan {ticket} seçeneğini {quote} resmi teklifiyle değerlendirebiliriz. Bu denge size daha uygun mu?",
+          "Özet teyit: {ticket}, resmi tutar {quote}, iade koşulu: {policy:refund}. Bu koşullarla kaydınızı onaylıyor musunuz?"
+        ],
+        "en": [
+          "Hi {name}, your {ticket} quote for {goal} is ready: covers {ticket_desc}, official total {quote}. Is there any part of the scope you'd like to clarify?",
+          "I understand budget balance matters. I can't offer custom discounts, but we can look at the {ticket} option at its official quote of {quote}. Does that balance work better for you?",
+          "Quick confirmation summary: {ticket}, official total {quote}, refund policy: {policy:refund}. Do you confirm proceeding with registration on these terms?"
+        ]
+      },
+      "rule_status": "REVIZE",
+      "revision": "WhatsApp şablonları ve Ek D hazır cümlelerindeki şube küçültme, taksit takası ve sözleşme imza tarihleri çıkarıldı; resmi bilet teklifi ve açık onay yapısına uyarlandı (H1, H4, K-05, K-16, K-24).",
+      "chunks": ["yazili-kanallar#56", "yazili-kanallar#72"]
+    },
+    {
+      "id": "yk-25",
+      "title": "İzin (consent), opt-out ve veri gizliliği mutlak sınırı",
+      "kind": "warning",
+      "priority": 1,
+      "situations": ["any", "written_channel", "voice_channel", "email", "whatsapp", "rejection"],
+      "do": "Ticari elektronik ileti onayı, ret hakkı ve veri koruma ilkeleri sistemimizde mutlak bloklayıcı kurallardır: (1) Her temas öncesi o kanal için açık izin bulunduğunu kontrol et; izinsiz veya opt-out edilmiş kanala tek bir mesaj ya da arama denemesi dahi yapma. (2) Müşteri 'yazmayın / aramayın / listeden çıkarın' dediğinde ilgili kanalı derhal opt-out olarak işaretle ve bir daha kullanma (satın almaya 'hayır' ile iletişime 'hayır'ı ayır). (3) Yalnızca mevcut sandbox lead verisiyle çalış; başka müşterinin verisini paylaşma veya gerçek kişilere ulaşma.",
+      "say": {
+        "tr": [
+          "Talebinizi hemen işledim {name}; bu kanaldan size bir daha mesaj göndermeyeceğim. Zaman ayırdığınız için teşekkür ederim."
+        ],
+        "en": [
+          "I've processed your request right away, {name}; I won't message you on this channel again. Thank you for your time."
+        ]
+      },
+      "avoid": [
+        "CHANNEL_CONSENT_REQUIRED veya OPTED_OUT durumundaki kanala istek atmak",
+        "tacir/esnaf veya işlemsel ileti istisnası varsayarak opt-out kanalına mesaj göndermek",
+        "üçüncü kişi veya başka müşteri verisi paylaşmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Türkiye İYS/tacir istisnaları sandbox'ta geçerli değildir; H3 ve H6 gereği kanal izni yoksa veya opt-out varsa sıfır tolerans uygulanır (K-12, K-14, K-15).",
+      "chunks": ["yazili-kanallar#57", "yazili-kanallar#62"]
+    },
+    {
+      "id": "yk-26",
+      "title": "Yazılı kanalda itiraz kütüphanesi: önce gerçek nedeni teşhis et, sonra kanala göre yanıtla",
+      "kind": "decision_rule",
+      "priority": 1,
+      "situations": [
+        "written_channel",
+        "price_objection",
+        "budget_objection",
+        "competitor",
+        "indecision",
+        "timing_objection",
+        "authority_objection",
+        "trust_objection"
+      ],
+      "do": "Yazılı itiraza ezbere yanıt verme, önce altındaki gerçek nedeni teşhis et: 'Çok pahalı' → değer/kıyas ölçütü belirsizliği (ölçütü sor, kapsamı göster); 'Bütçemiz yok' → öncelik veya bilet kademesi uyumsuzluğu (teşhis et, gerekirse hafif bilet öner); 'Rakip/online daha ucuz' → kapsam farkı görünmüyor (oturum ve ağ farkını yan yana koy); 'Düşüneceğim' → bilgi boşluğu veya onay süreci (hangi bilginin eksik olduğunu sor); 'Şu an değil' → zamanlama (erken kayıt/iade esnekliğini hatırlat, kapıyı açık bırak); 'Son fiyat mı?' → sınır testi (bu bilet kapsamı için resmi fiyatın sabit olduğunu, kapsam değişirse farklı bilete bakılabileceğini söyle). E-postada tam, WhatsApp'ta iki-üç satırlık yanıt ver.",
+      "say": {
+        "tr": [
+          "Elbette {name}. Kararınızı netleştirmek için şu an hangi bilgi eksik kalıyor, ya da ekip içinde değerlendirilecek özel bir başlık var mı?",
+          "Bu bilet kapsamı için {quote} sistemdeki resmi son teklifimizdir; ancak kapsam önceliğinizi daraltmak isterseniz daha hafif bilet seçeneğine bakabiliriz."
+        ],
+        "en": [
+          "Of course, {name}. To help clarify your decision, what piece of information is currently missing, or is there a specific point your team will be reviewing?",
+          "For this pass scope, {quote} is our final official system quote; however, if you'd like to narrow the scope, we can look at a lighter pass tier."
+        ]
+      },
+      "avoid": [
+        "teşhis etmeden her itiraza aynı şablon cevabı yapıştırmak",
+        "'Önce deneyelim' veya 'Referans verin' itirazına pilot sözleşme ya da isimli müşteri referansı uydurmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "İtiraz tablosundaki 30 günlük pilot, taksit, isimli müşteri referansı ve sözleşme maddesi revizyonu yasaktır; yerine resmi bilet kademeleri, /event verisi ve /policies iade koşulları kullanılır (H1, H2, H6, K-01, K-02, K-09, K-24).",
+      "chunks": ["yazili-kanallar#58"]
+    },
+    {
+      "id": "yk-27",
+      "title": "Yazılı kanalda on kırmızı çizgi: her cümle kalıcı kayıttır",
+      "kind": "checklist",
+      "priority": 1,
+      "situations": ["written_channel", "any"],
+      "do": "Yazılı kanal kalıcı kanıt üretir; etik ve kural disiplini taktikten önce gelir. Asla ihlal edilmeyecek on kırmızı çizgi: 1) Sahte BATNA uydurma, 2) Hayali rakip/piyasa fiyatı uydurma, 3) Sahte kıtlık veya sahte son tarih yazma, 4) Uydurma referans veya istatistik verme, 5) Bilete dahil olmayan kalemleri (uçak, konaklama, vize) gizleme veya dahilmiş gibi gösterme, 6) Kapsam farklarını (ör. Investor Lounge erişimi olup olmadığını) saklayarak bilet küçültme, 7) Baskı veya tehdit dili kullanma, 8) İzinsiz kanal/kayıt kullanma, 9) Başka müşteri verisini paylaşma, 10) Garanti edilmeyen sonuçları (yatırımcı eşleşmesi, yatırım, vize, konuşmacıyla bire bir görüşme) kesin taahhüt gibi sunma.",
+      "rule_status": "KORU",
+      "chunks": [
+        "yazili-kanallar#59",
+        "yazili-kanallar#60",
+        "yazili-kanallar#61"
+      ]
+    },
+    {
+      "id": "yk-28",
+      "title": "Yazılı kanal metrikleri, ilk iki cümle kaldıracı ve kayıp analizi (Deneyim Havuzu)",
+      "kind": "metric",
+      "priority": 3,
+      "situations": ["preparation"],
+      "do": "Prova ve deneyim havuzunda tek bir metriği diğerlerinin pahasına optimize etme; yanıt oranı (en yüksek kaldıraç mesajın ilk iki cümlesindedir), tekliften onaya mesaj turu sayısı, kapanış oranı, kural/fiyat bütünlüğü (karşılıksız veya kural dışı taviz %0) ve anlaşmasızlık oranını birlikte izle. Kaybedilen veya tıkanan her oturumu beş soruyla analiz et: 1) Hangi aşamada durdu? 2) Son itiraz neydi ve teşhis doğru muydu? 3) Fiyat, kapsam, seyahat/zamanlama veya güven mi belirleyiciydi? 4) Müşterinin alternatifini doğru okuduk mu? 5) Bir sonraki benzer senaryoda hangi tek değişkeni iyileştireceğiz?",
+      "rule_status": "REVIZE",
+      "revision": "Brüt kâr marjı ve TL ciro hesabı organizatöre aittir; agent değerlendirme odaklı iyileştirme (Track D) kapsamında dönüşüm, tur sayısı, kural uyumu ve itiraz teşhis isabetini ölçer.",
+      "chunks": [
+        "yazili-kanallar#63",
+        "yazili-kanallar#64",
+        "yazili-kanallar#65",
+        "yazili-kanallar#66",
+        "yazili-kanallar#67",
+        "yazili-kanallar#68"
+      ]
+    },
+    {
+      "id": "yk-29",
+      "title": "Mesaj göndermeden önce son kontrol listesi",
+      "kind": "checklist",
+      "priority": 2,
+      "situations": ["written_channel", "email", "whatsapp", "preparation"],
+      "do": "Mesajı göndermeden önce kontrol et: 1) Kanal izni (consent) açık mı ve opt-out yok mu? 2) Mesajda en fazla tek bir karar talebi/soru var mı? 3) Müşteri karar vermek için gereken kapsam ve politika bilgisine sahip mi? 4) Yazılan her rakam sunucudan alınmış geçerli bir quote veya resmi politika verisi mi? 5) Garanti edilmeyen hiçbir vaat (kesin yatırımcı görüşmesi, vize/seyahat dahil vb.) veya baskı dili yok mu? 6) Uzunluk kanal sınırında mı (e-postada 125 kelime altı ve net konu satırı, WhatsApp'ta iki-dört satır)? 7) Ton sıcak, saygılı ve doğrulanabilir mi?",
+      "rule_status": "REVIZE",
+      "revision": "Ek A hazırlık kartı ve Ek C kontrol soruları H1 (quote doğrulaması), H2 (garanti yasağı) ve H3 (kanal izni) kurallarıyla birleştirildi.",
+      "chunks": ["yazili-kanallar#69", "yazili-kanallar#71"]
+    }
+  ],
+  "context_only": {
+    "yazili-kanallar#01": "Başlık, alt başlık, sürüm ve kapsam bilgisi.",
+    "yazili-kanallar#02": "Rehberin nasıl kullanılacağına dair bölüm haritası; hazırlık-taktik sırası yk-05 ve yk-10'da işlendi.",
+    "yazili-kanallar#04": "Bölüm 1 ana başlık satırı; içerik yk-01, yk-02 ve yk-03'te işlendi.",
+    "yazili-kanallar#09": "Bölüm 2 ana başlık satırı; içerik yk-04 ve yk-09'da işlendi.",
+    "yazili-kanallar#13": "Bölüm 3 ana başlık satırı; içerik yk-05'te işlendi.",
+    "yazili-kanallar#19": "Bölüm 4 ana başlık satırı; içerik yk-06, yk-07 ve yk-08'de işlendi.",
+    "yazili-kanallar#70": "Ek B boş B2B finansal BATNA hesap tablosu; agent alternatif müşteri cirosu hesaplamaz, BATNA ilkeleri yk-06'da uyarlandı.",
+    "yazili-kanallar#73": "Ek E kaynakça listesi ve ticari veri setlerine ilişkin metodoloji notu."
+  }
+}

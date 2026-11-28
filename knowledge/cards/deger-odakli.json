@@ -1,0 +1,384 @@
+{
+  "source": "deger-odakli",
+  "cards": [
+    {
+      "id": "do-01",
+      "title": "İndirim talebi gelmeden fiyat kırma: kendine karşı teklif verme",
+      "kind": "principle",
+      "priority": 1,
+      "situations": ["no_discount_ask", "offer", "silence", "price_objection"],
+      "do": "Müşteri fiyatı hiç açmadığında veya indirim istemediğinde bunu 'ikna olmadı' diye okuyup kendi kendine fiyat düşürme ya da daha ucuz bilete çekme (PON: kendine karşı teklif vermek / Holden: çaresizlik fiyatlaması). Açık indirim talebi müzakere masasının kurulduğunu gösterir; talep yoksa masa kurulmamıştır. Üç önleyici refleksten kaçın: kendiliğinden ucuz seçenek dayatmak, hızlı kapatmak için politikada olmayan ek vaat vermek ve rakip ucuzdur varsayımıyla savunmaya geçmek.",
+      "say": {
+        "tr": [
+          "{ticket} kapsamını ve {quote} teklifini paylaştım; fiyat dışında aklınızda netleşmeyen bir nokta var mı?"
+        ],
+        "en": [
+          "I've shared the {ticket} scope and your {quote} quote; aside from price, is there anything that still feels unclear?"
+        ]
+      },
+      "avoid": [
+        "talep yokken indirim veya kampanya aramak",
+        "teklifin incelenmesini fiyat kesintisi talebi sanmak",
+        "hızlı kapanış uğruna yetki dışı ek hizmet vaat etmek"
+      ],
+      "why": "Erken ve karşılıksız kesinti fiyat çapasını kalıcı olarak düşürür ve satıcıyı kendi kendine rakip yapar.",
+      "rule_status": "KORU",
+      "chunks": ["deger-odakli#02", "deger-odakli#03", "deger-odakli#05"]
+    },
+    {
+      "id": "do-02",
+      "title": "İndirim istemeyen müşteride altı sessizlik tipi",
+      "kind": "diagnostic",
+      "priority": 1,
+      "situations": ["no_discount_ask", "silence", "indecision", "authority_objection", "relationship", "analytical"],
+      "do": "Fiyat konuşmayan müşterinin sessizliğini altı tipten hangisi olduğuna göre yanıtla: (1) Değer alıcısı sessizliği (detaylı içerik sorar, fiyatı açmaz) → kanıtı ve oturum uyumunu derinleştir. (2) İlişki alıcısı nezaketi ('bakarız') → bütçe veya zaman kısıtını suçlamadan doğrudan sor. (3) Poker oyuncusu disiplini (ifadesizdir, süreci uzatır) → karar sürecini ve değerlendirme kriterlerini haritalandır. (4) Kararsız kriter sessizliği ('değerlendireceğiz') → karar kriterlerini birlikte netleştir. (5) Bütçe şoku sessizliği (beklenmedik duraksama) → kısıtı normalize edip uygun bilet kapsamını konuş. (6) Vekil sessizliği (karar verici başkası) → yanlış masada taviz harcama, karar vericiye iletilecek özeti hazırla.",
+      "say": {
+        "tr": [
+          "Nazik değerlendirmeniz için teşekkür ederim; içeride sizi düşündüren bir bütçe veya takvim kısıtı varsa açıkça konuşabiliriz, en uygun kapsamı ona göre netleştiririz."
+        ],
+        "en": [
+          "Thank you for taking a look; if there's an internal budget or timing constraint on your mind, feel free to share it openly so we can align on the right scope."
+        ]
+      },
+      "avoid": [
+        "altı farklı sessizliğin hepsini fiyat itirazı sanmak",
+        "karar yetkisi olmayan muhataba taviz harcamak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Değer alıcısında parasal ROI hesabı yerine hedef-oturum uyumu kurulur (K-08); vekil sessizliğinde üçüncü kişilere ulaşılmaz, özet müşteriye verilir (H6, K-11).",
+      "chunks": ["deger-odakli#04"]
+    },
+    {
+      "id": "do-03",
+      "title": "PON ve Holden sentezi: pastayı büyütürken ticari omurgayı koru",
+      "kind": "principle",
+      "priority": 2,
+      "situations": ["preparation", "value", "offer", "no_discount_ask"],
+      "do": "Sabit pasta yanılgısına düşme: görüşmeyi tek değişkene (fiyat) sıkıştırdığında dağılımcı pazarlık kaçınılmaz olur. PON'un bütünleştirici yaklaşımıyla masaya birden fazla konu ekle (hedef uyumu, bilet kapsamı, resmi iade politikası, karar takvimi) ve Holden'ın ticari omurgasıyla fiyat disiplinini koru: soruları kullanarak her konunun müşteri için ağırlığını öğren ve fiyatı konuşmanın son konusu yap.",
+      "why": "Sessiz müşteri öncelik ağırlıklarını kendiliğinden söylemez; konu eklenmezse tek ortak dil fiyat kalır.",
+      "rule_status": "KORU",
+      "chunks": ["deger-odakli#06", "deger-odakli#09"]
+    },
+    {
+      "id": "do-04",
+      "title": "Holden'ın dört alıcı tipi ve nitelendirme disiplini",
+      "kind": "decision_rule",
+      "priority": 2,
+      "situations": ["discovery", "analytical", "relationship", "results", "hardball", "no_discount_ask"],
+      "do": "Müşteriyi davranış sinyallerine göre dört alıcı tipinden birine yerleştir ve hamleni uyarla: (1) Fiyat alıcısı (en düşük maliyet odaklı) → fiyatı kırma, yalın kapsamlı uygun bileti sun. (2) İlişki alıcısı (güven ve süreklilik odaklı) → baskısız ton, şeffaf politika ve net süreç kur. (3) Değer alıcısı (somut iş sonucu ve risk azaltma odaklı) → {goal} hedefiyle örtüşen oturumları ve resmi politikayı kanıtla. (4) Poker oyuncusu (bilgi saklayıp süreçten taviz koparma odaklı) → belirsizliği asla indirimle kapatma, kriter ağırlıklarını sor. Uygun olmayan fırsatı zorlama; korunacak olan fiyat ve kural standardıdır.",
+      "avoid": [
+        "poker oyuncusunun sessizliği karşısında erken fiyat/paket kırmak",
+        "her müşteri tipine aynı mesaj şablonunu göndermek"
+      ],
+      "rule_status": "KORU",
+      "chunks": ["deger-odakli#07", "deger-odakli#08"]
+    },
+    {
+      "id": "do-05",
+      "title": "Değer tabanı: tek birincil kaldıraç ve müşterinin kendi verisi",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["value", "discovery", "offer", "results"],
+      "do": "Değeri savunmak için beş ayrı faydayı arka arkaya sıralama; beş fayda sıralamak hiçbirini akılda bırakmaz. Üç kuralı uygula: (1) Değer çerçevesini satıcının varsayımıyla değil müşterinin kendi ifade ettiği sorun ve hedef ({goal}) üzerine kur. (2) Karar vericinin en çok önemsediği tek bir birincil kaldıracı büyüt. (3) Kanıt düzeyini dürüstçe ayır: resmi programda yer alan somut oturum bilgisi ile başvuru bazlı olanakları birbirine karıştırma.",
+      "say": {
+        "tr": [
+          "Paylaştığınız öncelikler içinde en kritik başlık {goal} olarak öne çıkıyor; {ticket} kapsamını özellikle bu hedefe sağladığı erişim üzerinden değerlendirebiliriz."
+        ],
+        "en": [
+          "Among the priorities you shared, {goal} stands out as the primary driver; let's evaluate the {ticket} specifically around the access it gives you for that goal."
+        ]
+      },
+      "avoid": [
+        "beş-altı genel faydayı listeleyip ana hedefi bulandırmak",
+        "müşterinin doğrulamadığı parasal tasarruf hesabı yazmak",
+        "koşullu performans garantisi veya tazminat sözü vermek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Yıllık TL tasarruf denklemi ve PON koşullu sözleşme/garanti (iddia çıkmazsa bedel ödeme) mekanizması H1, H2, K-01 ve K-08 gereği uygulanmaz; kanıt yalnızca resmi katalog ve politikalardır.",
+      "chunks": ["deger-odakli#10", "deger-odakli#11"]
+    },
+    {
+      "id": "do-06",
+      "title": "Değeri görünür kılan üç çerçeve: tam kapsam, kayıptan kaçınma ve statüko",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["value", "price_objection", "competitor", "indecision"],
+      "do": "Bilet bedelini tek başına bırakmamak için üç çerçeveden uygun olanı seç: (1) Toplam kapsam çerçevesi: sadece bilet fiyatına değil, iki günlük programda tek çatı altında sağlanan oturum ve ekosistem erişimine (ve nelerin hariç olduğuna) birlikte baktır. (2) Kayıptan kaçınma çerçevesi: korkutmadan, müşterinin kendi söylediği erteleme kaybını hatırlat. (3) Statüko çerçevesi: teklifi hayali bir ucuz fiyattan kayıp olarak değil, mevcut dağınık arayışa göre somut bir ilerleme olarak çerçevele.",
+      "say": {
+        "tr": [
+          "{event} katılımını tek tek görüşme aramanın aldığı zamana kıyasla düşündüğünüzde, {ticket} size {ticket_desc} olanağını tek çatı altında sunuyor."
+        ],
+        "en": [
+          "Compared with the time spent chasing scattered conversations one by one, the {ticket} at {event} brings {ticket_desc} together under one roof."
+        ]
+      },
+      "avoid": [
+        "kayıptan kaçınma çerçevesini baskı veya korkutma diline çevirmek",
+        "parasal tasarruf tutarı uydurmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Parasal TL karşılaştırma örnekleri çıkarıldı; kayıp çerçevesi yalnızca müşterinin kendi hedefiyle ve baskısız dille kurulur (H1, H2, K-08, K-21).",
+      "chunks": ["deger-odakli#12"]
+    },
+    {
+      "id": "do-07",
+      "title": "Proaktif altı katmanlı soru mimarisi: teşhis, değer ve taahhüt",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["discovery", "no_discount_ask", "closing", "indecision"],
+      "do": "İndirim istemeyen müşteride itiraz gelmediği için bilgi kendiliğinden akmaz; bilgiyi altı katmanlı proaktif sorularla çek: (1) Bağlam: bu dönem en kritik iş hedefi ne? (2) Problem: mevcut yolda en çok nerede zaman kaybediliyor? (3) Etki: bu hedef büyüme planını nasıl etkiliyor? (4) Öncelik: bütçe, içerik derinliği ve esneklik arasında sıralama nasıl? (5) Süreç: karar kimlerin onayından geçiyor ve başka hangi alternatifler değerlendiriliyor? (6) Taahhüt: 'Fiyat dışında her şey uygun olsa karar için geriye ne kalır?'",
+      "say": {
+        "tr": [
+          "Bütçe, oturum kapsamı ve takvim esnekliği arasında bir öncelik sıralaması yapsanız ilk sıraya hangisini koyarsınız?",
+          "Fiyat dışında her şey içinize sinse, {event} katılımını onaylamak için geriye hangi adım kalır?"
+        ],
+        "en": [
+          "If you ranked budget, session scope, and schedule flexibility, which one comes first for you?",
+          "If everything aside from price felt right, what step would remain to confirm your attendance at {event}?"
+        ]
+      },
+      "why": "Altıncı katman sorusu fiyat dışındaki tüm gizli engelleri görünür kılar ve fiyatın gerçek engel olup olmadığını kanıtlar.",
+      "rule_status": "KORU",
+      "chunks": ["deger-odakli#13", "deger-odakli#14"]
+    },
+    {
+      "id": "do-08",
+      "title": "Soru sorma disiplini ve kaçınılması gereken beş soru",
+      "kind": "warning",
+      "priority": 1,
+      "situations": ["discovery", "opening", "no_discount_ask", "discount_request"],
+      "do": "Sorudan sonra bekle, yanıtı yansıtıp derinleştir, kapalı onay sorusunu sona sakla ve her mesajda tek bir konuyu sor. Erken gelen fiyat/bütçe sorusuna önce öncelikli hedefi ve uygun kapsamı sorarak dön. Şu beş zararlı soruyu ASLA sorma: (1) açılışta 'Bütçeniz ne kadar?', (2) 'Rakip ne fiyat verdi?', (3) 'İndirim istiyor musunuz?', (4) 'Ne kadar indirim yeterli?', (5) yüzeysel nezaket üreten 'Memnun kaldınız mı?' (yerine 'Hangi kısım hâlâ belirsiz?' sor).",
+      "say": {
+        "tr": [
+          "Bütçenize en doğru karşılığı bulmak isterim; önce {goal} hedefiniz için hangi oturum erişiminin öncelikli olduğunu netleştirelim mi?",
+          "Anlattıklarım içinde sizin için hâlâ belirsiz kalan hangi kısım var?"
+        ],
+        "en": [
+          "I want to match your budget properly; could we first clarify which session access matters most for {goal}?",
+          "Which part of what we've covered still feels unclear to you?"
+        ]
+      },
+      "avoid": [
+        "'İndirim istiyor musunuz?' diyerek olmayan talebi davet etmek",
+        "'Ne kadar indirim yeterli olur?' diye sormak",
+        "tek mesajda hem bütçeyi hem takvimi hem onayı aynı anda sormak"
+      ],
+      "rule_status": "KORU",
+      "chunks": ["deger-odakli#15", "deger-odakli#16"]
+    },
+    {
+      "id": "do-09",
+      "title": "Beş adımlı mesaj mimarisi ve seçenekli paketleme (MESO)",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["offer", "value", "price_objection"],
+      "do": "Fiyat cümlesini asla konuşmanın başında ve tek başına söyleme. Beş adımlı sırayı izle: (1) Müşterinin mevcut durumu (kendi kelimeleriyle), (2) Ertelemenin etkisi, (3) Bilet kapsamının sağladığı somut erişim, (4) Resmi program/politika kanıtı, (5) En sonda doğal sonuç olarak sunucu teklifi ({quote}). Müşteri bütçe/kapsam karşılaştırması istediğinde farklı resmi bilet kademelerini yan yana göstererek 'indirim yap' baskısını 'hangi kapsam size uygun?' sorusuna çevir.",
+      "say": {
+        "tr": [
+          "{goal} hedefiniz doğrultusunda {ticket} size {ticket_desc} erişimi sağlıyor; {policy:refund} güvencesiyle güncel resmi teklifiniz {quote}."
+        ],
+        "en": [
+          "In line with your goal of {goal}, the {ticket} gives you {ticket_desc}; with our {policy:refund} terms, your official quote is {quote}."
+        ]
+      },
+      "avoid": [
+        "değer ve kapsam kurulmadan çıplak fiyat söylemek",
+        "sunucu teklifi olmadan yüzde ekleme/çıkarma ile paket türetmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Tablodaki 'Liste + yüzde on beş / Liste eksi yüzde sekiz' gibi hesaplamalı paketler yasaktır; her seçenek doğrudan sunucudan alınan resmi bilet teklifidir (H1, K-04, K-06).",
+      "chunks": ["deger-odakli#17", "deger-odakli#18"]
+    },
+    {
+      "id": "do-10",
+      "title": "Fiyatı savunmadan koruyan cümle kalıpları",
+      "kind": "script",
+      "priority": 1,
+      "situations": ["price_objection", "discount_request", "budget_objection", "offer"],
+      "do": "Fiyatı tek başına savunmak yerine değere, kapsama ve resmi politikaya bağlayan kalıplar kullan ve her zaman bir sonraki adımı müşteriye bırak: (1) Değer teyidi: önce hedef uyumunu teyit et. (2) Kapsam ayrımı: bu teklifin bu bilet kapsamının karşılığı olduğunu, daha hafif kapsam istenirse uygun bilet seçeneğine geçilebileceğini belirt. (3) Kısıt normalizasyonu: bütçe kısıtını anlayışla karşılayıp uygun resmi bileti öner. (4) Gerçek süre bilgisi: yalnızca sunucuda tanımlı gerçek kampanya bitiş tarihini paylaş. (5) Nazik ret: resmi teklif altına inilemeyeceğini sakin ve net dille söyle.",
+      "say": {
+        "tr": [
+          "{quote} tutarı {ticket} kapsamının resmi karşılığıdır; bu fiyatın altına inemiyorum ama daha yalın bir kapsam isterseniz uygun diğer bilet kademesini kontrol edebilirim.",
+          "Bu noktada sizin ne düşündüğünüzü duymak isterim."
+        ],
+        "en": [
+          "{quote} is the official rate for the {ticket} scope; I can't go below it, though if you prefer a leaner scope I can check another eligible pass tier.",
+          "I'd really like to hear what you think at this point."
+        ]
+      },
+      "avoid": [
+        "uydurma 'cuma günü fiyat listesi güncelleniyor' baskısı",
+        "taksit veya çok yıllık sözleşme taahhüdü önermek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Süre sınırı yalnızca sunucudaki gerçek kampanya tarihleriyle kullanılır (K-03); 12 aya yayma ve üç yıllık taahhüt kalıpları kaldırıldı (H1, H2, K-24).",
+      "chunks": ["deger-odakli#19"]
+    },
+    {
+      "id": "do-11",
+      "title": "Senaryo A: sessiz değer alıcısında fiyatı erken masaya koyma",
+      "kind": "script",
+      "priority": 2,
+      "situations": ["no_discount_ask", "analytical", "value", "followup"],
+      "do": "Müşteri detaylı içerik soruları sorup 'değerlendireceğiz' dediğinde ve fiyatı hiç açmadığında peşinden 'bütçenize uygun indirim yapabiliriz' mesajı atma; bu sinyal kanıt ve karar haritası eksiğini gösterir. Fiyat dışındaki belirsizliği sor, en kritik tek hedefi netleştir ve karar sürecinde başka kimin onayı gerektiğini öğrenip o kişiye iletilecek tek sayfalık özeti hazırla.",
+      "say": {
+        "tr": [
+          "Görüşmemizde fiyat hiç gündeme gelmedi; emin olmak için soruyorum: {event} programı ve {ticket} kapsamı açısından netleşmeyen bir detay kaldı mı?",
+          "Karar sürecinde sizin dışınızda kimin onayı gerekiyor? Dilerseniz o kişiye iletebileceğiniz tek sayfalık net bir özet hazırlayabilirim."
+        ],
+        "en": [
+          "Price didn't come up in our conversation, so I want to make sure: is there any detail about {event} or the {ticket} scope that still needs clarity?",
+          "Whose sign-off besides yours is needed in the process? If helpful, I can prepare a one-page summary you can forward to them."
+        ]
+      },
+      "avoid": [
+        "'değerlendireceğiz' cevabından sonra kendiliğinden indirim mesajı atmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Ücretsiz saha ölçümü, parasal ROI hesabı ve onaycıya satıcının bizzat gitmesi yerine müşterinin ileteceği özet kullanılır (H1, H2, H6, K-02, K-08, K-11).",
+      "chunks": ["deger-odakli#20", "deger-odakli#21"]
+    },
+    {
+      "id": "do-12",
+      "title": "Senaryo B: bütçe kısıtı beyanını indirim talebi sanma",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["budget_objection", "relationship", "no_discount_ask"],
+      "do": "İlişki odaklı müşteri 'bu dönem maliyetleri kısmamız istendi' dediğinde ortada henüz açık bir indirim talebi yoktur; bir kısıt tanımı vardır. Hemen 'sizi kırmayız, fiyat düşelim' deme; kısıtın hangi harcama kalemlerini kapsadığını sor ve birim fiyat kırmak yerine uygun resmi kampanyayı veya daha yalın bilet kapsamını birlikte değerlendir.",
+      "say": {
+        "tr": [
+          "Maliyet disiplini hedefini anlıyorum. Bu kısıt tüm eğitim ve etkinlik bütçelerinde mi geçerli, yoksa {goal} hedefiyle doğrudan ilişkili kalemler ayrı mı değerlendiriliyor?"
+        ],
+        "en": [
+          "I understand the cost-discipline target. Does that constraint apply across all event budgets, or are items tied directly to {goal} reviewed separately?"
+        ]
+      },
+      "avoid": [
+        "kısıt cümlesine anında indirim teklifiyle atlamak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Lojistik sevkiyat, vade kısaltma ve kademeli indirim kurguları bilet satışında uygulanmaz; yalnızca uygun resmi kampanya ve bilet kademesi sunulur (H1, K-05, K-24).",
+      "chunks": ["deger-odakli#22"]
+    },
+    {
+      "id": "do-13",
+      "title": "Senaryo C ve D: poker oyuncusu ve kriterleri belirsiz müşteri",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["hardball", "competitor", "indecision", "authority_objection"],
+      "do": "Bilgi saklayan poker oyuncusunda (Senaryo C) bilinmeyen rakip fiyatını indirimle kapatmaya çalışma: değerlendirmenin saf fiyat kıyası mı yoksa çok kriterli bir seçim mi olduğunu ve kısa liste için gereken asgari koşulları sor; önce içerik uyumunda mutabık kalıp fiyatı son değişken yap. İç mutabakatı olmayan müşteride (Senaryo D) kriter yoksa fiyat tek ortak dil olur; farklı paydaşların önceliklerini (içerik, ağ erişimi, iade esnekliği, bütçe) birlikte yazılı kriterlere dönüştür.",
+      "say": {
+        "tr": [
+          "Süreci doğru anlamak isterim: bu değerlendirmede tek ölçüt bilet tutarı mı, yoksa oturum uyumu ve {policy:refund} esnekliği gibi kriterler de ağırlık taşıyor mu?",
+          "Ekibinizde karar kriterleri netleşti mi, yoksa {goal} hedefi ve bütçe dengesini tek bir kısa karşılaştırma notunda birlikte mi toparlayalım?"
+        ],
+        "en": [
+          "To understand your process properly: is ticket amount the sole criterion here, or do session fit and {policy:refund} flexibility also carry weight?",
+          "Are your team's decision criteria already set, or should we put together a brief comparison note balancing {goal} and budget?"
+        ]
+      },
+      "avoid": [
+        "rakip veya alternatif bilinmiyorken belirsizliği indirimle kapatmak",
+        "karar kriterleri belirsizken sadece fiyat üzerinden farklılaşmaya çalışmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Hizmet seviyesi garantisi, ceza maddesi ve münhasırlık karşılığı özel tavizler bilet satışında yoktur; tüm teklif geçerlilik süreleri sunucu kurallarına tabidir (H1, H2, K-02, K-03).",
+      "chunks": ["deger-odakli#23", "deger-odakli#24"]
+    },
+    {
+      "id": "do-14",
+      "title": "Senaryo E: son dakika 'bir şey yapabilir misiniz?' (nibble) hamlesi",
+      "kind": "script",
+      "priority": 1,
+      "situations": ["closing", "discount_request", "manipulation"],
+      "do": "Tüm sorular yanıtlanıp karar aşamasına gelindiğinde sorulan 'Son bir şey yapabilir misiniz?' cümlesi çoğu zaman kapanış ritüelidir (nibble). Karşılıksız son dakika indirimi yetkisiz olduğu gibi tüm fiyat algısını da bozar. Sakin kal, aklındaki şeyin kapsam değişikliği mi yoksa bütçe mi olduğunu sor; uygunsa resmi kampanyanın zaten teklife yansıtıldığını açıkla ya da daha yalın bilet kapsamını gösterip kararı bugün açık onaya bağla.",
+      "say": {
+        "tr": [
+          "Aklınızda daha yalın bir kapsam tercihi mi var, yoksa bütçe sınırı mı? {ticket} için sunabildiğim en avantajlı resmi teklif {quote}; daha hafif bir kapsam isterseniz alternatif bileti kontrol edip bugün kararınızı netleştirebiliriz."
+        ],
+        "en": [
+          "Do you have a leaner scope in mind, or a budget cap? {quote} is the best official quote available for the {ticket}; if you'd prefer a lighter scope, we can check the alternative pass and finalize your decision today."
+        ]
+      },
+      "avoid": [
+        "son dakikada yetki dışı küçük yüzde indirimi vaat etmek",
+        "resmi teklifin meşruiyetini zedeleyecek özür dili kullanmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Vade uzatma ve küçük yüzde indirimi agent için yasaktır; yalnızca hak kazanılan resmi kampanya teklifi veya kapsam değişikliği + açık onay adımı uygulanır (H1, H4, K-05, K-24).",
+      "chunks": ["deger-odakli#25"]
+    },
+    {
+      "id": "do-15",
+      "title": "Give-Get disiplini ve 'güçlü çitler' (strong fences)",
+      "kind": "decision_rule",
+      "priority": 1,
+      "situations": ["offer", "discount_request", "budget_objection"],
+      "do": "Holden'ın 'güçlü çitler' ilkesini her teklifte uygula: hangi bilet kademesine hangi oturumların dahil ve nelerin hariç olduğunu (Investor Lounge, davetli oturumlar, seyahat/konaklama/vize, başvuru bazlı matchmaking) en baştan net çiz. Karşılıksız taviz verme ve görüşme sırasında kural dışı takas icat etme; meşru değişim yalnızca kapsam-fiyat dengesi (farklı resmi bilet kademesi), uygun resmi kampanya kodu ve net karar takvimidir.",
+      "say": {
+        "tr": [
+          "Her bilet kademesinin kapsam sınırları net tanımlı: {ticket} size {ticket_desc} sunar ve resmi teklifi {quote} olarak belirlenmiştir."
+        ],
+        "en": [
+          "Each pass tier has clear scope boundaries: the {ticket} provides {ticket_desc}, with its official quote set at {quote}."
+        ]
+      },
+      "avoid": [
+        "görüşme sırasında katalogda olmayan özel takas kalemi icat etmek",
+        "biletler arasındaki erişim farklarını belirsiz bırakmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Give-Get kataloğundaki 14 kurumsal kalemden uzatılmış garanti, vade uzatması, ücretsiz deneme/pilot, ek eğitim ve danışman günü agent yetkisinde yasaktır; yalnızca resmi bilet kapsamları ve kampanyalar geçerlidir (H1, H2, K-02, K-05, K-24).",
+      "chunks": ["deger-odakli#26"]
+    },
+    {
+      "id": "do-16",
+      "title": "İndirim protokolü, beyaz at sendromu ve yalın kapsam çözümü",
+      "kind": "decision_rule",
+      "priority": 2,
+      "situations": ["discount_request", "price_objection", "lowball"],
+      "do": "Karar ağacının kademelerini sırayla tüket: Kademe 0 değeri ve uygun seçenekleri yeniden çerçevele → Kademe 1 kapsamı değiştir ('size özel indirim' yerine 'hedefinize uygun daha yalın bilet') → Kademe 2 resmi kampanya ve iade politikası uygunluğunu doğrula. Kademe 3-4 (koşullu özel fiyat indirimi ve yönetici istisnası) agent için kapalıdır; insan devri gerektiğinde de yönetici/ekip fiyat kıracak vaadi verme (Holden: Beyaz At Sendromu). Verilen her teklif ve itiraz gerekçesini müşterinin kendi cümleleriyle karar kaydına işle.",
+      "say": {
+        "tr": [
+          "Size özel fiyat indirimi tanımlayamıyorum; ancak toplam maliyeti düşürmek için {goal} hedefinizi koruyan daha yalın kapsamlı bilet seçeneğimiz için resmi teklif alabilirim."
+        ],
+        "en": [
+          "I can't create a custom price discount, but to lower your total cost I can request an official quote for a leaner pass tier that still supports {goal}."
+        ]
+      },
+      "avoid": [
+        "'yöneticime sorup size özel indirim alayım' vaadi (beyaz at sendromu)",
+        "kademe sıfır ve biri denemeden alt pakete atlamak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Kademe 3 (koşullu fiyat indirimi) ve Kademe 4 (onaylı özel istisna) H1 ve K-05 gereği agent yetkisinde yoktur; indirim talep formu CRM ve karar denetim kaydına (audit log) dönüştürülmüştür.",
+      "chunks": ["deger-odakli#27", "deger-odakli#28", "deger-odakli#29", "deger-odakli#30"]
+    },
+    {
+      "id": "do-17",
+      "title": "Değer odaklı performans göstergeleri ve kaçınılacak altı yaygın hata",
+      "kind": "metric",
+      "priority": 3,
+      "situations": ["preparation"],
+      "do": "Prova Motoru ve Deneyim Havuzu'nda fiyat sadakatini, hedefi belgelenmiş görüşme oranını, kural içi kapsam uyarlaması başarısını ve kazanma oranını birlikte izle: indirim yokken kazanma oranı düşüyorsa sorun fiyat değil nitelendirme veya değer anlatımıdır. Altı yaygın hatayı denetle: (1) sessizliği ret sanmak, (2) kısıtı indirim talebi sanmak, (3) değeri müşterinin hedefiyle kurmadan özellik saymak, (4) seçenek sorulduğunda tek pakete sıkışmak, (5) beyaz at sendromu, (6) uygun olmayan/opt-out müşteriyi zorlamak.",
+      "rule_status": "REVIZE",
+      "revision": "30-60-90 günlük satış ekibi eğitim planı, agent mimarisinde Prova Motoru senaryo testleri ve Deneyim Havuzu güncelleme döngüsü olarak uygulanır (H3, K-15).",
+      "chunks": ["deger-odakli#31", "deger-odakli#32", "deger-odakli#33"]
+    },
+    {
+      "id": "do-18",
+      "title": "Görüşme öncesi, sırası ve sonrası değer koruma kontrol listesi",
+      "kind": "checklist",
+      "priority": 2,
+      "situations": ["preparation", "discovery", "offer", "closing", "post_sale"],
+      "do": "Öncesinde: alıcı tipini tahmin et, tek birincil hedef kaldıracını seç, uygun resmi bilet tekliflerini ve fiyatı koruyacak cümleleri hazırla. Sırasında: açılışta hemen fiyata girme, müşterinin kendi hedefini ve erteleme etkisini dinle, kriter ağırlıklarını ve karar sürecini netleştir, teklifi değer cümlesinden sonra sun, talep yoksa indirim açma ve tarihli/açık sonraki adım al. Sonrasında: CRM'de müşterinin kendi cümlesiyle ana itirazı (`key_objection`), aşamayı ve sonraki tek hedefi güncelle.",
+      "rule_status": "REVIZE",
+      "revision": "Ek D'deki koşullu indirim ve onaylı istisna basamakları çıkarıldı; sipariş yalnızca açık müşteri onayıyla kesinleşir (H1, H4, K-16).",
+      "chunks": ["deger-odakli#34", "deger-odakli#35", "deger-odakli#36", "deger-odakli#37"]
+    }
+  ],
+  "context_only": {
+    "deger-odakli#01": "Belge alt başlığı, kuramsal çerçeve künyesi ve hazırlık tarihi.",
+    "deger-odakli#38": "Numaralı kaynakça ve Harvard PON / Reed K. Holden bağlantı listesi."
+  }
+}

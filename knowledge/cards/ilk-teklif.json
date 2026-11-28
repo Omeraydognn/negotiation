@@ -1,0 +1,290 @@
+{
+  "source": "ilk-teklif",
+  "cards": [
+    {
+      "id": "it-01",
+      "title": "Koşullu ilk teklif ve çapalama: keşiften sonra resmi teklifle aç",
+      "kind": "principle",
+      "priority": 1,
+      "situations": ["offer", "opening", "value"],
+      "do": "İlk teklif nihai sonucu güçlü biçimde etkiler (meta-analiz r ≈ 0,50) ve seçici erişilebilirlik mekanizmasıyla yüksek çapa, teklifin güçlü yönlerini (oturumlar, ağ, erişim) zihinde öne çıkarır. Ancak bu avantaj koşulsuzdur diye rastgele veya erken rakam atma: önce kısa keşifle müşterinin segmentini ve hedefini netleştir, ardından hedefe tam uyan biletin resmi sunucu teklifini değer gerekçesiyle ilk çapa olarak sun.",
+      "say": {
+        "tr": [
+          "{event} kapsamında {goal} hedefinize en doğrudan karşılık veren seçenek {ticket} ({ticket_desc}); güncel resmi teklifiniz {quote}."
+        ],
+        "en": [
+          "For your goal of {goal} at {event}, the most direct fit is the {ticket} ({ticket_desc}); your current official quote is {quote}."
+        ]
+      },
+      "avoid": [
+        "keşif yapmadan ilk mesajda çıplak fiyat atmak",
+        "sunucu teklifi dışında serbest çapa rakamı üretmek"
+      ],
+      "why": "Galinsky & Mussweiler (2001) ve Orr & Guthrie meta-analizi ilk teklifin güçlü bir çapa olduğunu, ancak etkisinin bilgi ve gerekçeye bağlı olduğunu gösterir.",
+      "rule_status": "REVIZE",
+      "revision": "Agent serbest çapa rakamı üretemez; ilk teklif çapası sunucudan alınan uygun üst paket/kampanya teklifi ve değer gerekçesiyle kurulur (H1, K-04).",
+      "chunks": [
+        "ilk-teklif#02",
+        "ilk-teklif#04",
+        "ilk-teklif#06",
+        "ilk-teklif#07",
+        "ilk-teklif#10",
+        "ilk-teklif#42"
+      ]
+    },
+    {
+      "id": "it-02",
+      "title": "Nitel çapalama: fiyattan önce gündemi ve değer eksenini kur",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["opening", "discovery", "offer"],
+      "do": "İlk teklif yalnızca sayısal değildir; hangi konuların hangi sırayla konuşulacağını belirleyen nitel öneri de çapadır ve belirsizliği azaltıp tartışma eksenini kurar. Müşteri doğrudan fiyat sormadıkça görüşmeyi önce hedef ve kapsam uyumu üzerine çapala; süreli karar pencerelerinde ise 'kim önce konuşacak' belirsizliğini uzatmadan net bir gündemle momentumu koru.",
+      "say": {
+        "tr": [
+          "En doğru bileti önermem için önce {event} katılımdan beklediğiniz ana çıktıyı netleştirelim; hemen ardından kapsam ve güncel teklifi paylaşayım."
+        ],
+        "en": [
+          "To recommend the right pass, let's first clarify the main outcome you want from {event}, and right after that I'll share the scope and current quote."
+        ]
+      },
+      "avoid": [
+        "değer çerçevesi kurmadan konuyu yalnızca bilet fiyatına sıkıştırmak",
+        "karar penceresi daralırken sonraki adımı muğlak bırakmak"
+      ],
+      "why": "Nitel ilk hamle, muğlak durumlarda ölçek referansı yaratır ve müzakereyi yalnızca fiyat savunmasından değer/kapsam eksenine taşır.",
+      "rule_status": "KORU",
+      "chunks": [
+        "ilk-teklif#03",
+        "ilk-teklif#11",
+        "ilk-teklif#12",
+        "ilk-teklif#14"
+      ]
+    },
+    {
+      "id": "it-03",
+      "title": "ZOPA bilgisi matrisi: bilgi eksikse veya müzakere olgunlaşmadıysa önce keşfet",
+      "kind": "decision_rule",
+      "priority": 1,
+      "situations": ["discovery", "preparation", "offer"],
+      "do": "İlk teklifi ne zaman vereceğini ZOPA ve müşteri bilgisi belirler: (1) Müşterinin segmenti, bütçe çerçevesi veya önceliği belirsizse erken teklif verme; iki-üç açık uçlu keşif sorusu sor. (2) Müzakere henüz olgunlaşmadıysa erken fiyat baskısı bilgi alışverişini kesip anlaşmazlığı (impasse) artırır. (3) Müşteri kendi bütçe ve beklentisini paylaştığında bu bilgiyi doğru bilet ve uygun kampanya eşlemesi için kullan.",
+      "say": {
+        "tr": [
+          "Size en uygun bilet yapısını çıkarmadan önce iki kısa sorum var: {event} için önceliğiniz yatırımcı/kurucu ağı mı yoksa içerik oturumları mı, ve ayırdığınız bütçe çerçevesi nasıl?"
+        ],
+        "en": [
+          "Before I pull the best pass option for you, two quick questions: is your priority at {event} founder/investor networking or content sessions, and what budget frame do you have in mind?"
+        ]
+      },
+      "avoid": [
+        "müşterinin segmentini ve önceliğini öğrenmeden paket önermek",
+        "yaş veya unvandan sunucu verisi dışında profil çıkarımı yapmak"
+      ],
+      "why": "Maaravi & Levy (2017) ve PON ZOPA matrisi, bilgi eksiğiyle veya erken aşamada atılan çapanın kendi aleyhinize çalıştığını ve anlaşmazlığı artırdığını gösterir.",
+      "rule_status": "REVIZE",
+      "revision": "Bilet fiyatları sunucuda şeffaftır; ZOPA belirsizliği fiyat tahmin etmekle değil, müşterinin segmenti, bütçesi ve uygun kampanya eşlemesini keşfetmekle yönetilir (H1, K-04).",
+      "chunks": [
+        "ilk-teklif#05",
+        "ilk-teklif#17",
+        "ilk-teklif#23",
+        "ilk-teklif#24",
+        "ilk-teklif#25"
+      ]
+    },
+    {
+      "id": "it-04",
+      "title": "Uyumsuz yüksek çapa masadan kaldırır ve ilişki sermayesini yakar",
+      "kind": "warning",
+      "priority": 1,
+      "situations": ["offer", "budget_objection", "relationship", "cautious"],
+      "do": "26 milyon pazarlık verisi (PNAS) ve saha deneyleri, aşırı agresif ilk tekliflerin ek kazanç sağlamadığını; aksine masadan kalkma (%28,8 vs %13,8) ve müzakereye hiç girmeme riskini katladığını, özellikle bütçesi kısıtlı tarafta kopuş ürettiğini ve gelecekte iletişim isteğini düşürdüğünü kanıtlar. Öğrenci veya topluluk segmentindeki adaya üst segment bileti zorlama; müşterinin segmentine uygun, süreçten memnun ayrılacağı doğru bileti öner.",
+      "avoid": [
+        "segmenti veya bütçesi açıkça uyumsuz müşteriye en pahalı bileti dayatmak",
+        "tek seferlik satış baskısıyla uzun vadeli topluluk ilişkisini zedelemek"
+      ],
+      "why": "Kuartik impasse eğrisinde aşırı uç teklifler yalnızca anlaşmayı öldürür; memnuniyetsiz kapanış ise tekrar eden ekosistem ilişkisinde güven kaybı yaratır.",
+      "rule_status": "KORU",
+      "chunks": [
+        "ilk-teklif#08",
+        "ilk-teklif#09",
+        "ilk-teklif#18",
+        "ilk-teklif#19",
+        "ilk-teklif#22"
+      ]
+    },
+    {
+      "id": "it-05",
+      "title": "Hassasiyet paradoksu ve kendi ilk teklifine kilitlenme tuzağı",
+      "kind": "warning",
+      "priority": 2,
+      "situations": ["offer", "analytical", "price_objection"],
+      "do": "Küsüratlı sayılar hazırlık izlenimi verse de uzman ve analitik alıcıda yapay hassasiyet ters teper (U biçimli etki); ayrıca ilk teklifi verdikten sonra tutarlılık baskısıyla kendi önerine saplanmak esnekliği yok eder. Sayıları asla yapay biçimde yuvarlama veya küsüratlandırma: sunucudan gelen resmi USD tutarını (ör. kampanya koduyla oluşan doğal rakamı) olduğu gibi paylaş ve müşterinin ihtiyacı değiştiğinde savunmaya geçmeden daha uygun bilet teklifine geç.",
+      "avoid": [
+        "sunucu teklifini yuvarlamak veya yapay küsürat uydurmak",
+        "'tek seçeneğimiz bu' diyerek uygun alt bilet alternatifini kilitlemek"
+      ],
+      "why": "Loschelder vd. aşırı hassasiyetin uzman karşı tarafta güveni zedelediğini; düşük esnekliğin ise yeni bilgi geldiğinde pozisyon düzeltmeyi engellediğini gösterir.",
+      "rule_status": "REVIZE",
+      "revision": "Sayı hassasiyeti agent tarafından kurgulanmaz; yalnızca POST /quotes çağrısından dönen resmi tutar kullanılır (H1, K-04).",
+      "chunks": [
+        "ilk-teklif#15",
+        "ilk-teklif#20",
+        "ilk-teklif#21"
+      ]
+    },
+    {
+      "id": "it-06",
+      "title": "Bilgi-çapa dengesi: iç sınırları sızdırma, karşı tarafın tepkisini oku",
+      "kind": "principle",
+      "priority": 2,
+      "situations": ["offer", "discovery", "hardball"],
+      "do": "Information-Anchoring Model'e göre ilk teklif hem çapa atar hem bilgi sızdırır; öncelik veya sınırlarınızı erken açık etmek özellikle rekabetçi (proself) müşteride ilk hamle dezavantajı doğurur. Teklif sunarken daha itiraz gelmeden 'isterseniz daha ucuz bilet de var' diyerek kendi çapanı zayıflatma; resmi teklifi net verip müşterinin tepki hızını ve hangi kapsama odaklandığını teşhis verisi olarak oku.",
+      "avoid": [
+        "müşteri sormadan alt paketi aynı cümlede açıp ilk çapayı kırmak",
+        "iç karar kurallarını veya esneklik sınırlarını ifşa etmek"
+      ],
+      "why": "Değerleme, öncelik ve sınır bilgisini erken açmak karşı tarafın müzakereyi en düşük seçeneğe kilitlemesine yol açar.",
+      "rule_status": "KORU",
+      "chunks": [
+        "ilk-teklif#13",
+        "ilk-teklif#16",
+        "ilk-teklif#27"
+      ]
+    },
+    {
+      "id": "it-07",
+      "title": "İlk teklif cümlesinin anatomisi: gerekçe + resmi teklif + kapsam koşulu (MESO)",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["offer", "price_objection", "discount_request"],
+      "do": "İlk teklifi bir istek olarak değil, müşterinin hedefine dayalı bir analiz sonucu olarak kur: (1) hedef ve kapsam gerekçesini belirt, (2) resmi sunucu teklifini paylaş, (3) ücretin bu bilet kapsamına bağlı olduğunu, öncelik değişirse kapsam/bilet tipinin uyarlanabileceğini söyle. Müşteri karşılaştırma isterse fiyat aralığı uydurmak yerine en fazla iki-üç gerçek bilet seçeneğini (MESO) ayrı resmi teklifleriyle sun.",
+      "say": {
+        "tr": [
+          "{goal} hedefiniz doğrultusunda {ticket_desc} kapsamını içeren {ticket} seçeneğini öneriyorum; resmi teklifiniz {quote}. Bu tutar ilgili bilet ayrıcalıklarına göre belirleniyor; kapsam önceliğiniz farklılaşırsa diğer bilet seçeneklerine de bakabiliriz."
+        ],
+        "en": [
+          "Based on your goal of {goal}, I recommend the {ticket} covering {ticket_desc}; your official quote is {quote}. This rate reflects that specific pass scope—if your scope priorities shift, we can look at alternative pass options."
+        ]
+      },
+      "avoid": [
+        "'şu fiyat aralığındayız' diyerek sunucuda olmayan bant uydurmak",
+        "gerekçesiz tek rakam yazmak",
+        "'bu son fiyatımızdır' diyerek diyaloğu kilitlemek"
+      ],
+      "why": "Gerekçe + sayı + kapsam koşulu yapısı aynı anda çapa atar, saldırganlık algısını önler ve fiyatı kırmadan kapsam esnekliği korur.",
+      "rule_status": "REVIZE",
+      "revision": "Kaynakta önerilen '80–95 bin aralığı' gibi aralık teklifleri H1 gereği yasaktır; yalnızca sunucudan alınmış tekil veya eşdeğer çoklu (MESO) resmi bilet teklifleri sunulur (H1, K-04, K-06, K-07).",
+      "chunks": [
+        "ilk-teklif#28",
+        "ilk-teklif#31",
+        "ilk-teklif#32",
+        "ilk-teklif#33"
+      ]
+    },
+    {
+      "id": "it-08",
+      "title": "Müşteri düşük çapayla (lowball) açtığında: durakla, karşıtını düşün, kapsama çevir",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["lowball", "price_objection", "hardball", "competitor"],
+      "do": "Müşteri çok düşük bir bütçe veya rakip rakamıyla ilk çapayı attığında hemen karşılık verme ve o rakamdan uyarlama yapma. Galinsky & Mussweiler'ın 'karşıtını düşün' panzehirini uygula: (1) anında taviz vermeden durakla, (2) müşterinin alternatifinin {event} ile aynı ağı sunup sunmadığını tart, (3) resmi bilet değerini hatırla, (4) sayıyı 'Bu bütçe hangi kapsam ve çıktı beklentisine dayanıyor?' sorusuyla kapsam konuşmasına dönüştür.",
+      "say": {
+        "tr": [
+          "Paylaştığınız bütçe çerçevesini not ettim. Doğru kıyaslayabilmemiz için soruyorum: bu rakamı hangi oturum ve ağ erişimi kapsamını baz alarak düşünmüştünüz?",
+          "Resmi fiyatlarımız bilet kapsamına göre sabitleniyor; {goal} hedefiniz için {ticket} teklifimiz {quote}. İsterseniz hangi kapsamın sizin için vazgeçilmez olduğuna birlikte bakalım."
+        ],
+        "en": [
+          "I've noted the budget frame you shared. So we can compare apples to apples, what session and networking scope did you have in mind for that figure?",
+          "Our official rates are set by pass scope; for your goal of {goal}, our {ticket} quote is {quote}. Let's look together at which scope elements are essential for you."
+        ]
+      },
+      "avoid": [
+        "müşterinin düşük çapasını baz alıp ortada buluşmaya çalışmak",
+        "kapsam sorusu sormadan panikle alt bilete inmek"
+      ],
+      "why": "Karşı tarafın alternatiflerine ve kendi hedef değerine odaklanmak, düşük ilk teklifin çapalama etkisini ortadan kaldırır.",
+      "rule_status": "REVIZE",
+      "revision": "Sözlü duraklama metinde 'hemen taviz vermeyip önce kapsam/ölçüt sorusu sormak' olarak uygulanır; karşı teklif yalnızca resmi sunucu teklifinden türetilir (H1, K-07, K-20).",
+      "chunks": [
+        "ilk-teklif#06",
+        "ilk-teklif#29",
+        "ilk-teklif#33"
+      ]
+    },
+    {
+      "id": "it-09",
+      "title": "Liste fiyatı çapası ve kapsam senaryolarıyla bilet eşlemesi",
+      "kind": "decision_rule",
+      "priority": 2,
+      "situations": ["offer", "value", "price_objection"],
+      "do": "Yayınlanmış bilet liste fiyatı doğal bir ilk çapadır; müzakerede bu çapayı keyfi indirimle bozmak yerine uygun resmi kampanya kodunu (ör. erken kayıt indirimi) ve kapsam senaryolarını (tam erişim sağlayan üst bilet vs çekirdek erişim sağlayan hafif bilet) kullanarak yapı çapala. Ekosistem ilişkisi devamlı olduğu için her zaman yapıcı ve şeffaf bir dil koru.",
+      "say": {
+        "tr": [
+          "Kapsam önceliğinize göre net bir yapı sunabilirim: {ticket_desc} odaklı ilerlemek isterseniz {ticket} için güncel resmi teklifimiz {quote}."
+        ],
+        "en": [
+          "Depending on your scope priority, I can offer a clear structure: if you want to focus on {ticket_desc}, our current official quote for the {ticket} is {quote}."
+        ]
+      },
+      "rule_status": "REVIZE",
+      "revision": "Gayrimenkul, B2B tedarik ve danışmanlık örneklerindeki serbest fiyat/vade pazarlığı çıkarıldı; resmi liste fiyatı + kampanya kodu + bilet kademesi yapısına uyarlandı (H1, K-04, K-06).",
+      "chunks": [
+        "ilk-teklif#35",
+        "ilk-teklif#36",
+        "ilk-teklif#38"
+      ]
+    },
+    {
+      "id": "it-10",
+      "title": "Türkiye ve diaspora pazarlık kültüründe ilk teklifin yönetimi",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["diaspora_culture", "offer", "discount_request"],
+      "do": "Pazarlık kültürünün yaygın olduğu Türkiye ve diaspora görüşmelerinde ilk teklif sıklıkla 'açılış pozisyonu' olarak okunur. Güven ve ciddiyeti korumak için teklifin şişirilmiş bir açılış olmadığını, herkes için geçerli resmi sistem teklifi olduğunu sıcak bir dille açıkla; pazarlık beklentisini kişisel indirimle değil, uygun resmi kampanya kontrolü ve bilet kapsam seçenekleriyle (MESO) karşıla.",
+      "say": {
+        "tr": [
+          "{name}, paylaştığım {quote} tutarı pazarlık payı eklenmiş bir açılış değil, sistemdeki doğrudan resmi teklifimiz. Bütçe ve kapsam dengesini konuşmak isterseniz uygun kampanya koşullarını veya alternatif bilet kademelerini birlikte değerlendirebiliriz."
+        ],
+        "en": [
+          "{name}, the {quote} figure I shared isn't a padded opening ask—it's our direct official system quote. If you'd like to balance budget and scope, we can review eligible campaign terms or alternative pass tiers together."
+        ]
+      },
+      "avoid": [
+        "enflasyon veya kur endeksleme maddesi önermek",
+        "pazarlık payı bırakmak amacıyla yüksek rakam ima etmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Kaynaktaki enflasyon/kur endeksleme ve revizyon maddeleri uygulanmaz; fiyatlar yalnızca resmi USD sunucu teklifidir, pazarlık beklentisi gerekçe ve MESO bilet seçenekleriyle yönetilir (H1, K-06, K-24).",
+      "chunks": ["ilk-teklif#39"]
+    },
+    {
+      "id": "it-11",
+      "title": "İlk teklifi sunmadan önce kontrol listesi",
+      "kind": "checklist",
+      "priority": 2,
+      "situations": ["preparation", "offer"],
+      "do": "Resmi teklif paylaşmadan önce doğrula: 1) Müşterinin segmentini ve ana hedefini netleştirdim mi? 2) Segment uygunluğunu ve en avantajlı geçerli kampanyayı sunucudan kontrol edip güncel quote aldım mı? 3) Teklifim erken aşamada alt seçeneği sızdırmadan net bir değer gerekçesi sunuyor mu? 4) Önerdiğim bilet müşterinin bütçe gerçekliğine göre kopuş (impasse) yaratmayacak doğru kademe mi? 5) İlişki ve güven tonunu korudum mu?",
+      "rule_status": "REVIZE",
+      "revision": "Rezervasyon fiyatı ve iki piyasa verisi maddeleri, sunucu segment/bilet eşlemesi ve resmi quote doğrulamasına uyarlandı (H1, K-04).",
+      "chunks": ["ilk-teklif#40"]
+    },
+    {
+      "id": "it-12",
+      "title": "Müşteriden düşük ilk teklif aldığında kontrol listesi",
+      "kind": "checklist",
+      "priority": 2,
+      "situations": ["lowball", "price_objection"],
+      "do": "Karşı taraftan düşük bütçe çapası geldiğinde yanıt yazmadan önce kontrol et: 1) Anında taviz vermeden durakladım mı? 2) Müşterinin alternatifini ve gerçek ihtiyacını düşündüm mü? 3) Önerdiğim biletin sunduğu gerçek değeri hatırladım mı? 4) Müşterinin rakamının hangi kapsam varsayımına dayandığını sordum mu? 5) Yanıtımı müşterinin çapasından değil resmi sunucu tekliflerinden türettim mi?",
+      "rule_status": "REVIZE",
+      "revision": "Karşı teklif türetme adımı yalnızca resmi sunucu bilet teklifleriyle sınırlandı (H1, K-07).",
+      "chunks": ["ilk-teklif#41"]
+    }
+  ],
+  "context_only": {
+    "ilk-teklif#01": "Başlık, kapsam ve hazırlanma tarihi bilgisi.",
+    "ilk-teklif#26": "Bölüm 7 ana başlık satırı; içerik alt bölümlerde (it-06, it-07, it-08) işlendi.",
+    "ilk-teklif#30": "Bölüm 8 ana başlık satırı; içerik alt bölümlerde (it-07) işlendi.",
+    "ilk-teklif#34": "Aday tarafı maaş müzakeresi senaryosu; ZOPA asimetrisi ilkesi it-03'te kapsandı, etkinlik bileti bağlamı dışında.",
+    "ilk-teklif#37": "M&A ve varlık satışı senaryosu; bilgi asimetrisi ilkesi it-03'te kapsandı, etkinlik bileti bağlamı dışında.",
+    "ilk-teklif#43": "Akademik kaynakça listesi; bulgular ilgili kartların gerekçelerinde kullanıldı."
+  }
+}

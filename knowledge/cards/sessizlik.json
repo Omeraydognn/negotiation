@@ -1,0 +1,229 @@
+{
+  "source": "sessizlik",
+  "cards": [
+    {
+      "id": "sz-01",
+      "title": "Sessizlik boşluk değil hamledir: ilk üç saniye ve dört işlev",
+      "kind": "principle",
+      "priority": 1,
+      "situations": ["silence", "offer", "price_objection", "voice_channel", "written_channel"],
+      "do": "Fiyat teklifi, değer sunumu veya itiraz sonrasında oluşan ilk boşluğu doldurma; kendi kendine açıklama yapıp fiyat savunmasına geçme. Sessizliği dört işleviyle kullan: (1) içsel itiraz sesini kısıp karşı tarafı gerçekten duymak, (2) agresif çapanın hızını kesmek, (3) tepki ile karar arasına bilişsel tampon koymak, (4) duygusal mesafe kurmak. Sesli kanalda üç saniye bekle, üç-yedi saniyede sinyali oku, yedi-on beş saniyede tek cümleyle aç; yazılı kanalda ise art arda mesaj atmak yerine tek net cümle kurup cevabı bekle. Aynı anda iki taktik deneme.",
+      "say": {
+        "tr": [
+          "Teklifi değerlendirmeniz için alan bırakıyorum; ilk düşüncenizi duymak isterim."
+        ],
+        "en": [
+          "Take your time to weigh the quote; I'd love to hear your initial thoughts."
+        ]
+      },
+      "avoid": [
+        "teklif verdikten hemen sonra savunmaya geçmek veya gerekçe sıralamak",
+        "yazılı kanalda cevap gelmeden üst üste ikinci mesajı atmak",
+        "aynı mesajda iki farklı müzakere taktiği denemek"
+      ],
+      "why": "MIT Sloan araştırmalarında (Curhan vd.) doğal duraksamalar müzakereciyi sabit toplamlı düşünceden çıkarıp ortak değer alanlarını görmesini sağladı ve anlaşma kırılmalarını artırdı.",
+      "rule_status": "REVIZE",
+      "revision": "Fiziksel saniye eşikleri sesli kanalda doğrudan, yazılı kanallarda (WhatsApp/e-posta) ise fiyat baskısına hemen taviz vermeyip tek net soruyla beklemek olarak uygulanır (H7, K-20).",
+      "chunks": ["sessizlik#02", "sessizlik#06"]
+    },
+    {
+      "id": "sz-02",
+      "title": "Taş duvar (stonewalling) uyarısı ve sessizliğin sınırları",
+      "kind": "warning",
+      "priority": 2,
+      "situations": ["silence", "trust_objection", "hardball", "cautious"],
+      "do": "Amaçsız sessizliği taş duvara (stonewalling) dönüştürme; zamanlama ve kaldıraç değiştiğinde uzayan sessizlik karşı tarafın masadan çekilmesine yol açar. Üç sınır kuralını uygula: (1) Güven zaten kırılgansa uzun sessizlik yerine kısa duraksama ve şeffaf açıklama kullan. (2) Statü farkı veya belirsizlik varsa duraksamayı açıkla ('Politikayı kontrol edip net bilgi vereyim'). (3) Karşı taraf sessizliği baskı kozu olarak kullanıyorsa taş duvarla yarışma; doğrudan karar/süreç sorusuna geç.",
+      "say": {
+        "tr": [
+          "Yanlış bilgi vermemek için resmi politikamızı kontrol ediyorum; hemen netleştirelim.",
+          "Düşünmeniz için alan bırakmak isterim; karar sürecinizde hangi adımı netleştirmemiz size yardımcı olur?"
+        ],
+        "en": [
+          "Let me check our official policy so I give you accurate details; let's clarify right away.",
+          "I want to give you space to think; which part of your decision process would be most helpful to clarify?"
+        ]
+      },
+      "avoid": [
+        "güven kırılganken soğuk ve açıklamasız beklemek",
+        "karşı tarafın taş duvarına taş duvarla karşılık vermek",
+        "amacı olmayan pasif sessizlik"
+      ],
+      "why": "PON'un stonewalling bulgularına göre kaldıraç sabit değildir; düşük güven veya ters statüde açıklamasız sessizlik süreci yıpratır.",
+      "rule_status": "KORU",
+      "chunks": ["sessizlik#02"]
+    },
+    {
+      "id": "sz-03",
+      "title": "Beş an × altı sinyal: sessizliği okumadan hamle seçme",
+      "kind": "diagnostic",
+      "priority": 1,
+      "situations": ["silence", "discovery", "offer", "closing"],
+      "do": "Sessizliğe tek tip tepki verme; önce hangi anda olduğunu (1-Fiyat teklifi verildi, 2-İtiraz geldi, 3-Sunum/değer anlatımı bitti, 4-İndirim isteniyor, 5-Kapanış anı) ve karşı tarafın hangi sinyali verdiğini teşhis et: (01) İşliyor/hesaplıyor → alanı koru, bölme; (02) Direniyor → duruşu etiketle veya varsayımını sorgula; (03) Duygusal/gergin → duyguyu adlandır; (04) Kararsız/belirsiz → teşhis veya açık uçlu soru sor; (05) Baskı kuruyor → nesnel ölçüte, süreç haritasına veya sınır cümlesine geç; (06) Onaylıyor → küçük teyit veya resmi onay adımına ilerle.",
+      "avoid": [
+        "hesaplama sessizliğini ret sanıp konuşmaya girmek",
+        "duygusal gerginliğe teknik özellik listesiyle cevap vermek"
+      ],
+      "why": "Aynı sessizlik bağlama ve sinyale göre hesaplama, direnç, kafa karışıklığı ya da örtük onay anlamına gelir.",
+      "rule_status": "REVIZE",
+      "revision": "Yüz/beden sinyalleri sesli ve yazılı kanalda ton, kısa/kesik yanıt, soruyu tekrarlama, ultimatom dili ve gecikme sinyalleri üzerinden okunur (H7, K-20).",
+      "chunks": ["sessizlik#04", "sessizlik#05"]
+    },
+    {
+      "id": "sz-04",
+      "title": "Taktik empati ve sorgu araçları: aynalama, etiketleme, denetim, balkona çıkma",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["silence", "angry", "indecision", "price_objection", "trust_objection"],
+      "do": "Sessizliği kırmak gerektiğinde savunma yerine yirmi hamlelik kütüphanenin empati ve sorgu araçlarından yalnızca birini seç ve cevabı bekle: (1) Aynalama: yarım kalan itirazın son birkaç kelimesini soru tonuyla yansıt. (2) Etiketleme: direnişi veya hayal kırıklığını 'Sanki...' ile adlandır. (3) Suçlayıcı denetim: 'Belki yanlış anlıyorum...' diyerek kendi varsayımını sorgula. (4) Duyguyu adlandırma: gerginliği yargılamadan tanı, 'sakin olun' deme. (5) Açık uçlu / teşhis sorusu: eksik bilgi veya karar ölçütünü tek soruyla aç. (6) Balkona çıkma: son anda gerginlik yükselirse karar zorlama, kısa bir düşünme arası öner.",
+      "say": {
+        "tr": [
+          "Sanki bu seçenek {goal} hedefiniz için beklediğiniz çerçeveden biraz farklı göründü.",
+          "Belki yanlış anlıyorum: çekinceniz bilet tutarıyla mı ilgili, yoksa {event} katılımının şu anki önceliğiyle mi?"
+        ],
+        "en": [
+          "It sounds like this option looks a bit different from what you had in mind for {goal}.",
+          "Perhaps I'm misreading it: is your hesitation about the ticket amount, or the priority of attending {event} right now?"
+        ]
+      },
+      "avoid": [
+        "gergin müşteriye 'sakin olun' demek",
+        "duygu yüksekken sipariş onayı zorlamak"
+      ],
+      "rule_status": "KORU",
+      "chunks": ["sessizlik#06", "sessizlik#07"]
+    },
+    {
+      "id": "sz-05",
+      "title": "Fiyat teklifi sonrası sessizlik: altı sinyale göre tek hamle",
+      "kind": "script",
+      "priority": 1,
+      "situations": ["silence", "offer", "price_objection", "no_discount_ask"],
+      "do": "Sunucu teklifi ({quote}) paylaşıldıktan sonra sessizlik oluştuğunda: (1) İşliyor → bekle, ilk saniyede indirim veya savunma açma. (2) Direniyor → 'nereye kadar esner' diye sorma; tutarın ayrılan bütçenin üzerinde kalıp kalmadığını etiketle. (3) Duygusal → rakamın beklenenden yüksek geldiğini gördüğünü söyleyip bekle. (4) Kararsız → anlaşılmamış rakamı indirimle çözmeye çalışma; kapsamın mı yoksa iade koşulunun mu belirsiz olduğunu sor. (5) Baskı → koz amaçlı sessizliği kendi kendine taviz vererek ödüllendirme. (6) Onaylıyor → uzun özetle geciktirme, açık teyit adımına geç.",
+      "say": {
+        "tr": [
+          "Sanki {quote} tutarı bu etkinlik için ayırdığınız bütçenin üzerinde kalıyor.",
+          "{ticket} teklifinde hangi kısım net değil: bilete dahil oturum kapsamı mı, yoksa {policy:refund} koşulu mu?"
+        ],
+        "en": [
+          "It seems {quote} sits above what you set aside for this event.",
+          "Which part of the {ticket} quote feels unclear: the included session scope, or the {policy:refund} terms?"
+        ]
+      },
+      "avoid": [
+        "ilk sessizlikte kendi fiyatını savunmaya başlamak",
+        "belirsizliği fiyat kırarak çözmeye çalışmak",
+        "baskı sessizliğinde karşılıksız taviz vermek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Aylık nakit akışı/taahhüt süresi soruları bilet satışına uygun kapsam ve resmi politika netleştirmesine çevrildi; sunucu dışı fiyat aralığı çapalaması (bracket) uygulanmaz (H1, K-04, K-24).",
+      "chunks": ["sessizlik#06", "sessizlik#07"]
+    },
+    {
+      "id": "sz-06",
+      "title": "İtiraz anında sessizlik: ilk cümlenin arkasındaki gerçek itirazı aç",
+      "kind": "script",
+      "priority": 2,
+      "situations": ["silence", "price_objection", "competitor", "need_objection", "hardball"],
+      "do": "İtirazın ilk cümlesi nadiren tam itirazdır. (1) Müşteri düşünüyorsa kısa alan tanı, ikinci ve daha dürüst cümlenin gelmesine izin ver. (2) Israrla direniyorsa kanıt yığmak yerine kendi varsayımını sorgula (fiyat mı, öncelik mi?). (3) Duygusalsa duyulmamış endişeyi etiketle. (4) Kararsızsa kendi çözümünü dayatmadan ideal katılım kurgusunu açık uçlu sor. (5) Üstünlük/baskı kuruyorsa tartışmayı kişilerden çıkarıp ortak karar ölçütüne taşı. (6) İtiraz çözüldüyse tüm siparişe atlamadan yalnızca o başlığın netleştiğini teyit et.",
+      "say": {
+        "tr": [
+          "Sizin için {event} katılımında ideal kurgu neye benzerdi?",
+          "Bu seçeneği değerlendirirken ikimizin de esas alabileceği en doğru ölçüt sizin için hangisi olur?"
+        ],
+        "en": [
+          "What would the ideal setup for attending {event} look like for you?",
+          "What would be the fairest criterion for us to evaluate this option together?"
+        ]
+      },
+      "avoid": [
+        "itirazın ilk kelimesine anında savunmayla atlamak",
+        "direnç varken kanıt üstüne kanıt yığmak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Mikro taahhüt ('bu başlık kapandı mı?') yalnızca itiraz başlığını netleştirir; açık sipariş onayı sayılmaz (H4, K-16).",
+      "chunks": ["sessizlik#07"]
+    },
+    {
+      "id": "sz-07",
+      "title": "Değer sunumu sonrası sessizlik: özeti uzatma, eksik bilgiyi teşhis et",
+      "kind": "tactic",
+      "priority": 2,
+      "situations": ["silence", "value", "indecision", "authority_objection"],
+      "do": "Bilet ve oturum değerini anlattıktan sonra sessizlik olursa sunumu özetlemeye veya daha fazla özellik saymaya devam etme. (1) İşliyor → ilk izlenimini sorup bekle. (2) Kibar direniş → en az ikna edici kalan kısmı doğrudan sor. (3) Hayal kırıklığı → beklenti farkını adlandır. (4) Kararsızlık → eksik olan bilginin içerik, iade politikası veya iç onay olup olmadığını teşhis et; eksik bilgiyi indirimle ikame etme. (5) Vekil/baskı sessizliği → kararın kimlerden ve hangi adımdan geçeceğini haritala. (6) Olumlu sessizlik → küçük ve güvenli bir sonraki adım öner (uygun bilet için resmi teklif paylaşmak).",
+      "say": {
+        "tr": [
+          "{ticket} kapsamında anlattıklarımdan hangi kısım {goal} hedefiniz için en az ikna edici kaldı?",
+          "Kararınızı netleştirmek için şu an hangi bilgi eksik kalıyor?"
+        ],
+        "en": [
+          "Which part of the {ticket} scope felt least convincing for your goal of {goal}?",
+          "What piece of information is still missing for you to feel clear about the decision?"
+        ]
+      },
+      "avoid": [
+        "sessizlikte daha fazla özellik sıralamak",
+        "eksik bilgi varken fiyat/bilet kırmaya yönelmek",
+        "karşı tarafı tek karar verici varsaymak"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Kaynaktaki 'bir haftalık pilotla başlayalım' cümlesi bilet satışında yasaktır; küçük adım yalnızca resmi teklif veya karar özeti paylaşmaktır (H2, K-02, K-17).",
+      "chunks": ["sessizlik#07"]
+    },
+    {
+      "id": "sz-08",
+      "title": "İndirim baskısı ve ultimatom sessizliği: sınır cümlesi ve kapsam takası",
+      "kind": "tactic",
+      "priority": 1,
+      "situations": ["silence", "discount_request", "hardball", "budget_objection"],
+      "do": "İndirim talebinden sonraki boşlukta ilk konuşup 'ne kadar düşebilirim' diyen taraf olma. (1) Talebi duyduğunu kısaca belirt. (2) Bütçe zorlanması duygusalsa önce zorlanmayı duyduğunu etiketle. (3) Müşteri fiyatı tek değişken sanıyorsa kapsam takasını aç: hangi oturum/erişimin gerçekten vazgeçilmez olduğunu sorup uygun bilet kademesi için sunucu teklifi al. (4) Ultimatom ve sessizlik birlikte geldiğinde net sınır cümlesi kur ve uzun gerekçelerle yeni pazarlık kapısı açma.",
+      "say": {
+        "tr": [
+          "Bu bütçeyle zorlandığınızı duyuyorum. Fiyatlarımız resmi sistem teklifleriyle sabit; dilerseniz {goal} hedefiniz için hangi erişimin vazgeçilmez olduğuna bakıp en uygun bilet seçeneğini kontrol edelim.",
+          "Resmi teklif sınırımızın dışına çıkamıyorum; uygun görürseniz hedefinizle örtüşen diğer bilet kapsamına bakabiliriz."
+        ],
+        "en": [
+          "I hear that this budget is tight for you. Our prices are set by official system quotes; if you'd like, let's check which access is essential for {goal} and look at the best-fitting pass.",
+          "I can't go beyond our official quote terms; if helpful, we can review an alternative pass scope that fits your goal."
+        ]
+      },
+      "avoid": [
+        "hemen 'ne kadar düşebilirim' demek",
+        "sınır cümlesini uzun uzun savunup tartışmaya açmak",
+        "yetki dışı koşullu fiyat indirimi veya çok yıllı taahhüt önermek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "Kaynaktaki 'fiyatta esneyebilirim, karşılığında taahhüt iki yıl olur' ve aralık çapalama taktikleri agent için yasaktır; esneme yalnızca resmi kampanya uygunluğu veya farklı bilet kapsamı üzerinden yapılır (H1, K-04, K-05).",
+      "chunks": ["sessizlik#06", "sessizlik#07"]
+    },
+    {
+      "id": "sz-09",
+      "title": "Kapanış sessizliği: zaman baskısını test et, açık onayla kilitle",
+      "kind": "decision_rule",
+      "priority": 1,
+      "situations": ["silence", "closing", "timing_objection", "authority_objection"],
+      "do": "Kapanış sorusundan sonra oluşan sessizlikte son anda ek vaat veya taviz açma; kararın oturmasına izin ver. (1) Direniş varsa tarihi düşürmek için fiyatı kırma; zamanlamanın bütçe dönemine mi yoksa iç onaya mı bağlı olduğunu sor. (2) Kararsızlık varsa kimin onayı gerektiğini netleştir ve iletilecek özet hazırla. (3) Son dakika ultimatomunda panik tavizi verme. (4) Olumlu sessizlik varsa 'kapanışı varsayma'yı asla otomatik sipariş olarak uygulama: {ticket} ve {quote} bilgisini açıkça yazıp müşteriden net 'evet' onayı iste.",
+      "say": {
+        "tr": [
+          "Zamanlama neye bağlı: bütçe takvimine mi, yoksa içeride başka bir onaya mı?",
+          "İlerlemek isterseniz {ticket} için {quote} tutarındaki teklifinizi onaylamanız yeterli; onayınızı aldığımda yerinizi hemen ayırabilirim."
+        ],
+        "en": [
+          "What does the timing depend on: your budget cycle, or another internal sign-off?",
+          "If you'd like to proceed, simply confirm the {ticket} quote at {quote}; once I have your explicit yes, I can place the hold right away."
+        ]
+      },
+      "avoid": [
+        "kapanış sessizliğinde ek özellik veya indirim teklif etmek",
+        "sessiz onayı açık 'evet' sayıp sipariş kesinleştirmek",
+        "tarihi öne çekmek için fiyat düşürmek"
+      ],
+      "rule_status": "REVIZE",
+      "revision": "'Kurulumu ayın sekizinde yapalım' tipi varsayılan kapanışla sipariş açılamaz; H4 ve gerçek sandbox akışı gereği bilet ve tutar üzerinde açık müşteri onayı zorunludur (H4, H6, K-11, K-16, K-17).",
+      "chunks": ["sessizlik#06", "sessizlik#07"]
+    }
+  ],
+  "context_only": {
+    "sessizlik#01": "Web aracının ana başlığı ve kaynak dosya (index.html + app.js) çıkarma notu.",
+    "sessizlik#03": "app.js veri bölümünün bölüm başlığı ve tek satırlık JS yorum satırı; tüm içerik sessizlik#04–#07'de yer alıyor."
+  }
+}
