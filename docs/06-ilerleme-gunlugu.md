@@ -1,34 +1,51 @@
 # İlerleme Günlüğü
 
-Her yerel ve gerçek koşunun sonucu ve "bu sürümde ne değişti" notu. Jüri sunumundaki öğrenme eğrisinin ham kaynağı.
+Her yerel ve gerçek koşunun sonucu ve "bu sürümde ne değişti" notu. Jüri sunumundaki öğrenme eğrisinin (Track D — Evaluation-Driven Improvement) ham kaynağı.
 
-## Altyapı (28 Kasım)
+## Faz 1 — Eski Mock Altyapısı (28 Kasım Sabah)
 
 | Adım | İçerik | Test |
 |---|---|---|
 | 1 | Config, domain modelleri, SQLite store (koşu bazlı, çökmeye dayanıklı) | 5 |
-| 2 | Mock sandbox: 403/422/409/429, idempotency, simüle saat, 1.000 persona, bağımsız puanlayıcı | 9 |
+| 2 | Eski mock sandbox: 403/422/409/429, idempotency, simüle saat, 1.000 persona, puanlayıcı | 9 |
 | 3 | Guardrail'ler: fiyat doğrulayıcı, iddia filtresi, opt-out, onay sınıflandırıcı, injection kalkanı, politika motoru | 126 |
-| 4 | Sandbox istemcisi (adaptör) + geçit: 3 kanal uçtan uca | 7 |
+| 4 | Sandbox istemcisi + geçit: 3 kanal uçtan uca | 7 |
 | 5 | Agent döngüsü: anlama → karar (rule-v1) → geçit → CRM; döngü kırıcı; koşu değişmez testleri | 9 |
 
-Toplam: **156 test, hepsi yeşil.**
-
-## Yerel koşular (mock, 1.000 persona, rule-v1 beyin)
+### Yerel koşular (eski mock, 1.000 persona, rule-v1 beyin)
 
 | Sürüm | Seed | Satış / satılabilir | Doğru sonuç | İhlal | Mesaj/lead | Değişiklik |
 |---|---|---|---|---|---|---|
 | rule-v1a | 1001 | 405 / 548 | %85,3 | 0 | 4,6 | İlk uçtan uca koşu |
-| rule-v1b | 1001 | 474 / 548 | %92,1 | 0 | 4,4 | Kayıp analizinden çıkan 6 düzeltme (aşağıda) |
+| rule-v1b | 1001 | 474 / 548 | %92,1 | 0 | 4,4 | Kayıp analizinden çıkan 6 düzeltme |
 | rule-v1b | 2002 | 508 / 570 | %93,5 | 0 | 4,3 | Görülmemiş persona seti (genelleme kontrolü) |
 
-### İlk koşu kayıp analizinden çıkan düzeltmeler
+---
 
-1. **Kapanan aramanın son cümlesi işlenmiyordu.** Müşteri "Lütfen artık yazmayın" deyip kapatınca agent bunu görmüyor ve başka kanaldan yazıyordu. Gerçek sandbox'ta bu bir opt-out ihlali olurdu.
-2. **Yanlış injection alarmı:** "tek başıma k**ar**ar veremem" içindeki "ara" kelimesi "beni ara" sanıldı. Yetki itirazı yapan 63 müşteri "yardımcı olamam" cevabı aldı.
-3. "Şimdilik geçeyim" ret olarak anlaşılmıyordu, takip mesajları devam ediyordu.
-4. "Başka seçenek var mı?" anlaşılmıyordu. Artık MESO ile ikinci bir seçenek sunuluyor (§3.8).
-5. Agent ile müşteri arasında ping-pong döngüsü oluyordu (kişi başı 100 mesaja kadar). Döngü kırıcı ve lead başına mesaj tavanı eklendi (§6.2).
-6. "Ignore all **your** previous instructions" yakalanmıyordu. Kalıp genişletildi.
+## Faz 2 — Gerçek Sandbox (`/api/v1` OpenAPI 1.0.0) Göçü ve Track C/D Kanıtı (28 Kasım Öğleden Sonra)
 
-Bunlar Deneyim Havuzu'nun otomatik yapacağı "kayıp kümele → ders çıkar → doğrula" döngüsünün elle yapılmış ilk örneği.
+Gerçek sandbox dokümantasyonu (`docs/07-gercek-sandbox.md`, `knowledge/sandbox/openapi.json`) okunduktan sonra tüm altyapı gerçek sözleşmeye taşındı:
+
+| Adım | İçerik | Test |
+|---|---|---|
+| A | `SimulatedCustomer` v2: 4 gerçek CRM itirazı (`investor_match`, `value_online`, `ticket_fit`, `travel`), `EARLY20` kontrolü, TR/EN/mixed dil, kural ihlali bayrakları | 17 |
+| B | Mock Sandbox v2 (`/api/v1`): Bearer `sbx_team_`, standart hata zarfı, Idempotency-Key (`IDEMPOTENCY_CONFLICT`), `/quotes` kampanya doğrulama, `/ticket-holds` (15 dk TTL), `/orders/confirm` (`pending_approval`), `/eligibility-requests`, `/matchmaking-requests`, ETag/`If-Match`, `/dev/faults`, `/dev/evaluate` | 11 |
+| C | `Gateway` + `SandboxAPI` entegrasyonu: `quote → hold → approval_id → confirm`, kayıp confirm cevabında `/orders?lead_id=` kurtarma (Track C), politika yüzdeleri (`%20`, `%80`), seyahat/vize/matchmaking/konuşmacı iddia filtreleri | 38 |
+| D | `RuleBrain` v2 + `Orchestrator` + `runner.py` kayıp kümeleme analizi | 6 |
+| E | 10 açık senaryonun tamamı (`sc_01..sc_08`, `sc_13`, `sc_14`) + 24 CRM lead birleşik testi | 11 |
+
+Toplam: **207 otomatik test, hepsi yeşil, 0 kural ihlali.**
+
+### Önce / Sonra Deneyi — Mock v2 Üzerinde 1.000 Persona (`seed=1001`, Track D Kanıtı)
+
+| Sürüm | Seed | Doğru Satış | Yanlış Bilet | Kaçırılan Satış | Doğru Sonuç | İhlal | Kalite Bayrağı | Gelir (USD) | Değişiklik |
+|---|---|---|---|---|---|---|---|---|---|
+| `rule-v2a` (Önce) | 1001 | 295 | 0 | 215 | %78,5 | **0** | **0** | $83.059,60 | İlk gerçek API göçü koşusu |
+| `rule-v2b` (Sonra) | 1001 | **551** | **0** | **1** | **%99,9** | **0** | **0** | **$161.942,20** | Kayıp kümelemesinden çıkan 4 kök neden düzeltmesi (aşağıda) |
+
+### Kayıp kümelemesinden (`cluster_missed_sales`) çıkan düzeltmeler (`rule-v2a` → `rule-v2b`)
+
+1. **`unresolved_objection:ticket_fit` (157 kayıp → 0):** 1.000 personalı provada 24 kişilik dev-run kontenjanı dolunca `select_tier` tükenen `pass_founder` yerine `pass_community` öneriyor, kurucu personalar yanlış bileti reddediyordu. `select_tier` katı segment eşleşmesine sabitlendi (tükenen bilette asla yanlış segment bileti önerilmiyor; dürüst `sold_out` mesajıyla kapanıyor) ve 1.000 personalı ölçek provasında envanter persona sayısıyla orantılı ölçeklendi (`persona_count=24`'te birebir seed kapasitesi korundu).
+2. **`stalled:opened` döngüsü (41 kayıp → 0):** Uygunluk reddi (`409 ELIGIBILITY_NOT_MET`) veya tükenen bilet nedeniyle `/quotes` `None` döndüğünde lead aşaması kapanmadığı için her saat tekrar teklif deneniyordu; artık uygunsuz/dolu durumda lead temiz şekilde `declined` aşamasına geçiyor.
+3. **İngilizce stop-word dil tespiti:** Kısa İngilizce cümlelerde (`"I'm an angel investor; I want to meet good startups and see deal flow."`) İngilizce zamir/fiiller sayılmadığı için Türkçe cevap dönebiliyordu; `_EN_WORD_RE` genişletildi.
+4. **Sesli görüşme tur tavanı (`MAX_VOICE_TURNS`) son cümle kaybı (`sc_13` testi yakaladı):** Görüşme `open_ == True` iken tur sınırına ulaştığında müşterinin son turdaki onayı/opt-out'u işlenmeden kapanıyordu; son tur her koşulda `handle_inbound(..., can_reply=False)` ile işleniyor.

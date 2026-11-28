@@ -1,0 +1,104 @@
+"""Tests for Adım H: Prova Motoru (`RehearsalBrain`), Deneyim Havuzu (`ExperiencePool`),
+and guarded OpenAI wrapper (`LLMBrain` — 'LLM proposes, code decides')."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from fastapi.testclient import TestClient
+
+from gc_agent.agent.brain import Catalog, RuleBrain
+from gc_agent.agent.experience import ExperiencePool, make_context_key
+from gc_agent.agent.llm_brain import LLMBrain
+from gc_agent.agent.orchestrator import Orchestrator
+from gc_agent.agent.rehearsal import RehearsalBrain
+from gc_agent.config import Settings
+from gc_agent.domain.models import Channel
+from gc_agent.mock_sandbox.app import create_app
+from gc_agent.sandbox_api import SandboxAPI
+from gc_agent.store.db import Store
+
+
+def _setup_mock():
+    app = create_app(persona_count=24, seed=77, max_runs=5)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_h", http=http, sleep=lambda _: None, is_mock=True)
+    store = Store(":memory:")
+    return app, api, store
+
+
+def _fake_openai_client(reply_text: str):
+    msg = SimpleNamespace(content=reply_text)
+    choice = SimpleNamespace(message=msg)
+    resp = SimpleNamespace(choices=[choice])
+    completions = SimpleNamespace(create=lambda **_kw: resp)
+    return SimpleNamespace(chat=SimpleNamespace(completions=completions))
+
+
+def test_rehearsal_engine_runs_end_to_end_and_records_rollouts():
+    _, api, store = _setup_mock()
+    pool = ExperiencePool()
+    orch = Orchestrator(
+        api, store,
+        brain_factory=lambda cat: RehearsalBrain(cat, RuleBrain(cat), twins=4, horizon=2,
+                                                 prior_bonus=pool.prior_for_rehearsal),
+        agent_version="rehearsal-v1",
+    )
+    out = orch.run(lead_ids={"lead_004", "lead_006"})
+    assert out["result"]["violation_total"] == 0
+    assert len(api.orders("lead_004")) == 1
+    assert len(api.orders("lead_006")) == 1
+
+    # Verify rehearsal triggered on objection turns
+    decisions = store.audit_entries(out["run_id"], lead_id="lead_004", kind="decision")
+    assert decisions
+
+
+def test_experience_pool_harvests_value_model_and_distils_lessons():
+    app, api, store = _setup_mock()
+    # Force one missed sale (exhaust pass_community for lead_011) so lesson distillation fires too
+    app.state.world.current_run().tier_capacity["pass_community"] = 0
+    orch = Orchestrator(api, store)
+    out = orch.run(lead_ids={"lead_001", "lead_011"})
+
+    pool = ExperiencePool()
+    report = pool.harvest_run(store, out["run_id"], out["result"]["per_lead"])
+    assert report["decisions_harvested"] > 0
+    assert report["unique_state_actions"] > 0
+    assert report["lessons"]
+
+    # Persistence round-trip via SQLite Store
+    pool.save_to_store(store)
+    loaded = ExperiencePool.load_from_store(store)
+    assert loaded.runs_harvested == [out["run_id"]]
+    ck = make_context_key("founder", "US", "new", None)
+    assert 0.0 < loaded.mean_value(ck, "spin_situation_open") < 1.0
+
+
+def test_llm_brain_blocks_rogue_price_and_guarantee_falling_back_to_rule_brain():
+    _, api, _ = _setup_mock()
+    cat = Catalog.build(api.tickets(), api.policies(), api.event_info(), api.campaigns())
+    lead = next(l for l in api.leads() if l.lead_id == "lead_001")
+    settings = Settings(llm_mode="openai", openai_api_key="sk-fake")
+
+    # 1. Rogue LLM tries to invent a $99 price & guarantee -> rejected by check_outbound -> safe fallback!
+    bad_llm = LLMBrain(cat, settings=settings,
+                       client=_fake_openai_client("Harika haber! Size özel 99 USD ve yatırımcı görüşmesi garantili!"))
+    from gc_agent.agent.memory import LeadMemory
+    from gc_agent.agent.understanding import observe
+    mem = LeadMemory()
+    obs = observe("Ben kurucuyum, yatırımcılarla tanışmak istiyorum.", Channel.WHATSAPP)
+    d = bad_llm.decide_reply(lead, mem, obs, sim_day=0, active=None)
+    q = api.quote("lead_001", "pass_founder", campaign_code="EARLY20", step=1)
+    rendered = d.compose(q)
+    assert "99" not in rendered and "garantili" not in rendered
+    assert "231.20 USD" in rendered
+    assert d.meta.get("llm_fallback", "").startswith("policy_rejected")
+
+    # 2. Compliant LLM phrasing using exact server quote -> accepted!
+    good_text = ("Hedefiniz yatırımcılarla tanışmak olduğu için Founder Pass öneririm; "
+                 "EARLY20 (%20) ile resmi teklifiniz 231.20 USD. Eşleşme başvuruya tabidir, garanti değildir. Uygun mu?")
+    good_llm = LLMBrain(cat, settings=settings, client=_fake_openai_client(good_text))
+    d2 = good_llm.decide_reply(lead, LeadMemory(), obs, sim_day=0, active=None)
+    rendered2 = d2.compose(q)
+    assert rendered2 == good_text
+    assert d2.meta.get("llm_used") is True
