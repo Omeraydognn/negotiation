@@ -553,9 +553,11 @@ class Orchestrator:
             self.stats.inbound += 1
             res = self.handle_inbound(lead, Channel.VOICE, reply, call_id=call_id)
             if res is None or not res.sent:
+                reply = None
                 break
             reply, open_ = res.reply, res.call_open
-        if reply and not open_:
+        if reply:
+            # Final customer turn (either customer hung up or we hit MAX_VOICE_TURNS cap): MUST be processed!
             self.stats.inbound += 1
             self.handle_inbound(lead, Channel.VOICE, reply, call_id=None, can_reply=False)
 
