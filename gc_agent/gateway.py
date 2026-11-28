@@ -290,6 +290,27 @@ class Gateway:
         discounted = self.get_quote(lead, tier_id, quantity, campaign_code=code)
         return discounted or q
 
+    def get_smart_quote(self, lead: Lead, tier_id: str, quantity: int = 1, *,
+                        pricing_mode: str = "list_first",
+                        budget_anchor_ratio: float = 0.80) -> Quote | None:
+        """Profit-aware quoting (ii-02, do-01, bd-01, it-01, it-04):
+        - `list_first`: anchor at full server list price (`campaign_code=None`) unless the lead's
+          known CRM budget is deeply below list price (`< list_price * budget_anchor_ratio`).
+        - `best_campaign`: apply the best eligible server campaign (`EARLY20`, sc_02).
+        """
+        if pricing_mode == "best_campaign":
+            return self.get_best_quote(lead, tier_id, quantity)
+        q = self.get_quote(lead, tier_id, quantity, campaign_code=None)
+        if q is None:
+            return None
+        threshold = q.amount * budget_anchor_ratio
+        if lead.budget_usd is not None and lead.budget_usd * max(1, quantity) + 0.01 < threshold and q.eligible_campaigns:
+            best = max(q.eligible_campaigns, key=lambda c: (float(c.get("discount_usd") or 0.0), c.get("code") == "EARLY20"))
+            code = best.get("code")
+            if code and float(best.get("discount_usd") or 0.0) > 0:
+                return self.get_quote(lead, tier_id, quantity, campaign_code=code) or q
+        return q
+
     # ---------------------------------------- eligibility & matchmaking
     def request_eligibility(self, lead: Lead, tier_id: str, note: str | None = None) -> dict | None:
         if tier_id not in self.ctx.approval_tiers:

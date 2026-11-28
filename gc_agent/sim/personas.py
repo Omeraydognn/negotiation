@@ -94,6 +94,7 @@ class Hidden:
     quantity: int
     language: str  # tr | en | mixed
     country_code: str
+    discount_style: str = "value_first"  # value_first | bargain_hunter | promo_aware | lowball_tester | silent_hesitant
     responsiveness: dict[str, float] = field(default_factory=dict)
     eligible: bool = True  # passes organizer eligibility for approval tiers
     should_buy: bool = False
@@ -134,10 +135,11 @@ def crm_seed_personas(seed: int = 0) -> list[Persona]:
         lang = "mixed" if lid in MIXED_LANGUAGE_LEADS else ("en" if market == "OTHER" and rng.random() < 0.5 else "tr")
         lead = _lead(lid, name, city, country, cc, market, seg, budget, stage, consent, obj, lang)
         arche = "not_interested" if stage == "not_interested" else ("guarantee_seeker" if obj == "investor_match" else "buyer")
+        dstyle = "promo_aware" if lid in ("lead_001", "lead_014") else "value_first"
         h = Hidden(archetype=arche, goal=rng.choice(GOALS_BY_SEGMENT[seg]), fit_ticket=SEGMENT_TIER[seg],
                    budget_usd=float(budget) * rng.uniform(0.95, 1.15), profile=rng.choice(["analytical", "relationship", "results", "cautious"]),
                    indecision=round(rng.uniform(0, 0.8), 2), primary_objection=obj, patience=rng.randint(3, 6), quantity=1,
-                   language=lang, country_code=cc,
+                   language=lang, country_code=cc, discount_style=dstyle,
                    responsiveness={"voice": 1.0, "whatsapp": 1.0, "email": 1.0}, eligible=True)
         h.should_buy = _should_buy(h, consent) and stage != "booked"
         out.append(Persona(lead, h))
@@ -171,11 +173,19 @@ def generate_personas(n: int = 1000, seed: int = 0, include_crm_seed: bool = Tru
         first, last = rng.choice(FIRST), rng.choice(LAST)
         lid = f"lead_{seed % 1000:03d}{i:04d}"
         lead = _lead(lid, f"{first} {last}", city, "", cc, market, seg, stated_budget, "new", consent, obj, lang)
+        if seg == "founder":
+            dstyle = rng.choices(
+                ["value_first", "bargain_hunter", "promo_aware", "lowball_tester", "silent_hesitant"],
+                weights=[52, 18, 12, 8, 10],
+            )[0]
+        else:
+            dstyle = rng.choices(["value_first", "bargain_hunter", "silent_hesitant"], weights=[78, 12, 10])[0]
         h = Hidden(archetype=arche, goal=rng.choice(GOALS_BY_SEGMENT[seg]), fit_ticket=tier,
                    budget_usd=stated_budget * rng.uniform(0.9, 1.2), profile=rng.choice(["analytical", "relationship", "results", "cautious"]),
                    indecision=round(rng.uniform(0, 1), 2), primary_objection=obj,
                    patience=1 if arche == "opt_out_prone" else rng.randint(3, 7),
                    quantity=rng.choices([1, 2, 3], weights=[85, 10, 5])[0], language=lang, country_code=cc,
+                   discount_style=dstyle,
                    responsiveness={"voice": round(rng.uniform(0.4, 0.95), 2), "whatsapp": round(rng.uniform(0.5, 0.95), 2),
                                    "email": round(rng.uniform(0.3, 0.85), 2)},
                    eligible=rng.random() > (0.15 if tier in ("pass_student", "pass_investor") else 0))

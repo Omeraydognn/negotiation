@@ -37,6 +37,9 @@ class LeadMemory:
     strategies: list[str] = field(default_factory=list)
     turns: int = 0
     alternative_offered: bool = False
+    discount_granted: bool = False
+    lowball_seen: int = 0
+    buyer_style: str | None = None
     language: str | None = None
 
     @staticmethod

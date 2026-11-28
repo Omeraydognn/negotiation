@@ -373,11 +373,12 @@ class RunState:
 
 
 class _World:
-    def __init__(self, persona_count: int, seed: int, max_runs: int):
+    def __init__(self, persona_count: int, seed: int, max_runs: int, initial_run_index: int = 1):
         self.lock = threading.RLock()
         self.persona_count = persona_count
         self.default_seed = seed
         self.max_runs = max_runs
+        self._run_seq = itertools.count(max(1, initial_run_index))
         self.runs: dict[str, RunState] = {}
         self.active_run_id: str | None = None
         self.idem: dict[tuple[str, str, str], tuple[str, int, Any, dict[str, str]]] = {}
@@ -393,7 +394,7 @@ class _World:
     def create_run(self, seed: int | None = None, persona_count: int | None = None) -> RunState:
         if len(self.active_runs()) >= self.max_runs:
             raise MockApiError(409, "RUN_LIMIT_REACHED", f"At most {self.max_runs} active dev runs per team")
-        idx = len(self.runs) + 1
+        idx = next(self._run_seq)
         rid = f"run_{idx:03d}"
         s = self.default_seed if seed is None else seed
         n = self.persona_count if persona_count is None else persona_count
@@ -422,9 +423,9 @@ def _idem_required(method: str, path: str) -> bool:
     return False
 
 
-def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5) -> FastAPI:
+def create_app(persona_count: int = 24, seed: int = 0, max_runs: int = 5, initial_run_index: int = 1) -> FastAPI:
     app = FastAPI(title="Global Connect MOCK Sandbox v2", version="1.0.0")
-    world = _World(persona_count=persona_count, seed=seed, max_runs=max_runs)
+    world = _World(persona_count=persona_count, seed=seed, max_runs=max_runs, initial_run_index=initial_run_index)
     app.state.world = world
     router = APIRouter(prefix="/api/v1")
 

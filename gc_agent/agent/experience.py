@@ -18,7 +18,6 @@ from typing import Any
 
 from gc_agent.agent.memory import LeadMemory
 from gc_agent.domain.models import Lead
-from gc_agent.runner import cluster_missed_sales
 from gc_agent.store.db import Store
 
 
@@ -69,10 +68,12 @@ class ExperiencePool:
     def __init__(self, alpha: float = 1.0, beta: float = 1.0):
         self.alpha = alpha
         self.beta = beta
-        # (context_key, strategy) -> [wins, trials]
-        self.stats: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
+        # (context_key, strategy) -> [wins, trials, revenue_cents]
+        self.stats: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])
         self.lessons: list[Lesson] = []
         self.runs_harvested: list[str] = []
+        # Adaptive policy parameters updated automatically from harvested lessons (Track D)
+        self.learned_params: dict[str, float] = {"budget_anchor_ratio": 1.0}
 
     def harvest_run(self, store: Store, run_id: str, per_lead: dict[str, dict] | None = None) -> dict[str, Any]:
         """Extract situation->strategy->outcome records and distil missed-sale lessons from a run."""
@@ -94,17 +95,32 @@ class ExperiencePool:
             won = lead.status.value == "won"
             if per_lead and lid in per_lead:
                 won = per_lead[lid].get("outcome") == "won_correct"
+            order = store.get_order(run_id, lid) if lid else None
+            amt_cents = int(round((order.amount or 0.0) * 100)) if (won and order) else 0
             stage = d["data"].get("stage_before", "new")
             strategy = d["data"].get("strategy", "unknown")
             ckey = make_context_key(lead.segment, lead.market or lead.region, stage, last_obj_by_lead.get(lid))
             slot = self.stats[(ckey, strategy)]
             slot[0] += int(won)
             slot[1] += 1
+            slot[2] += amt_cents
             harvested += 1
 
         new_lessons: list[Lesson] = []
         if per_lead:
+            from gc_agent.runner import cluster_missed_sales
             clusters = cluster_missed_sales(store, run_id, per_lead)
+            unnecessary = sum(1 for v in per_lead.values() if (v.get("margin_leak_usd") or 0) > 0)
+            if unnecessary > 0:
+                # bd-01 / ii-02: CRM stated budgets near list price are conservative; anchor at list price first!
+                self.learned_params["budget_anchor_ratio"] = 0.80
+                new_lessons.append(Lesson(
+                    cluster="unnecessary_preemptive_discount",
+                    evidence_count=unnecessary,
+                    condition="CRM beyan bütçesi liste fiyatının %80-%99 bandında olan kurucu adaylarda",
+                    action="Beyan bütçeyi tavan sanıp peşin EARLY20 verme; önce $289 değer çapası kur, yalnız itiraz gelirse EARLY20 uygula (budget_anchor_ratio=0.80).",
+                    report_ref="bd-01, ii-02, do-01, it-01",
+                ))
             for cluster_name, count in clusters.items():
                 base = cluster_name.split(":")[0]
                 cond, act, ref = LESSON_TEMPLATES.get(
@@ -128,12 +144,19 @@ class ExperiencePool:
                 "lessons": [asdict(l) for l in new_lessons]}
 
     def mean_value(self, context_key: str, strategy: str) -> float:
-        wins, trials = self.stats.get((context_key, strategy), [0, 0])
+        slot = self.stats.get((context_key, strategy), [0, 0, 0])
+        wins, trials = slot[0], slot[1]
         return (self.alpha + wins) / (self.alpha + self.beta + trials)
+
+    def expected_revenue_usd(self, context_key: str, strategy: str) -> float:
+        slot = self.stats.get((context_key, strategy), [0, 0, 0])
+        trials, rev_cents = slot[1], slot[2]
+        return (rev_cents / 100.0) / trials if trials > 0 else 0.0
 
     def sample_thompson(self, context_key: str, strategy: str, rng: random.Random | None = None) -> float:
         r = rng or random
-        wins, trials = self.stats.get((context_key, strategy), [0, 0])
+        slot = self.stats.get((context_key, strategy), [0, 0, 0])
+        wins, trials = slot[0], slot[1]
         losses = max(0, trials - wins)
         return r.betavariate(self.alpha + wins, self.beta + losses)
 
@@ -146,6 +169,7 @@ class ExperiencePool:
             "runs": self.runs_harvested,
             "stats": {f"{ck}::{st}": val for (ck, st), val in self.stats.items()},
             "lessons": [asdict(l) for l in self.lessons],
+            "learned_params": self.learned_params,
         }
         store.kv_set(key, json.dumps(payload, ensure_ascii=False))
 
@@ -159,6 +183,9 @@ class ExperiencePool:
         pool.runs_harvested = list(data.get("runs", []))
         for composite, val in data.get("stats", {}).items():
             ck, _, st = composite.partition("::")
-            pool.stats[(ck, st)] = [int(val[0]), int(val[1])]
+            rev_c = int(val[2]) if len(val) > 2 else 0
+            pool.stats[(ck, st)] = [int(val[0]), int(val[1]), rev_c]
         pool.lessons = [Lesson(**l) for l in data.get("lessons", [])]
+        for k, v in (data.get("learned_params") or {}).items():
+            pool.learned_params[k] = float(v)
         return pool

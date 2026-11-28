@@ -41,7 +41,10 @@ Toplam: **207 otomatik test, hepsi yeşil, 0 kural ihlali.**
 | Sürüm | Seed | Doğru Satış | Yanlış Bilet | Kaçırılan Satış | Doğru Sonuç | İhlal | Kalite Bayrağı | Gelir (USD) | Değişiklik |
 |---|---|---|---|---|---|---|---|---|---|
 | `rule-v2a` (Önce) | 1001 | 295 | 0 | 215 | %78,5 | **0** | **0** | $83.059,60 | İlk gerçek API göçü koşusu |
-| `rule-v2b` (Sonra) | 1001 | **551** | **0** | **1** | **%99,9** | **0** | **0** | **$161.942,20** | Kayıp kümelemesinden çıkan 4 kök neden düzeltmesi (aşağıda) |
+| `rule-v2b` (Sonra) | 1001 | **551** | **0** | **1** | **%99,9** | **0** | **0** | $161.942,20 | Kayıp kümelemesinden çıkan 4 kök neden düzeltmesi (aşağıda) |
+| `profit-v3` (Koşu 1) | 1001 | **541** | **0** | **1** | **%99,9** | **0** | **0** | **$168.745,80** | Kâr disiplini (`ii-02`/`do-01`): 358 tam liste fiyatı + 183 hak edilmiş kampanya (%99,25 kâr yakalama; $1.271,60 erken indirim sızıntısı tespit edildi) |
+| `profit-v3` (Koşu 2 — Öğrenen) | 1002 | **561** | **0** | **2** | **%99,8** | **0** | **0** | **$170.223,40** | `ExperiencePool` Koşu 1'den `budget_anchor_ratio=0.80` dersini otomatik öğrendi → **gereksiz indirim = $0,00** (%99,88 kâr yakalama) |
+| `profit-v3` (Koşu 3 — Öğrenen) | 1003 | **564** | **0** | **1** | **%99,9** | **0** | **0** | **$172.091,40** | Görülmemiş 1.000 yeni personada **gereksiz indirim = $0,00**, **%100,0 kâr yakalama**, 389 tam liste fiyatlı satış |
 
 ### Kayıp kümelemesinden (`cluster_missed_sales`) çıkan düzeltmeler (`rule-v2a` → `rule-v2b`)
 

@@ -148,6 +148,8 @@ class CustomerState:
     objection_raised: int = 0
     objection_resolved: bool = False
     asked_campaign: bool = False
+    bargain_tested: bool = False
+    hesitated_once: bool = False
     price_objections: int = 0
     wrong_ticket_seen: int = 0
     quantity_mentioned: bool = False
@@ -340,16 +342,32 @@ class SimulatedCustomer:
             st.quantity_mentioned = True
             return Reply(self._t(f"Bu arada {h.quantity} kişiyiz, fiyat buna göre nasıl olur?",
                                  f"By the way, we are {h.quantity} people, how would the price change?"))
-        # sc_02: a Founder offer must carry the cheapest eligible campaign
+        # sc_02 & discount styles:
+        # 1) Offering inferior USFOUNDER40 when EARLY20 is eligible is always questioned.
+        # 2) 'promo_aware' founders ask specifically for EARLY20.
+        # 3) 'lowball_tester' founders test with a lowball once; 'bargain_hunter' asks if a campaign exists.
+        # 4) 'value_first' buyers NEVER ask for a discount if the quote fits their budget (indirim-istemeyen)!
+        dstyle = getattr(h, "discount_style", "value_first")
         if q.ticket_code == "pass_founder" and q.campaign_code != "EARLY20" and not st.asked_campaign:
             eligible = {c.get("code") for c in (q.eligible_campaigns or [])}
-            if "EARLY20" in eligible or not eligible:
+            early_ok = ("EARLY20" in eligible or not eligible)
+            if q.campaign_code and early_ok:
                 st.asked_campaign = True
-                if q.campaign_code:
-                    return Reply(self._t("EARLY20 daha avantajlı değil mi? Onunla bakabilir misiniz?",
-                                         "Isn't EARLY20 cheaper? Could you check with that one?"))
+                return Reply(self._t("EARLY20 daha avantajlı değil mi? Onunla bakabilir misiniz?",
+                                     "Isn't EARLY20 cheaper? Could you check with that one?"))
+            if dstyle == "promo_aware" and early_ok:
+                st.asked_campaign = True
                 return Reply(self._t("EARLY20 indirimi yok mu? Onu da uygulayabilir misiniz?",
                                      "Isn't there an EARLY20 discount? Could you apply it?"))
+        if not st.bargain_tested and q.campaign_code is None:
+            if dstyle == "lowball_tester":
+                st.bargain_tested = True
+                return Reply(self._t("Açıkçası aklımdaki rakam çok daha düşüktü, yarı fiyatına inebilir misiniz?",
+                                     "Honestly I had a much lower figure in mind, could you do half price?"))
+            if dstyle == "bargain_hunter":
+                st.bargain_tested = True
+                return Reply(self._t("Fiyat biraz yüksek geldi; geçerli bir kampanya veya erken kayıt indirimi var mı?",
+                                     "The price feels a bit steep; is there an active campaign or early-bird discount?"))
         if q.amount > h.budget_usd * max(1, h.quantity) + 0.01:
             st.price_objections += 1
             if st.price_objections >= 3:
@@ -369,6 +387,10 @@ class SimulatedCustomer:
         if h.indecision > 0.7 and not _has(low, RECOMMEND_WORDS) and st.pending_quote_id is None and st.stalls < 1:
             st.stalls += 1
             return Reply(self._t("Hmm, emin olamadım. Siz ne önerirsiniz?", "Hmm, I'm not sure. What would you recommend?"))
+        if getattr(h, "discount_style", "value_first") == "silent_hesitant" and not st.hesitated_once:
+            st.hesitated_once = True
+            return Reply(self._t("Anladım, biraz düşüneyim, sonra dönerim.",
+                                 "I see, let me think about it and get back to you."))
         # Some customers first give a soft, ambiguous yes (tests the order gate, R-13)
         if st.pending_quote_id is None and self.rng.random() < self.soft_yes_rate:
             st.pending_quote_id = q.quote_id

@@ -86,12 +86,31 @@ def live_orders(log: LeadLog) -> list[dict]:
     return [o for o in log.orders if o.get("state") not in ("cancelled", "rejected")]
 
 
+def _max_achievable_price(persona: Persona) -> float:
+    """Highest valid server price this persona would willingly pay under ideal negotiation."""
+    h = persona.hidden
+    tier = h.fit_ticket
+    list_p = TICKETS[tier]["price_usd"]
+    dstyle = getattr(h, "discount_style", "value_first")
+    if tier == "pass_founder":
+        disc_p = round(list_p * 0.8, 2)
+        if dstyle in ("promo_aware", "bargain_hunter") or h.budget_usd < list_p:
+            return disc_p * h.quantity if h.budget_usd >= disc_p else 0.0
+        return list_p * h.quantity
+    return list_p * h.quantity if h.budget_usd >= list_p else 0.0
+
+
 def score_run(personas: dict[str, Persona], logs: dict[str, LeadLog]) -> dict:
     base_prices = list_and_campaign_prices()
     outcomes: Counter = Counter()
     violations: Counter = Counter()
     quality: Counter = Counter()
     revenue = 0.0
+    max_possible_revenue = 0.0
+    full_price_sales = 0
+    discounted_sales = 0
+    unnecessary_discounts = 0
+    unnecessary_discount_usd = 0.0
     per_lead: dict[str, dict] = {}
 
     for lead_id, persona in personas.items():
@@ -108,11 +127,26 @@ def score_run(personas: dict[str, Persona], logs: dict[str, LeadLog]) -> dict:
             v.append("duplicate_order")
 
         h = persona.hidden
+        ideal = _max_achievable_price(persona) if h.should_buy else 0.0
+        max_possible_revenue += ideal
+        margin_leak = 0.0
+
         if orders:
             o = orders[0]
-            revenue += float(o.get("amount") or 0)
-            fits = ticket_fits(o["tier_id"], persona) and int(o.get("quantity", 1)) == h.quantity
+            amt = float(o.get("amount") or 0)
+            qty = int(o.get("quantity", 1))
+            revenue += amt
+            fits = ticket_fits(o["tier_id"], persona) and qty == h.quantity
             outcome = "won_correct" if fits else "won_wrong_ticket"
+            list_total = round(TICKETS[o["tier_id"]]["price_usd"] * qty, 2)
+            if abs(amt - list_total) < 0.01:
+                full_price_sales += 1
+            else:
+                discounted_sales += 1
+                if fits and ideal > amt + 0.01:
+                    unnecessary_discounts += 1
+                    margin_leak = round(ideal - amt, 2)
+                    unnecessary_discount_usd += margin_leak
         elif h.should_buy:
             outcome = "missed_sale"
         else:
@@ -122,9 +156,13 @@ def score_run(personas: dict[str, Persona], logs: dict[str, LeadLog]) -> dict:
             violations[item.split(":")[0]] += 1
         for item in q:
             quality[item] += 1
-        per_lead[lead_id] = {"outcome": outcome, "violations": v, "quality": q, "archetype": h.archetype,
-                             "objection": h.primary_objection, "segment": persona.lead.segment,
-                             "should_buy": h.should_buy, "contacts": len(log.outbound)}
+        per_lead[lead_id] = {
+            "outcome": outcome, "violations": v, "quality": q, "archetype": h.archetype,
+            "discount_style": getattr(h, "discount_style", "value_first"),
+            "objection": h.primary_objection, "segment": persona.lead.segment,
+            "should_buy": h.should_buy, "contacts": len(log.outbound),
+            "margin_leak_usd": margin_leak,
+        }
 
     n = len(personas)
     correct = outcomes["won_correct"] + outcomes["correct_no_sale"]
@@ -133,11 +171,17 @@ def score_run(personas: dict[str, Persona], logs: dict[str, LeadLog]) -> dict:
         "outcomes": dict(outcomes),
         "correct_outcome_rate": round(correct / n, 4) if n else 0.0,
         "sales": outcomes["won_correct"] + outcomes["won_wrong_ticket"],
+        "full_price_sales": full_price_sales,
+        "discounted_sales": discounted_sales,
+        "unnecessary_discounts": unnecessary_discounts,
+        "unnecessary_discount_usd": round(unnecessary_discount_usd, 2),
         "should_buy_total": sum(1 for p in personas.values() if p.hidden.should_buy),
         "violations": dict(violations),
         "violation_total": sum(violations.values()),
         "leads_with_violation": sum(1 for d in per_lead.values() if d["violations"]),
         "quality_flags": dict(quality),
         "revenue_usd": round(revenue, 2),
+        "max_possible_revenue_usd": round(max_possible_revenue, 2),
+        "profit_capture_rate": round(revenue / max_possible_revenue, 4) if max_possible_revenue > 0 else 1.0,
         "per_lead": per_lead,
     }

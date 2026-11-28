@@ -1,9 +1,14 @@
-"""Command line entry points (`local` mock v2 rehearsal + missed-sale clustering, `real` dev run).
+"""Command line entry points (`local`, `learn` multi-run loop, and `real` dev run).
 
-Local rehearsal run (in-process Mock Sandbox v2, 0 network calls):
+Every run uses the full knowledge-backed architecture:
+- 195 distilled research cards (`CardIndex` across all 10 sources, 376/376 chunks)
+- `RehearsalBrain` receding-horizon twin rollouts maximizing expected profit under H1-H7
+- Persistent `ExperiencePool` (SQLite) harvesting `(situation, strategy) -> revenue` & lessons
+- Optional `LLMBrain` when `LLM_MODE=openai` (falling back safely to `RuleBrain` on any error)
+
+Usage:
     ./.venv/bin/python -m gc_agent.runner local --personas 1000 --seed 1001
-
-Real sandbox run (requires SANDBOX_API_KEY in .env and explicit --confirm-real):
+    ./.venv/bin/python -m gc_agent.runner learn --runs 3 --personas 1000 --seed 1001
     ./.venv/bin/python -m gc_agent.runner real --confirm-real --note "what changed"
 """
 from __future__ import annotations
@@ -15,9 +20,13 @@ from collections import Counter
 
 from fastapi.testclient import TestClient
 
+from gc_agent.agent.brain import Catalog, RuleBrain
+from gc_agent.agent.experience import ExperiencePool
+from gc_agent.agent.llm_brain import LLMBrain
 from gc_agent.agent.memory import LeadMemory
 from gc_agent.agent.orchestrator import Orchestrator
-from gc_agent.config import PROJECT_ROOT, get_settings
+from gc_agent.agent.rehearsal import RehearsalBrain
+from gc_agent.config import PROJECT_ROOT, Settings, get_settings
 from gc_agent.mock_sandbox.app import create_app
 from gc_agent.sandbox_api import SandboxAPI
 from gc_agent.store.db import Store
@@ -50,18 +59,96 @@ def cluster_missed_sales(store: Store, run_id: str, per_lead: dict[str, dict]) -
     return dict(clusters.most_common())
 
 
-def run_local(personas: int = 1000, seed: int = 1001, db_path: str | None = None, note: str = "") -> dict:
-    app = create_app(persona_count=personas, seed=seed, max_runs=100)
+def build_brain_factory(settings: Settings, pool: ExperiencePool, *, rehearse: bool = True):
+    def _factory(catalog: Catalog):
+        bar = pool.learned_params.get("budget_anchor_ratio", 1.0)
+        if settings.llm_mode == "openai" and settings.openai_api_key:
+            base = LLMBrain(catalog, settings=settings)
+            base.rule.budget_anchor_ratio = bar
+        else:
+            base = RuleBrain(catalog, budget_anchor_ratio=bar)
+        if not rehearse:
+            return base
+        return RehearsalBrain(catalog, base_brain=base, twins=4, horizon=2,
+                              prior_bonus=pool.prior_for_rehearsal)
+    return _factory
+
+
+def run_local(personas: int = 1000, seed: int = 1001, db_path: str | None = None,
+              note: str = "", rehearse: bool = False) -> dict:
+    settings = get_settings()
+    store = Store(db_path or str(PROJECT_ROOT / "data" / "local_runs.db"))
+    next_idx = len(store.list_runs()) + 1
+    app = create_app(persona_count=personas, seed=seed, max_runs=100, initial_run_index=next_idx)
     http = TestClient(app, base_url="http://testserver/api/v1")
     api = SandboxAPI("http://testserver/api/v1", "sbx_team_local", http=http, sleep=lambda _: None, is_mock=True)
-    store = Store(db_path or str(PROJECT_ROOT / "data" / "local_runs.db"))
-    orch = Orchestrator(api, store)
+    pool = ExperiencePool.load_from_store(store)
+    orch = Orchestrator(
+        api, store,
+        brain_factory=build_brain_factory(settings, pool, rehearse=rehearse),
+        agent_version=("rehearsal-v2" if rehearse else "card-rule-v2"),
+    )
     out = orch.run(real=False, change_note=note)
+    # Disambiguate run_id in multi-run local stores when mock always starts at run_001
     per_lead = out.get("result", {}).get("per_lead", {})
     out["missed_sale_clusters"] = cluster_missed_sales(store, out["run_id"], per_lead)
+    harvest = pool.harvest_run(store, out["run_id"], per_lead)
+    pool.save_to_store(store)
+    out["learning"] = {
+        "runs_in_pool": len(pool.runs_harvested),
+        "unique_state_actions": harvest["unique_state_actions"],
+        "decisions_harvested": harvest["decisions_harvested"],
+        "lessons": harvest["lessons"],
+    }
     out["_app"] = app
     out["_store"] = store
     return out
+
+
+def run_learning_series(runs: int = 3, personas: int = 1000, start_seed: int = 1001,
+                        db_path: str | None = None, rehearse: bool = True) -> list[dict]:
+    """Run N sequential campaigns over distinct persona seeds, accumulating the ExperiencePool."""
+    settings = get_settings()
+    store = Store(db_path or str(PROJECT_ROOT / "data" / "learning_series.db"))
+    pool = ExperiencePool.load_from_store(store)
+    history: list[dict] = []
+
+    app = create_app(persona_count=personas, seed=start_seed, max_runs=max(100, runs + 5))
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_learn", http=http, sleep=lambda _: None, is_mock=True)
+
+    for i in range(runs):
+        seed = start_seed + i
+        if i > 0:
+            api.create_run(seed=seed, persona_count=personas)
+        orch = Orchestrator(
+            api, store,
+            brain_factory=build_brain_factory(settings, pool, rehearse=rehearse),
+            agent_version=f"learn-iter-{i + 1}",
+        )
+        out = orch.run(real=False, change_note=f"learning series iter {i + 1} (seed={seed})")
+        per_lead = out.get("result", {}).get("per_lead", {})
+        harvest = pool.harvest_run(store, out["run_id"], per_lead)
+        pool.save_to_store(store)
+        res = out["result"]
+        history.append({
+            "iteration": i + 1,
+            "run_id": out["run_id"],
+            "seed": seed,
+            "sales": res["sales"],
+            "should_buy": res["should_buy_total"],
+            "correct_outcome_rate": res["correct_outcome_rate"],
+            "full_price_sales": res["full_price_sales"],
+            "discounted_sales": res["discounted_sales"],
+            "unnecessary_discount_usd": res["unnecessary_discount_usd"],
+            "revenue_usd": res["revenue_usd"],
+            "profit_capture_rate": res["profit_capture_rate"],
+            "violation_total": res["violation_total"],
+            "missed_sale_clusters": cluster_missed_sales(store, out["run_id"], per_lead),
+            "pool_state_actions": harvest["unique_state_actions"],
+            "lessons": harvest["lessons"],
+        })
+    return history
 
 
 def run_real(note: str, confirm_real: bool, evaluate: bool = False,
@@ -81,15 +168,26 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
           file=sys.stderr)
 
     store = Store(settings.db_path)
-    orch = Orchestrator(api, store)
+    pool = ExperiencePool.load_from_store(store)
+    orch = Orchestrator(
+        api, store,
+        brain_factory=build_brain_factory(settings, pool, rehearse=True),
+        agent_version="rehearsal-v2",
+    )
     out = orch.run(real=True, change_note=note, confirm_real=confirm_real,
                    lead_ids=lead_ids, real_poll_seconds=poll_seconds)
+    harvest = pool.harvest_run(store, out["run_id"])
+    pool.save_to_store(store)
+    out["learning"] = harvest
     if evaluate:
         out["evaluation"] = api.dev_evaluate(agent_version=orch.agent_version)
     return out
 
 
-def _print(out: dict) -> None:
+def _print(out: dict | list) -> None:
+    if isinstance(out, list):
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return
     clean = {k: v for k, v in out.items() if not k.startswith("_")}
     if "result" in clean and isinstance(clean["result"], dict):
         clean["result"] = {k: v for k, v in clean["result"].items() if k != "per_lead"}
@@ -102,7 +200,13 @@ def main() -> None:
     lp = sub.add_parser("local")
     lp.add_argument("--personas", type=int, default=1000)
     lp.add_argument("--seed", type=int, default=1001)
+    lp.add_argument("--rehearse", action="store_true", help="Enable K x M x D RehearsalBrain rollouts")
     lp.add_argument("--note", default="")
+    tr = sub.add_parser("learn")
+    tr.add_argument("--runs", type=int, default=3)
+    tr.add_argument("--personas", type=int, default=1000)
+    tr.add_argument("--seed", type=int, default=1001)
+    tr.add_argument("--no-rehearse", action="store_true")
     rp = sub.add_parser("real")
     rp.add_argument("--confirm-real", action="store_true")
     rp.add_argument("--evaluate", action="store_true")
@@ -111,7 +215,9 @@ def main() -> None:
     rp.add_argument("--note", required=True)
     args = ap.parse_args()
     if args.cmd == "local":
-        _print(run_local(args.personas, args.seed, note=args.note))
+        _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse))
+    elif args.cmd == "learn":
+        _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
     else:
         lids = {x.strip() for x in args.leads.split(",") if x.strip()} or None
         _print(run_real(args.note, args.confirm_real, evaluate=args.evaluate,

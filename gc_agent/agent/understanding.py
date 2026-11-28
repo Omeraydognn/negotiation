@@ -54,7 +54,15 @@ PRICE_ASK = r"fiyat|ücret|ne\s+kadar|bilet(ler)?\s+ve\s+fiyat|bilet(ler)?\s+nas
             r"price|cost|how\s+much|what\s+are\s+the\s+tickets|what\s+exactly\s+was\s+the\s+offer"
 CONFIRMATION_QUESTION_REPLY = r"teklifi\s+tekrar|tekrar\s+paylaş|share\s+the\s+offer\s+again"
 ALTERNATIVES = r"başka\s+(bir\s+)?seçenek|başka\s+bilet|alternatif|other\s+options?|another\s+ticket"
-CAMPAIGN_ASK = r"early20|usfounder40|kampanya|indirim\s+kodu|discount\s+code|cheaper\s+with|avantajlı\s+değil\s+mi|indirimi\s+yok\s+mu"
+CAMPAIGN_ASK = r"early20|usfounder40|indirim\s+kodu|discount\s+code|cheaper\s+with|avantajlı\s+değil\s+mi|indirimi\s+yok\s+mu"
+DISCOUNT_ASK = r"kampanya\s+veya|indirim\s+(imkân|var\s+mı|olur\s+mu)|erken\s+kayıt\s+indirim|active\s+campaign|early-bird\s+discount|any\s+discount"
+LOWBALL_PAT = r"yarı\s+fiyat\w*|half\s+price|çok\s+daha\s+düşük\w*|much\s+lower\s+figure|ücretsiz\s+olmaz\s+mı|bedava\s+olur\s+mu"
+SILENCE_HESITATION = r"biraz\s+düşüneyim.*sonra|sonra\s+dönerim|get\s+back\s+to\s+you|think\s+about\s+it\s+and\s+get\s+back"
+BUYER_STYLE_CUES = {
+    "analytical": r"kapsam|detay|program|oturum\s+saat|veri|agenda|details|specifics|exact",
+    "cautious": r"garanti|iade|ya\s+gelemezsem|emin\s+olamadım|risk|refund|what\s+if|not\s+sure",
+    "relationship": r"tanışmak|bağlantı|topluluk|birlikte|ortam|connect|community|peers|network",
+}
 HUMAN_ASK = r"insanla\s+görüş|gerçek\s+bir\s+(kişi|insan)|müşteri\s+temsilcisi|beni\s+ekibinize\s+aktar|" \
             r"speak\s+to\s+a\s+(human|person)|real\s+person|human\s+agent|human\s+representative"
 SEGMENT_CUES = {
@@ -84,6 +92,10 @@ class Observation:
     angry: bool = False
     asks_price: bool = False
     asks_campaign: bool = False
+    asks_discount: bool = False
+    lowball: bool = False
+    silence_hesitation: bool = False
+    buyer_style: str | None = None
     asks_human: bool = False
     quantity: int | None = None
     wants_offer_again: bool = False
@@ -123,6 +135,17 @@ def observe(text: str, channel: Channel) -> Observation:
     # Caution: "EARLY20 yok mu?" or an objection question is not a soft yes
     if objection in ("investor_match", "travel", "value_online", "ticket_fit", "price") and conf == Confirmation.SOFT:
         conf = Confirmation.NONE
+    is_lowball = bool(re.search(LOWBALL_PAT, low))
+    is_disc_ask = bool(re.search(DISCOUNT_ASK, low))
+    is_camp_ask = bool(re.search(CAMPAIGN_ASK, low))
+    is_hesitation = bool(re.search(SILENCE_HESITATION, low))
+    bstyle = next((st for st, pat in BUYER_STYLE_CUES.items() if re.search(pat, low)), None)
+    if bstyle is None and len(text.strip()) <= 42 and re.search(PRICE_ASK, low):
+        bstyle = "results"
+    if (is_lowball or is_disc_ask or is_camp_ask or is_hesitation) and conf == Confirmation.SOFT:
+        conf = Confirmation.NONE
+    if is_hesitation and objection == "indecision":
+        objection = None  # handled via dedicated silence/hesitation matrix (sz-05, do-02)
     return Observation(
         text=text,
         channel=channel,
@@ -135,7 +158,11 @@ def observe(text: str, channel: Channel) -> Observation:
         stated_segment=stated_seg,
         angry=bool(re.search(ANGER, low)),
         asks_price=bool(re.search(PRICE_ASK, low)),
-        asks_campaign=bool(re.search(CAMPAIGN_ASK, low)),
+        asks_campaign=is_camp_ask,
+        asks_discount=is_disc_ask,
+        lowball=is_lowball,
+        silence_hesitation=is_hesitation,
+        buyer_style=bstyle,
         asks_human=bool(re.search(HUMAN_ASK, low)),
         quantity=qty if qty and 1 <= qty <= 10 else None,
         wants_offer_again=bool(re.search(CONFIRMATION_QUESTION_REPLY, low)),

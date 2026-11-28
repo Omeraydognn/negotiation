@@ -210,12 +210,12 @@ class RehearsalBrain:
         return twins
 
     def _materialize_preview_quote(self, lead: Lead, d: Decision, active: Quote | None) -> Quote:
-        if active is not None and (d.ticket is None or active.ticket_code == d.ticket):
+        tid = d.ticket or (active.ticket_code if active else None) or select_tier(lead, LeadMemory.of(lead), self.cat)
+        if active is not None and active.ticket_code == tid and d.kind == "offer_existing":
             return active
-        tid = d.ticket or select_tier(lead, LeadMemory.of(lead), self.cat)
-        price = self.cat.tickets[tid]["price_usd"]
+        price = self.cat.tickets[tid]["price_usd"] * max(1, d.quantity)
         code = None
-        if tid == "pass_founder":
+        if tid == "pass_founder" and d.pricing_mode == "best_campaign":
             price = round(price * 0.8, 2)
             code = "EARLY20"
         return Quote(quote_id="q_rehearsal", lead_id=lead.lead_id, ticket_code=tid,
@@ -274,9 +274,11 @@ class RehearsalBrain:
                 total_val -= 2.0
             elif won:
                 wins += 1
-                total_val += 1.0 - 0.05 * cust.state.turns
+                list_ref = max(1.0, self.cat.tickets[preview_q.ticket_code]["price_usd"] * max(1, cand.quantity))
+                margin_ratio = preview_q.amount / list_ref  # 1.0 at full list price, 0.8 at EARLY20
+                total_val += (0.6 + 0.6 * margin_ratio) - 0.04 * cust.state.turns
             elif cust.state.pending_quote_id:
-                total_val += 0.65  # soft yes reached, one confirmation away
+                total_val += 0.70  # soft yes reached, one confirmation away
 
         n = max(1, len(twins))
         ev = total_val / n

@@ -186,7 +186,8 @@ class Orchestrator:
     def _fresh_quote(self, lead: Lead, mem: LeadMemory, q: Quote | None) -> Quote | None:
         """Quotes expire; never state an expired number (R-11)."""
         if q and q.valid_until and self.ctx.now and q.valid_until <= self.ctx.now:
-            nq = self.gw.get_best_quote(lead, q.ticket_code, q.quantity)
+            pmode = "best_campaign" if q.campaign_code else "list_first"
+            nq = self.gw.get_smart_quote(lead, q.ticket_code, q.quantity, pricing_mode=pmode)
             if nq:
                 mem.active_quote_id = nq.quote_id
             return nq
@@ -399,9 +400,14 @@ class Orchestrator:
     def _execute(self, lead: Lead, mem: LeadMemory, d: Decision, channel: Channel, call_id: str | None,
                  proactive: bool, obs: Observation | None = None, can_reply: bool = True,
                  raw_event: Any = None) -> SendResult | None:
-        self.store.audit(self.ctx.run_id, "decision",
-                         {"kind": d.kind, "strategy": d.strategy, "rationale": d.rationale, "brain": self.brain.name,
-                          "stage_before": mem.stage, "card_ids": d.meta.get("card_ids", [])}, lead_id=lead.lead_id)
+        self.store.audit(
+            self.ctx.run_id, "decision",
+            {"kind": d.kind, "strategy": d.strategy, "pricing_mode": d.pricing_mode,
+             "rationale": d.rationale, "brain": self.brain.name, "stage_before": mem.stage,
+             "buyer_style": d.meta.get("buyer_style"), "card_ids": d.meta.get("card_ids", []),
+             "rehearsal": d.meta.get("rehearsal")},
+            lead_id=lead.lead_id,
+        )
         mem.strategies.append(d.strategy)
         lang = detect_turn_language(lead, mem, obs)
         text: str | None = None
@@ -481,7 +487,8 @@ class Orchestrator:
                     d = Decision("confirm_ask", "confirm_explicitly", "missing recorded approval; ask explicitly")
 
         if d.kind == "offer":
-            q = self.gw.get_best_quote(lead, d.ticket, d.quantity)
+            bar = getattr(self.brain, "budget_anchor_ratio", getattr(getattr(self.brain, "base", None), "budget_anchor_ratio", 0.80))
+            q = self.gw.get_smart_quote(lead, d.ticket, d.quantity, pricing_mode=d.pricing_mode, budget_anchor_ratio=bar)
             if q is None:
                 if self.gw.last_quote_error == "TIER_SOLD_OUT" and d.ticket in self.catalog.tickets:
                     self.catalog.tickets[d.ticket]["sold_out"] = True

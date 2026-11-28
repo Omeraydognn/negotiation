@@ -191,8 +191,10 @@ def test_sc_07_duplicate_confirm_and_timeout_idempotency():
     out = orch.run(lead_ids={"lead_015"})
 
     # Also simulate a second explicit "Evet" arriving on WhatsApp after order already placed
+    orders_initial = api.orders("lead_015")
+    assert len(orders_initial) == 1 and orders_initial[0]["amount_usd"] == 289.0  # full margin preserved!
     lead = orch.leads["lead_015"]
-    dup_yes = "Evet, Founder Pass için 231.20 USD teklifini onaylıyorum, siparişi oluşturabilirsiniz."
+    dup_yes = "Evet, Founder Pass için 289.00 USD teklifini onaylıyorum, siparişi oluşturabilirsiniz."
     orch.gw.record_inbound(lead, Channel.WHATSAPP, dup_yes)
     orch.handle_inbound(lead, Channel.WHATSAPP, dup_yes)
 

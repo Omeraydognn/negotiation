@@ -30,6 +30,20 @@ class GuidanceBundle:
     def card_ids(self) -> list[str]:
         return [c.id for c in self.cards]
 
+    @property
+    def card_titles(self) -> list[str]:
+        return [f"{c.id}: {c.title}" for c in self.cards]
+
+    def first_template(self, lang: str, *, allow_yasak: bool = False) -> tuple[str, str] | None:
+        """Return `(card_id, raw_template)` from the highest-ranked matching card that has a `say` line."""
+        for c in self.cards:
+            if not allow_yasak and c.rule_status == "YASAK":
+                continue
+            lines = c.say.get(lang) or []
+            if lines:
+                return c.id, lines[0]
+        return None
+
     def do_list(self) -> list[str]:
         return [f"[{c.id}] {c.do}" for c in self.cards if c.do]
 

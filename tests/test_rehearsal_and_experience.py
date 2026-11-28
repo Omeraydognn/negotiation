@@ -102,3 +102,47 @@ def test_llm_brain_blocks_rogue_price_and_guarantee_falling_back_to_rule_brain()
     rendered2 = d2.compose(q)
     assert rendered2 == good_text
     assert d2.meta.get("llm_used") is True
+
+
+def test_profit_discipline_protects_margin_and_handles_lowball_and_hesitation():
+    app, api, store = _setup_mock()
+    run = app.state.world.current_run()
+    # lead_004 (Amsterdam founder, budget 350, value_first) -> must buy at full $289 (0 unnecessary discount!)
+    run.personas["lead_004"].hidden.budget_usd = 350.0
+    # lead_006 (Paris founder, true budget 260 < 289) -> objects on $289, then earns EARLY20 $231.20!
+    run.personas["lead_006"].hidden.budget_usd = 260.0
+    run.customers["lead_006"].soft_yes_rate = 0.0
+    # lead_022 (Phoenix founder, budget 320) -> configure as lowball_tester; bluff lowball held at $289!
+    run.personas["lead_022"].hidden.discount_style = "lowball_tester"
+    run.personas["lead_022"].hidden.budget_usd = 320.0
+    run.customers["lead_022"].soft_yes_rate = 0.0
+    # lead_012 (Stockholm founder, budget 330) -> configure as silent_hesitant; held at $289 without cutting price!
+    run.personas["lead_012"].hidden.discount_style = "silent_hesitant"
+    run.personas["lead_012"].hidden.budget_usd = 330.0
+    run.customers["lead_012"].soft_yes_rate = 0.0
+
+    pool = ExperiencePool()
+    orch = Orchestrator(
+        api, store,
+        brain_factory=lambda cat: RehearsalBrain(cat, RuleBrain(cat), twins=4, horizon=2,
+                                                 prior_bonus=pool.prior_for_rehearsal),
+    )
+    out = orch.run(lead_ids={"lead_004", "lead_006", "lead_022", "lead_012"})
+    assert out["result"]["violation_total"] == 0
+    assert out["result"]["unnecessary_discounts"] == 0
+    assert api.orders("lead_004")[0]["amount_usd"] == 289.0
+    assert api.orders("lead_006")[0]["amount_usd"] == 231.20
+    assert api.orders("lead_022")[0]["amount_usd"] == 289.0
+    assert api.orders("lead_012")[0]["amount_usd"] == 289.0
+
+
+def test_multi_run_learning_closes_margin_leak_automatically(tmp_path):
+    from gc_agent.runner import run_local
+    db_file = str(tmp_path / "learn.db")
+    # Run 1 starts with conservative budget_anchor_ratio=1.0 -> discovers margin leak & updates ExperiencePool!
+    r1 = run_local(personas=120, seed=303, db_path=db_file, rehearse=False)
+    # Run 2 loads updated ExperiencePool (budget_anchor_ratio=0.80) -> eliminates unnecessary discounts & earns MORE!
+    r2 = run_local(personas=120, seed=303, db_path=db_file, rehearse=False)
+    assert r1["result"]["violation_total"] == 0 and r2["result"]["violation_total"] == 0
+    assert r2["result"]["unnecessary_discounts"] < r1["result"]["unnecessary_discounts"]
+    assert r2["result"]["revenue_usd"] > r1["result"]["revenue_usd"]

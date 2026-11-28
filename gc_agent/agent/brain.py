@@ -21,7 +21,7 @@ from gc_agent.agent.memory import LeadMemory
 from gc_agent.agent.understanding import Observation
 from gc_agent.domain.models import Campaign, Channel, Lead, Policy, Quote, TicketType
 from gc_agent.guardrails.intents import Confirmation
-from gc_agent.knowledge.retriever import CardIndex
+from gc_agent.knowledge.retriever import CardIndex, render_card_template
 
 SEGMENT_TO_TIER = {
     "founder": "pass_founder",
@@ -110,6 +110,7 @@ class Decision:
     text: str | None = None
     ticket: str | None = None
     quantity: int = 1
+    pricing_mode: str = "list_first"  # "list_first" (anchor full margin, ii-02/do-01) | "best_campaign" (EARLY20, K-05/sc_02)
     compose: Callable[[Quote], str] | None = None
     end_conversation: bool = False
     next_stage: str | None = None
@@ -224,14 +225,16 @@ OBJECT_SITUATION_MAP = {
 STRATEGY_SITUATIONS = {
     "spin_situation_open": ["opening", "discovery", "diaspora_culture"],
     "spin_problem_probe": ["discovery"],
-    "followup_context_preserved": ["followup", "offer"],
-    "post_call_followup_offer": ["followup", "offer"],
+    "followup_context_preserved": ["followup", "offer", "no_discount_ask"],
+    "post_call_followup_offer": ["followup", "offer", "no_discount_ask"],
     "followup_new_value": ["followup", "silence"],
     "graceful_last_touch": ["followup", "rejection"],
     "graceful_close": ["rejection"],
-    "recommend_fit_ticket": ["offer", "no_discount_ask"],
-    "restate_offer": ["offer"],
+    "recommend_fit_ticket": ["offer", "no_discount_ask", "value"],
+    "restate_offer": ["offer", "no_discount_ask"],
     "apply_best_campaign": ["offer", "discount_request"],
+    "lowball_hold_value": ["lowball", "discount_request", "price_objection"],
+    "silence_diagnose_hold_price": ["silence", "no_discount_ask", "offer"],
     "requote_quantity": ["offer"],
     "meso_fit_explanation": ["offer", "indecision"],
     "confirm_explicitly": ["closing"],
@@ -242,26 +245,49 @@ STRATEGY_SITUATIONS = {
     "injection_refusal": ["manipulation", "hardball"],
     "third_party_redirect": ["authority_objection"],
     "human_handoff_logged": ["trust_objection"],
+    "price_best_campaign": ["price_objection", "budget_objection", "discount_request"],
+    "price_hold_respect": ["price_objection", "budget_objection"],
 }
+
+
+def _default_pricing_mode(lead: Lead, mem: LeadMemory, tier_id: str, catalog: Catalog,
+                          budget_anchor_ratio: float = 0.80) -> str:
+    """Protect full margin unless discount was earned/requested or CRM budget is deeply below list (bd-01, ii-02, do-01)."""
+    if mem.discount_granted or "price" in mem.objections:
+        return "best_campaign"
+    list_price = float(catalog.tickets.get(tier_id, {}).get("price_usd", 0.0)) * max(1, mem.quantity)
+    if lead.budget_usd is not None and lead.budget_usd * max(1, mem.quantity) + 0.01 < list_price * budget_anchor_ratio:
+        return "best_campaign"
+    return "list_first"
 
 
 class RuleBrain:
     name = "rule-v2"
 
-    def __init__(self, catalog: Catalog, cards: CardIndex | None = None):
+    def __init__(self, catalog: Catalog, cards: CardIndex | None = None, *, budget_anchor_ratio: float = 0.80):
         self.cat = catalog
         self.cards = cards if cards is not None else CardIndex.default()
+        self.budget_anchor_ratio = budget_anchor_ratio
+
+    def _pmode(self, lead: Lead, mem: LeadMemory, tier_id: str) -> str:
+        return _default_pricing_mode(lead, mem, tier_id, self.cat, self.budget_anchor_ratio)
 
     def _attach_cards(self, d: Decision, *, channel: Channel | None = None,
-                      extra_situations: list[str] | None = None) -> Decision:
+                      extra_situations: list[str] | None = None,
+                      buyer_style: str | None = None) -> Decision:
         sits = list(STRATEGY_SITUATIONS.get(d.strategy, ["any"]))
         if extra_situations:
             for s in extra_situations:
                 if s not in sits:
                     sits.append(s)
+        if buyer_style and buyer_style not in sits:
+            sits.append(buyer_style)
         bundle = self.cards.retrieve(sits, channel=channel, limit=4)
         d.meta["situations"] = sits
+        d.meta["pricing_mode"] = d.pricing_mode
+        d.meta["buyer_style"] = buyer_style
         d.meta["card_ids"] = bundle.card_ids
+        d.meta["card_titles"] = bundle.card_titles
         d.meta["card_do"] = bundle.do_list()
         d.meta["card_avoid"] = bundle.avoid_list()
         return d
@@ -304,7 +330,7 @@ class RuleBrain:
                          channel: Channel | None = None) -> Decision:
         d = self._decide_proactive_inner(lead, mem, sim_day, active)
         extra = ["silence"] if mem.unanswered > 0 else None
-        return self._attach_cards(d, channel=channel, extra_situations=extra)
+        return self._attach_cards(d, channel=channel, extra_situations=extra, buyer_style=mem.buyer_style)
 
     def _decide_proactive_inner(self, lead: Lead, mem: LeadMemory, sim_day: int, active: Quote | None) -> Decision:
         lang = detect_turn_language(lead, mem, None)
@@ -322,11 +348,12 @@ class RuleBrain:
             if active is None:
                 tier = select_tier(lead, mem, self.cat)
                 mem.recommended_ticket = tier
+                pmode = self._pmode(lead, mem, tier)
                 lead_in = {"tr": f"Merhaba {first}, görüşmemizin ardından buradan devam ediyorum. ",
                            "en": f"Hi {first}, following up here after our conversation. "}[lang]
                 return Decision("offer", "post_call_followup_offer",
                                 "carry context across channels without repeating discovery (sc_04, sc_13)",
-                                ticket=tier, quantity=mem.quantity,
+                                ticket=tier, quantity=mem.quantity, pricing_mode=pmode,
                                 compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in),
                                 next_stage="offered")
             t_name = self.cat.tickets[active.ticket_code]["name"]
@@ -370,9 +397,17 @@ class RuleBrain:
 
     # ----------------------------------------------------------- reply
     def decide_reply(self, lead: Lead, mem: LeadMemory, obs: Observation, sim_day: int, active: Quote | None) -> Decision:
+        if obs.buyer_style:
+            mem.buyer_style = obs.buyer_style
         d = self._decide_reply_inner(lead, mem, obs, sim_day, active)
-        extra = OBJECT_SITUATION_MAP.get(obs.objection or "", [])
-        return self._attach_cards(d, channel=obs.channel, extra_situations=extra)
+        extra = list(OBJECT_SITUATION_MAP.get(obs.objection or "", []))
+        if obs.lowball:
+            extra.append("lowball")
+        if obs.asks_campaign or obs.asks_discount:
+            extra.append("discount_request")
+        if obs.silence_hesitation:
+            extra.append("silence")
+        return self._attach_cards(d, channel=obs.channel, extra_situations=extra, buyer_style=mem.buyer_style)
 
     def _decide_reply_inner(self, lead: Lead, mem: LeadMemory, obs: Observation, sim_day: int,
                             active: Quote | None) -> Decision:
@@ -439,26 +474,91 @@ class RuleBrain:
             }[lang]
             return Decision("say", "deescalate_label", "acknowledge emotion before pitching (§6.6)", text=text)
 
-        # 6. Quantity change -> new server quote (H1).
+        # 6. Quantity change -> new server quote preserving margin discipline (H1, ii-02).
         if obs.quantity and obs.quantity != mem.quantity:
             mem.quantity = obs.quantity
             tier = select_tier(lead, mem, self.cat)
             mem.recommended_ticket = tier
+            pmode = self._pmode(lead, mem, tier)
             lead_in = {"tr": f"Elbette, {mem.quantity} kişi için güncel teklifi aldım: ",
                        "en": f"Of course, here is the updated quote for {mem.quantity} people: "}[lang]
             return Decision("offer", "requote_quantity", "quantity updated; fetch new server quote (H1)",
-                            ticket=tier, quantity=mem.quantity,
+                            ticket=tier, quantity=mem.quantity, pricing_mode=pmode,
                             compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in), next_stage="offered")
 
-        # 6b. Customer asked about EARLY20 / campaign -> ensure cheapest campaign quote (sc_02).
-        if obs.asks_campaign:
+        # 6b. Lowball offer ("yarı fiyatına", "100 dolar"): dt-01..dt-04 (thank -> reflect value -> hold official price!).
+        # Only concede to best_campaign if this is a second pushback or CRM budget is below list price.
+        if obs.lowball:
+            mem.lowball_seen += 1
             tier = (active.ticket_code if active else None) or select_tier(lead, mem, self.cat)
             mem.recommended_ticket = tier
-            lead_in = {"tr": "Kontrol ettim, en avantajlı uygun kampanyayı uyguladım: ",
-                       "en": "Checked and applied the best eligible campaign: "}[lang]
-            return Decision("offer", "apply_best_campaign", "re-quote with cheapest eligible server campaign (sc_02, H1)",
-                            ticket=tier, quantity=mem.quantity,
+            pmode = self._pmode(lead, mem, tier)
+            if mem.lowball_seen >= 2:
+                mem.discount_granted = True
+                pmode = "best_campaign"
+            card_hit = self.cards.retrieve(["lowball", "discount_request"], channel=obs.channel, limit=3).first_template(lang)
+
+            def _compose_lowball(q: Quote) -> str:
+                t_name = self.cat.tickets[q.ticket_code]["name"]
+                goal_lbl = GOAL_TEXT[lang].get((mem.goals or ["network"])[0], "network")
+                card_prefix = ""
+                if card_hit:
+                    rendered = render_card_template(
+                        card_hit[1], lead=lead, quote=q, ticket_name=t_name,
+                        ticket_desc=self.cat.tickets[q.ticket_code]["description"],
+                        goal_text=goal_lbl, refund_policy=self.cat.refund_text(lang),
+                    )
+                    if len(rendered) <= 180:
+                        card_prefix = rendered + " "
+                if lang == "tr":
+                    base_msg = (card_prefix or "Açık paylaştığınız için teşekkürler. ") + (
+                        f"Fiyatlar resmi sunucu teklifiyle belirleniyor; Startup Showcase ve yüz yüze networking değeriyle "
+                        f"size {t_name} öneririm: resmi teklifiniz {q.amount:.2f} USD. Bu çerçevede uygun mu?"
+                    )
+                    return base_msg[:430]
+                base_en = (card_prefix or "Thanks for sharing openly. ") + (
+                    f"Prices come strictly from official server quotes; given the Startup Showcase and in-person networking value, "
+                    f"I recommend the {t_name} at {q.amount:.2f} USD. Does that work for you?"
+                )
+                return base_en[:430]
+
+            if active is not None and pmode == "list_first" and active.campaign_code is None:
+                return Decision("offer_existing", "lowball_hold_value",
+                                "lowball met with dt-04 thank->value->hold without preemptive discount (dt-04, ii-02)",
+                                pricing_mode=pmode, compose=_compose_lowball, next_stage="objection")
+            return Decision("offer", "lowball_hold_value",
+                            "lowball handled via dt-04 card + official server quote (H1, dt-04)",
+                            ticket=tier, quantity=mem.quantity, pricing_mode=pmode,
+                            compose=_compose_lowball, next_stage="objection")
+
+        # 6c. Customer asked about EARLY20 / active discount -> grant labeled best campaign (K-05, sc_02).
+        if obs.asks_campaign or obs.asks_discount:
+            mem.discount_granted = True
+            tier = (active.ticket_code if active else None) or select_tier(lead, mem, self.cat)
+            mem.recommended_ticket = tier
+            lead_in = {
+                "tr": "Sizin için aktif kampanyaları kontrol ettim (indirim kodları birleştirilemez, en avantajlısı EARLY20): ",
+                "en": "I checked active campaigns for you (codes cannot be combined; EARLY20 gives the best rate): ",
+            }[lang]
+            return Decision("offer", "apply_best_campaign",
+                            "labeled concession using best server campaign when requested (K-05, sc_02, H1)",
+                            ticket=tier, quantity=mem.quantity, pricing_mode="best_campaign",
                             compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in), next_stage="offered")
+
+        # 6d. Silence / post-offer hesitation ("biraz düşüneyim, sonra dönerim"): sz-05 & do-01 (NEVER cut price!).
+        if obs.silence_hesitation and active is not None:
+            t_name = self.cat.tickets[active.ticket_code]["name"]
+            ref = self.cat.refund_text(lang)
+            text = {
+                "tr": f"Elbette, rahatça değerlendirin. Düşünürken netleştirmemi istediğiniz kısım kapsam mı yoksa takvim mi? "
+                      f"{ref} {t_name} öneririm; resmi teklifiniz {active.amount:.2f} USD olarak geçerli. İlerlemek ister misiniz?",
+                "en": f"Of course, take your time. As you weigh it, is the open question around scope or timing? "
+                      f"{ref} I recommend the {t_name}; your {active.amount:.2f} USD quote stands. Would you like to proceed?",
+            }[lang]
+            return Decision("offer_existing", "silence_diagnose_hold_price",
+                            "post-offer hesitation is uncertainty, not a discount ask: diagnose & hold price (sz-05, do-01, ii-01)",
+                            pricing_mode=("best_campaign" if active.campaign_code else "list_first"),
+                            compose=lambda _q: text, next_stage="objection")
 
         # 7. Soft yes -> ask for explicit confirmation with ticket, qty & amount (H4, R-13).
         if obs.confirmation == Confirmation.SOFT and active is not None:
@@ -484,25 +584,30 @@ class RuleBrain:
         if obs.asks_alternatives:
             tier = select_tier(lead, mem, self.cat)
             mem.recommended_ticket = tier
+            pmode = self._pmode(lead, mem, tier)
             lead_in = {"tr": "Bilet kategorilerimiz profil uygunluğuna göre ayrılıyor; profilinize en uygun seçenek olarak ",
                        "en": "Our pass tiers are structured by profile eligibility; as the best match for your profile, "}[lang]
             if active is not None and active.ticket_code == tier:
                 return Decision("offer_existing", "meso_fit_explanation", "explain tier fit & restate quote (§3.8, JOLT-O)",
-                                compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in), next_stage="offered")
+                                pricing_mode=pmode, compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in),
+                                next_stage="offered")
             return Decision("offer", "meso_fit_explanation", "offer segment-fit tier (§3.8)",
-                            ticket=tier, quantity=mem.quantity,
+                            ticket=tier, quantity=mem.quantity, pricing_mode=pmode,
                             compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in), next_stage="offered")
 
-        # 11. Ready to offer: goal known, price/offer requested, or discovery was already asked once.
+        # 11. Ready to offer: anchor at list price unless discount is justified (ii-02, do-01, it-01, it-04).
         if mem.goals or obs.asks_price or obs.wants_offer_again or mem.discovery_asked:
             tier = select_tier(lead, mem, self.cat)
             mem.recommended_ticket = tier
+            pmode = self._pmode(lead, mem, tier)
             if active is not None and active.ticket_code == tier and active.quantity == mem.quantity \
-                    and (tier != "pass_founder" or active.campaign_code == "EARLY20"):
+                    and (pmode == "list_first" or active.campaign_code == "EARLY20"):
                 return Decision("offer_existing", "restate_offer", "restate valid server quote",
-                                compose=lambda q: self._offer_text(lead, mem, q, lang), next_stage="offered")
-            return Decision("offer", "recommend_fit_ticket", "segment-matched recommendation + best server quote (H1, H6)",
-                            ticket=tier, quantity=mem.quantity,
+                                pricing_mode=pmode, compose=lambda q: self._offer_text(lead, mem, q, lang),
+                                next_stage="offered")
+            return Decision("offer", "recommend_fit_ticket",
+                            "segment-matched recommendation + margin-disciplined server quote (H1, H6, ii-02)",
+                            ticket=tier, quantity=mem.quantity, pricing_mode=pmode,
                             compose=lambda q: self._offer_text(lead, mem, q, lang), next_stage="offered")
 
         # 12. First discovery probe (asked at most once so we never repeat across channels, sc_04).
@@ -519,12 +624,15 @@ class RuleBrain:
         mem.recommended_ticket = tier
         t_name = self.cat.tickets[tier]["name"]
         ref = self.cat.refund_text(lang)
+        pmode = self._pmode(lead, mem, tier)
 
         def _with_quote(strat: str, rationale: str, compose_fn: Callable[[Quote], str]) -> Decision:
-            if active is not None and active.ticket_code == tier and (tier != "pass_founder" or active.campaign_code == "EARLY20"):
-                return Decision("offer_existing", strat, rationale, compose=compose_fn, next_stage="objection")
+            if active is not None and active.ticket_code == tier \
+                    and (pmode == "list_first" or active.campaign_code == "EARLY20"):
+                return Decision("offer_existing", strat, rationale, pricing_mode=pmode,
+                                compose=compose_fn, next_stage="objection")
             return Decision("offer", strat, rationale, ticket=tier, quantity=mem.quantity,
-                            compose=compose_fn, next_stage="objection")
+                            pricing_mode=pmode, compose=compose_fn, next_stage="objection")
 
         if obj == "investor_match":
             def _inv(q: Quote) -> str:
@@ -575,12 +683,16 @@ class RuleBrain:
                                _fit)
 
         if obj == "price":
-            # Ensure we have the cheapest eligible server quote first; never invent discounts (H1)
+            # Grant labeled concession ONLY when price/budget objection occurs (K-05, bd-05, H1)
+            mem.discount_granted = True
             if active is None or (tier == "pass_founder" and active.campaign_code != "EARLY20"):
-                lead_in = {"tr": "Bütçe hassasiyetinizi anlıyorum; uygun en avantajlı kampanyayla kontrol ettim: ",
-                           "en": "I understand your budget concern; I checked with the best eligible campaign: "}[lang]
-                return Decision("offer", "price_best_campaign", "check best server campaign without inventing discounts (H1)",
-                                ticket=tier, quantity=mem.quantity,
+                lead_in = {
+                    "tr": "Bütçe önceliğinizi anlıyorum; sizin için EARLY20 erken kayıt hakkını uyguladım: ",
+                    "en": "I understand budget is key; I've applied the EARLY20 early-registration campaign for you: ",
+                }[lang]
+                return Decision("offer", "price_best_campaign",
+                                "labeled concession to best server campaign upon price objection (K-05, bd-05, H1)",
+                                ticket=tier, quantity=mem.quantity, pricing_mode="best_campaign",
                                 compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in), next_stage="objection")
             text = {
                 "tr": f"Bütçe önceliğinizi anlıyorum. {t_name} için {active.amount:.2f} USD sunucumuzdaki en uygun resmi tekliftir; "
