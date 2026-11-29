@@ -16,3 +16,4 @@ web/.env*.local
 data/live/
 data/*.db-shm
 data/*.db-wal
+data/vercel_token

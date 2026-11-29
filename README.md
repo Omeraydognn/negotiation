@@ -198,31 +198,56 @@ Tüm komutlar `./.venv/bin/python -m gc_agent.runner <komut>` biçiminde çalı�
 
 ## Canlı panel
 
+Vercel yalnızca frontend'dir. Ajanlar, LLM'ler ve veritabanı Mac'te çalışır. Panel her rakamı Mac'teki worker'dan okur, satış başlatma isteğini de worker'a iletir.
+
 ```
-Vercel (web/, Next.js) ──HTTPS + Bearer──► Cloudflare Tunnel ──► Mac: gc_agent.server (FastAPI :8787)
-  tarayıcı yalnızca /api/worker/* proxy'sini görür              ajan, Codex, Ollama, SQLite, deneyim havuzu
+Tarayıcı ──► Vercel (web/, Next.js) ──HTTPS + Bearer──► Cloudflare tüneli ──► Mac: gc_agent.server (FastAPI :8787)
+             /api/worker/* proxy'si, token yalnızca sunucu tarafında        ajan, Codex, Ollama, SQLite, deneyim havuzu
 ```
 
-1. Mac'te canlı yığını başlat:
-   ```bash
-   scripts/live.sh
-   ```
-   Tünel adresi `data/live/tunnel_url` dosyasına, token `data/worker_token` dosyasına yazılır. İkisi de git'e girmez.
-2. Vercel projesinde root directory `web` olmalı. Ortam değişkenleri:
-   - `WORKER_URL`: tünel adresi
-   - `WORKER_TOKEN`: `data/worker_token` dosyasının içeriği
-   - `DASHBOARD_ADMIN_PASSWORD`: canlı koşu başlatma şifresi
-3. Deploy et:
-   ```bash
-   cd web && npx vercel --prod
-   ```
-4. Hızlı tünel adresi her yeniden başlatmada değişir. Değişince Vercel'deki `WORKER_URL` değerini güncelle. Kalıcı adres için named tunnel kurulabilir.
+### Mac tarafı: kalıcı servis
 
-**Güvenlik:**
-- Token yalnızca Vercel'in sunucu tarafında durur.
-- Proxy yalnızca izin verilen GET yollarını geçirir.
-- Gerçek koşu başlatmak için yönetici şifresi ve `confirm_real` gerekir.
-- Worker'da `/docs` kapalıdır.
+```bash
+scripts/live_install.sh
+```
+
+Komut bir launchd servisi kurar (`co.globalconnect.live`). Servis Mac açılışında başlar, çökerse yeniden başlar, terminal kapansa da çalışmaya devam eder. Gözetmen (`scripts/live_supervisor.py`) her 15 saniyede:
+- worker'ı kontrol eder: düştüyse yeniden başlatır, port'ta sağlıklı bir worker varsa onu kullanır;
+- tüneli kontrol eder: cloudflared'in `/ready` ucu 2 dakika boyunca bağlantı göstermezse yeni tünel açar. Tünel QUIC yerine HTTP/2 ile bağlanır, çünkü etkinlik ağları UDP'yi engelleyebiliyor;
+- tünel adresi değiştiyse Vercel'deki `WORKER_URL` değerini günceller ve production'ı yeniden deploy eder;
+- Mac'in uykuya geçmesini `caffeinate` ile engeller.
+
+Durumu görmek için:
+
+```bash
+scripts/live_install.sh status
+```
+
+Çıktı `data/live/status.json` dosyasından okunur, loglar `data/live/` altındadır.
+
+### Vercel tarafı: tek seferlik kurulum
+
+```bash
+vercel login
+```
+
+```bash
+scripts/vercel_setup.sh
+```
+
+Betik şunları yapar:
+1. `web/` klasörünü bir Vercel projesine bağlar.
+2. `WORKER_TOKEN` (`data/worker_token`) ve `DASHBOARD_ADMIN_PASSWORD` değerlerini production ortamına yazar.
+3. `WORKER_URL` değerini ve deploy'u gözetmene bırakır.
+
+Bundan sonra elle bir şey yapmak gerekmez.
+
+### Güvenlik
+
+- Token yalnızca Vercel'in sunucu tarafında durur. Tarayıcı ne token'ı ne sandbox anahtarını görür.
+- Proxy yalnızca izin verilen GET yollarını geçirir. Ağ hatasında GET isteklerini iki kez yeniden dener. İş başlatma (POST) isteği asla otomatik yeniden denenmez.
+- Satış başlatmak için yönetici şifresi gerekir. Gerçek koşu ayrıca `confirm_real` ister. Worker aynı anda tek iş çalıştırır.
+- Worker yalnızca `127.0.0.1` adresini dinler, dışarıya yalnızca tünelle açılır. `/docs` kapalıdır.
 
 ## Test
 
