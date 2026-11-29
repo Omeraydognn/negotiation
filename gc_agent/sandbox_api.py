@@ -482,6 +482,13 @@ class SandboxAPI:
         # exactly one order created by the agent for such a lead).
         orders = st.get("orders") if isinstance(st, dict) else None
         items = orders.get("items") if isinstance(orders, dict) else orders
+        if isinstance(orders, dict) and orders.get("truncated"):
+            # The state snapshot caps the order list (200 on the real 1000-lead run): page through GET /orders
+            # so a customer who already bought is never treated as unsold.
+            try:
+                items = list(self._paginate("/orders"))
+            except ApiError:
+                pass
         ordered = {str(o.get("lead_id")) for o in (items or []) if isinstance(o, dict)
                    and str(o.get("state") or o.get("status") or "").lower() in ("confirmed_mock", "pending_approval", "confirmed")}
         report["leads_with_orders"] = sorted(ordered)
