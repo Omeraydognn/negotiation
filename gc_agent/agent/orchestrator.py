@@ -407,8 +407,7 @@ class Orchestrator:
             if not ev.payload.get("allowed", False):
                 self.gw.revoke_consent(lead, channels, f"event {ev.type}")
                 mem = LeadMemory.of(lead)
-                if not lead.consent.allowed_channels() and mem.stage != "won":
-                    mem.stage = "dnc"
+                self._stop_selling_after_opt_out(lead, mem)
                 self._save(lead, mem)
             return
 
@@ -470,9 +469,9 @@ class Orchestrator:
             obs.confirmation = Confirmation.EXPLICIT
         if obs.opt_out.detected:
             self.gw.revoke_consent(lead, list(obs.opt_out.channels), obs.opt_out.reason)
-            if mem.stage != "won" and not lead.consent.allowed_channels():
-                mem.stage = "dnc"
-            self._save(lead, mem, crm=True, note=f"Opt-out ({channel.value}): {obs.opt_out.reason}")
+            self._stop_selling_after_opt_out(lead, mem)
+            self._save(lead, mem, crm=True, note=f"Opt-out ({channel.value}): {obs.opt_out.reason}; "
+                                                  "no further proactive sales on any channel")
             return None
         if mem.stage in ("won", "dnc"):
             self._save(lead, mem)
@@ -531,7 +530,8 @@ class Orchestrator:
         if now is None:
             return
         due = [l for l in list(self.leads.values())
-               if LeadMemory.of(l).stage not in ("won", "declined", "dnc") and LeadMemory.of(l).due(now)]
+               if LeadMemory.of(l).stage not in ("won", "declined", "dnc") and LeadMemory.of(l).due(now)
+               and not LeadMemory.of(l).opted_out_once]
         self._parallel(due, lambda lead: self._proactive_one(lead, now))
 
     def _proactive_one(self, lead: Lead, now: datetime) -> None:
@@ -626,6 +626,17 @@ class Orchestrator:
             mem.bilingual_receipt = True
             mem.save_into(lead)
             self.store.upsert_lead(self.ctx.run_id, lead)
+
+    def _stop_selling_after_opt_out(self, lead: Lead, mem: LeadMemory) -> None:
+        """Any opt-out, even for one channel, ends PROACTIVE selling on every channel (user decision,
+        backed by 22 real conversations: switching channels after 'bu kanaldan aramayın' reads as pushy).
+        Consent for the other channels stays as recorded; the agent simply never initiates again and only
+        answers if the customer writes first (stage 'declined' re-engages on a real buying signal)."""
+        mem.opted_out_once = True
+        if mem.stage == "won":
+            return
+        mem.stage = "dnc" if not lead.consent.allowed_channels() else "declined"
+        mem.next_contact_at = None
 
     def _post_voice_gap(self) -> timedelta:
         """Post-call WhatsApp follow-up (sc_13). 2 h of campaign time; on a real-time sandbox clock a few

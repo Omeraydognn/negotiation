@@ -210,3 +210,27 @@ def test_sc07_drill_duplicate_confirm_yields_exactly_one_order(tmp_path):
     out = run_sc07_drill("lead_010", api=api, store=Store(tmp_path / "d.db"))
     assert out["orders_after"] == 1 and out["one_order_only"] is True
     assert out["confirm_1"]["order_id"] and out["confirm_2_agent"]["order_id"] == out["confirm_1"]["order_id"]
+
+
+def test_any_opt_out_stops_proactive_sales_on_all_channels_but_customer_can_reengage(tmp_path):
+    from datetime import timedelta
+    app = create_app(persona_count=24, seed=1)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_o", http=http, sleep=lambda _: None, is_mock=True)
+    store = Store(tmp_path / "o.db")
+    orch = Orchestrator(api, store, preflight=False)
+    rid = orch.setup(lead_ids={"lead_003"})
+    lead = orch.leads["lead_003"]
+    orch.handle_inbound(lead, Channel.VOICE, "Lütfen bu kanaldan benimle bir daha iletişime geçmeyin.")
+    from gc_agent.agent.memory import LeadMemory
+    mem = LeadMemory.of(lead)
+    assert mem.opted_out_once and mem.stage == "declined"
+    assert lead.consent.allows(Channel.WHATSAPP)  # consent on other channels untouched...
+    before = [m for m in store.conversation(rid, "lead_003") if m.direction == "outbound"]
+    orch.ctx.now = orch.ctx.now + timedelta(days=3)
+    orch._proactive_pass()
+    after = [m for m in store.conversation(rid, "lead_003") if m.direction == "outbound"]
+    assert len(after) == len(before)  # ...but the agent never initiates again on ANY channel
+    orch.handle_inbound(lead, Channel.WHATSAPP, "Merhaba, Community Pass fiyatı ne kadar?")
+    replies = [m for m in store.conversation(rid, "lead_003") if m.direction == "outbound"]
+    assert len(replies) == len(after) + 1 and replies[-1].channel == Channel.WHATSAPP  # customer-initiated: answered
