@@ -1,0 +1,1001 @@
+lead_id,status,deal_stage,segment,market,city,order_id,order_status,order_usd,messages
+lead_001,won,booked,founder,US,Houston,order_11fde4577a756abf,confirmed_mock,231.2,11
+lead_002,do_not_contact,not_interested,investor,EU_AND_UK,Munich,,,,29
+lead_003,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_004,won,booked,founder,EU_AND_UK,Amsterdam,order_dcfeb50ed61a206a,confirmed_mock,231.2,9
+lead_005,won,booked,student,EU_AND_UK,Stockholm,order_b14c69d8d46e6c8c,pending_approval,89.0,9
+lead_006,do_not_contact,not_interested,founder,EU_AND_UK,Rotterdam,,,,5
+lead_007,do_not_contact,not_interested,investor,OTHER,Montreal,,,,5
+lead_008,won,booked,operator,EU_AND_UK,Munich,order_e318ba5e294f0590,confirmed_mock,169.0,7
+lead_009,do_not_contact,not_interested,student,EU_AND_UK,Munich,,,,0
+lead_010,won,booked,founder,US,Washington DC,order_535274629bbf2ff2,confirmed_mock,231.2,9
+lead_011,won,booked,operator,US,Miami,order_ace38dc8455bdbc9,confirmed_mock,169.0,7
+lead_012,won,booked,founder,EU_AND_UK,Paris,order_7e01e08e72909846,confirmed_mock,231.2,11
+lead_013,do_not_contact,not_interested,investor,US,Miami,,,,7
+lead_014,won,booked,founder,US,Houston,order_1a2f3b5e049ecf95,confirmed_mock,231.2,11
+lead_015,do_not_contact,not_interested,founder,EU_AND_UK,Rotterdam,,,,5
+lead_016,won,booked,operator,OTHER,Montreal,order_e25f4c119dad05e0,confirmed_mock,169.0,10
+lead_017,won,booked,investor,US,Los Angeles,order_9566435906d46f83,pending_approval,549.0,11
+lead_018,do_not_contact,not_interested,student,OTHER,Toronto,,,,5
+lead_019,do_not_contact,not_interested,founder,US,New York,,,,12
+lead_020,do_not_contact,not_interested,operator,US,Boston,,,,9
+lead_021,lost,booked,founder,US,Los Angeles,,,,9
+lead_022,do_not_contact,not_interested,founder,US,Chicago,,,,5
+lead_023,won,booked,student,US,Miami,order_b91d3ab425e2694a,pending_approval,89.0,9
+lead_024,do_not_contact,not_interested,investor,US,Seattle,,,,20
+lead_025,won,booked,operator,US,Chicago,order_63c216465c0ed892,confirmed_mock,169.0,11
+lead_026,do_not_contact,not_interested,founder,US,New York,,,,7
+lead_027,do_not_contact,not_interested,operator,US,San Francisco,,,,6
+lead_028,won,booked,operator,US,Boston,order_1c269c851e7c4ef3,confirmed_mock,169.0,7
+lead_029,won,booked,student,US,Austin,order_c0466f2822a34a08,pending_approval,89.0,11
+lead_030,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_031,won,booked,founder,US,Seattle,order_21ba3631be06cf37,confirmed_mock,289.0,9
+lead_032,do_not_contact,not_interested,operator,US,Miami,,,,5
+lead_033,do_not_contact,not_interested,operator,US,Washington DC,,,,6
+lead_034,won,booked,student,US,Houston,order_5352e321f058f54c,pending_approval,89.0,9
+lead_035,do_not_contact,not_interested,operator,US,New York,,,,8
+lead_036,do_not_contact,not_interested,investor,US,San Francisco,,,,13
+lead_037,won,booked,founder,US,Boston,order_55e77c98bcbe720c,confirmed_mock,289.0,8
+lead_038,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_039,do_not_contact,not_interested,operator,US,Chicago,,,,8
+lead_040,won,booked,student,US,Los Angeles,order_c4fa7676815417af,pending_approval,89.0,9
+lead_041,won,booked,operator,US,Seattle,order_0cdfe7138fcd85d5,confirmed_mock,169.0,5
+lead_042,won,booked,operator,US,Miami,order_4c48ae9bf96dff7a,confirmed_mock,169.0,9
+lead_043,negotiating,proposal_sent,investor,US,Washington DC,,,,8
+lead_044,won,booked,founder,US,Houston,order_3266191c6387c0d8,confirmed_mock,289.0,9
+lead_045,won,booked,operator,US,New York,order_0b74f4e2df661475,confirmed_mock,169.0,9
+lead_046,do_not_contact,not_interested,operator,US,San Francisco,,,,6
+lead_047,won,booked,student,US,Boston,order_b93d767de95e6cd7,pending_approval,89.0,7
+lead_048,won,booked,operator,US,Austin,order_5d7f6521bdf816c1,confirmed_mock,169.0,11
+lead_049,do_not_contact,not_interested,investor,US,Chicago,,,,5
+lead_050,won,booked,founder,US,Los Angeles,order_482b34dced32b4ce,confirmed_mock,289.0,9
+lead_051,do_not_contact,not_interested,operator,US,Seattle,,,,5
+lead_052,won,booked,operator,US,Miami,order_462468567d2e5529,confirmed_mock,169.0,7
+lead_053,do_not_contact,not_interested,student,US,Washington DC,,,,8
+lead_054,do_not_contact,not_interested,operator,US,Houston,,,,8
+lead_055,negotiating,proposal_sent,investor,US,New York,,,,6
+lead_056,won,booked,founder,US,San Francisco,order_2ab1f5042d6ddb83,confirmed_mock,289.0,7
+lead_057,do_not_contact,not_interested,operator,US,Boston,,,,8
+lead_058,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_059,do_not_contact,not_interested,operator,US,Chicago,,,,8
+lead_060,won,booked,student,US,Los Angeles,order_6517c5418d7fcf06,pending_approval,89.0,11
+lead_061,won,booked,operator,US,Seattle,order_5ef1662173fc63bf,confirmed_mock,169.0,5
+lead_062,negotiating,proposal_sent,investor,US,Miami,,,,12
+lead_063,won,booked,founder,US,Washington DC,order_fcaab4bc70135666,confirmed_mock,289.0,9
+lead_064,do_not_contact,not_interested,operator,US,Houston,,,,8
+lead_065,won,booked,operator,US,New York,order_2e4c1757003effc0,confirmed_mock,169.0,9
+lead_066,won,booked,student,US,San Francisco,order_6db5827e5274935e,pending_approval,89.0,7
+lead_067,do_not_contact,not_interested,operator,US,Boston,,,,7
+lead_068,do_not_contact,not_interested,investor,US,Austin,,,,13
+lead_069,do_not_contact,not_interested,founder,US,Chicago,,,,5
+lead_070,do_not_contact,not_interested,operator,US,Los Angeles,,,,8
+lead_071,do_not_contact,not_interested,operator,US,Seattle,,,,7
+lead_072,won,booked,student,US,Miami,order_0151f7911edbee14,pending_approval,89.0,7
+lead_073,do_not_contact,not_interested,operator,US,Washington DC,,,,5
+lead_074,negotiating,proposal_sent,investor,US,Houston,,,,8
+lead_075,negotiating,proposal_sent,founder,US,New York,,,,6
+lead_076,won,booked,founder,US,San Francisco,order_ebb2119ef785205f,confirmed_mock,231.2,9
+lead_077,do_not_contact,not_interested,operator,US,Boston,,,,8
+lead_078,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_079,won,booked,student,US,Chicago,order_0b5cb0d21c7d630d,pending_approval,89.0,9
+lead_080,quoted,proposal_sent,operator,US,Los Angeles,,,,8
+lead_081,do_not_contact,not_interested,investor,US,Seattle,,,,9
+lead_082,do_not_contact,not_interested,founder,US,Miami,,,,12
+lead_083,do_not_contact,not_interested,operator,US,Washington DC,,,,8
+lead_084,do_not_contact,not_interested,operator,US,Houston,,,,8
+lead_085,won,booked,student,US,New York,order_67d113ca799ea77c,pending_approval,89.0,9
+lead_086,do_not_contact,not_interested,operator,US,San Francisco,,,,6
+lead_087,won,booked,investor,US,Boston,order_5272bc0710fc630d,pending_approval,549.0,7
+lead_088,do_not_contact,not_interested,founder,US,Austin,,,,9
+lead_089,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_090,do_not_contact,not_interested,operator,US,Los Angeles,,,,8
+lead_091,won,booked,student,US,Seattle,order_844694c5f4498645,pending_approval,89.0,9
+lead_092,do_not_contact,not_interested,operator,US,Washington DC,,,,8
+lead_093,won,booked,investor,US,Houston,order_264e243d01def40f,pending_approval,549.0,9
+lead_094,quoted,proposal_sent,founder,US,New York,,,,6
+lead_095,won,booked,operator,US,San Francisco,order_37365d5419a7713e,confirmed_mock,169.0,7
+lead_096,do_not_contact,not_interested,operator,US,Boston,,,,8
+lead_097,do_not_contact,not_interested,student,US,Austin,,,,5
+lead_098,do_not_contact,not_interested,operator,US,Chicago,,,,8
+lead_099,won,booked,investor,US,Los Angeles,order_4908a6817267313b,pending_approval,549.0,15
+lead_100,won,booked,founder,US,Seattle,order_14d71fe0398fadfa,confirmed_mock,289.0,5
+lead_1000,won,booked,investor,OTHER,Doha,order_753562785106a2fc,pending_approval,549.0,10
+lead_101,do_not_contact,not_interested,operator,US,Miami,,,,7
+lead_102,do_not_contact,not_interested,operator,US,Washington DC,,,,8
+lead_103,won,booked,student,US,Houston,order_2785010e1554bb01,pending_approval,89.0,9
+lead_104,won,booked,operator,US,New York,order_61b6ef3faa585435,confirmed_mock,169.0,9
+lead_105,quoted,proposal_sent,investor,US,San Francisco,,,,3
+lead_106,won,booked,founder,US,Boston,order_49ebe1a1df2191b1,confirmed_mock,289.0,7
+lead_107,won,booked,operator,US,Austin,order_5d52f98ba9e28d1f,confirmed_mock,169.0,11
+lead_108,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_109,do_not_contact,not_interested,operator,US,Los Angeles,,,,8
+lead_110,won,booked,student,US,Seattle,order_af4248c9168efdfb,pending_approval,89.0,9
+lead_111,won,booked,operator,US,Miami,order_dd79610815ecbebd,confirmed_mock,169.0,7
+lead_112,do_not_contact,not_interested,investor,US,Washington DC,,,,8
+lead_113,won,booked,founder,US,Houston,order_cf0e4da3dd95ac92,confirmed_mock,289.0,9
+lead_114,do_not_contact,not_interested,operator,US,New York,,,,6
+lead_115,do_not_contact,not_interested,operator,US,San Francisco,,,,5
+lead_116,won,booked,student,US,Boston,order_5ef0a19304b410d6,pending_approval,89.0,8
+lead_117,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_118,negotiating,proposal_sent,investor,US,Chicago,,,,8
+lead_119,won,booked,founder,US,Los Angeles,order_088dca2c94937c5e,confirmed_mock,289.0,11
+lead_120,won,booked,operator,US,Seattle,order_484ee1926016b055,confirmed_mock,169.0,5
+lead_121,won,booked,operator,US,Miami,order_5cb4125063631d98,confirmed_mock,169.0,9
+lead_122,won,booked,student,US,Washington DC,order_1fb95e0e0540990d,pending_approval,89.0,9
+lead_123,do_not_contact,not_interested,operator,US,Houston,,,,8
+lead_124,negotiating,proposal_sent,investor,US,New York,,,,12
+lead_125,quoted,proposal_sent,founder,US,San Francisco,,,,3
+lead_126,won,booked,founder,US,Boston,order_1fb3939a0e941e7a,confirmed_mock,289.0,7
+lead_127,won,booked,operator,US,Austin,order_1cdf862f15c1b604,confirmed_mock,169.0,11
+lead_128,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_129,won,booked,student,US,Los Angeles,order_7013424747df676d,pending_approval,89.0,9
+lead_130,won,booked,operator,US,Seattle,order_f23c06a52cef9b9b,confirmed_mock,169.0,9
+lead_131,do_not_contact,not_interested,investor,US,Miami,,,,13
+lead_132,do_not_contact,not_interested,operator,US,Houston,,,,8
+lead_133,do_not_contact,not_interested,operator,US,New York,,,,6
+lead_134,won,booked,student,US,San Francisco,order_86d74087d40cc5b7,pending_approval,89.0,7
+lead_135,negotiating,proposal_sent,operator,US,Boston,,,,8
+lead_136,do_not_contact,not_interested,investor,US,Austin,,,,5
+lead_137,negotiating,proposal_sent,founder,US,Chicago,,,,5
+lead_138,won,booked,operator,US,Los Angeles,order_bdc9fe76853df473,confirmed_mock,169.0,11
+lead_139,won,booked,operator,US,Seattle,order_5c08b90dade4ea3c,confirmed_mock,169.0,5
+lead_140,won,booked,student,US,Miami,order_6e883deee11cf881,pending_approval,89.0,9
+lead_141,do_not_contact,not_interested,operator,US,Washington DC,,,,8
+lead_142,do_not_contact,not_interested,operator,US,Houston,,,,8
+lead_143,do_not_contact,not_interested,investor,US,New York,,,,11
+lead_144,quoted,proposal_sent,founder,US,San Francisco,,,,3
+lead_145,won,booked,operator,US,Boston,order_c9e8447cbdb45662,confirmed_mock,169.0,7
+lead_146,do_not_contact,not_interested,operator,US,Austin,,,,9
+lead_147,do_not_contact,not_interested,student,US,Chicago,,,,5
+lead_148,do_not_contact,not_interested,operator,US,Los Angeles,,,,8
+lead_149,do_not_contact,not_interested,investor,US,Seattle,,,,7
+lead_150,do_not_contact,not_interested,founder,US,Miami,,,,11
+lead_151,negotiating,proposal_sent,operator,US,Washington DC,,,,8
+lead_152,do_not_contact,not_interested,operator,US,Houston,,,,8
+lead_153,won,booked,student,US,New York,order_a44f98804825e474,pending_approval,89.0,7
+lead_154,won,booked,operator,US,San Francisco,order_06a580771fd12a72,confirmed_mock,169.0,7
+lead_155,won,booked,investor,US,Boston,order_a0875eadb6ded0de,pending_approval,549.0,8
+lead_156,do_not_contact,not_interested,founder,US,Austin,,,,5
+lead_157,do_not_contact,not_interested,operator,US,Chicago,,,,8
+lead_158,do_not_contact,not_interested,operator,US,Los Angeles,,,,10
+lead_159,won,booked,operator,US,Seattle,order_c4fcc6582b4e30c0,confirmed_mock,169.0,5
+lead_160,won,booked,student,US,Miami,order_60ef5e6af464d70d,pending_approval,89.0,9
+lead_161,do_not_contact,not_interested,operator,US,Washington DC,,,,8
+lead_162,won,booked,investor,US,Houston,order_ab4d049b12437d32,pending_approval,549.0,9
+lead_163,do_not_contact,not_interested,founder,US,New York,,,,7
+lead_164,do_not_contact,not_interested,operator,US,San Francisco,,,,8
+lead_165,won,booked,operator,US,Boston,order_c1e05fb29d09bb4a,confirmed_mock,169.0,7
+lead_166,won,booked,student,US,Austin,order_504b4a79d4f83128,pending_approval,89.0,9
+lead_167,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_168,won,booked,investor,US,Los Angeles,order_019b5b0d6b2dd70b,pending_approval,549.0,9
+lead_169,won,booked,founder,US,Seattle,order_9daff6d6c0ff42d0,confirmed_mock,289.0,9
+lead_170,do_not_contact,not_interested,operator,US,Miami,,,,5
+lead_171,negotiating,proposal_sent,operator,US,Washington DC,,,,8
+lead_172,won,booked,student,US,Houston,order_4d23c37bf0ceed93,pending_approval,89.0,9
+lead_173,do_not_contact,not_interested,operator,US,New York,,,,6
+lead_174,do_not_contact,not_interested,investor,US,San Francisco,,,,9
+lead_175,won,booked,founder,US,Boston,order_1dbc09e20bef8fb3,confirmed_mock,289.0,8
+lead_176,do_not_contact,not_interested,founder,US,Austin,,,,5
+lead_177,negotiating,proposal_sent,operator,US,Chicago,,,,8
+lead_178,won,booked,operator,US,Los Angeles,order_2f6a496e7c0ca3b0,confirmed_mock,169.0,11
+lead_179,won,booked,student,US,Seattle,order_9cf5ce3f89650a35,pending_approval,89.0,5
+lead_180,won,booked,operator,US,Miami,order_1ca21ea10c8caa19,confirmed_mock,169.0,9
+lead_181,negotiating,proposal_sent,investor,US,Washington DC,,,,5
+lead_182,won,booked,founder,US,Houston,order_0dec6a639c5c0530,confirmed_mock,289.0,9
+lead_183,won,booked,operator,US,New York,order_0696f74d6c2ac167,confirmed_mock,169.0,9
+lead_184,do_not_contact,not_interested,operator,US,San Francisco,,,,6
+lead_185,won,booked,student,US,Boston,order_fea016af58eb2b77,pending_approval,89.0,7
+lead_186,negotiating,proposal_sent,operator,US,Austin,,,,8
+lead_187,do_not_contact,not_interested,investor,US,Chicago,,,,5
+lead_188,won,booked,founder,US,Los Angeles,order_3d5f775461cf9841,confirmed_mock,289.0,9
+lead_189,won,booked,operator,US,Seattle,order_f9b8be069c2ad090,confirmed_mock,169.0,9
+lead_190,won,booked,operator,US,Miami,order_2745cd0d360f48ad,confirmed_mock,169.0,7
+lead_191,negotiating,proposal_sent,student,US,Washington DC,,,,8
+lead_192,lost,proposal_sent,operator,US,Houston,,,,8
+lead_193,do_not_contact,not_interested,operator,US,New York,,,,6
+lead_194,do_not_contact,not_interested,investor,US,San Francisco,,,,9
+lead_195,won,booked,founder,US,Boston,order_dcfad55972f80e32,confirmed_mock,289.0,8
+lead_196,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_197,lost,proposal_sent,operator,US,Chicago,,,,8
+lead_198,won,booked,student,US,Los Angeles,order_f1f6940ddeef4701,pending_approval,89.0,11
+lead_199,won,booked,operator,US,Seattle,order_7f7dfd514f8ee2dd,confirmed_mock,169.0,5
+lead_200,do_not_contact,not_interested,investor,US,Miami,,,,11
+lead_201,won,booked,founder,US,Washington DC,order_5bfb93e6ac35aaa1,confirmed_mock,289.0,9
+lead_202,lost,proposal_sent,operator,US,Houston,,,,8
+lead_203,won,booked,operator,US,New York,order_32e7c47f898c199b,confirmed_mock,169.0,9
+lead_204,won,booked,student,US,San Francisco,order_6f91ecbc80c3f1a0,pending_approval,89.0,7
+lead_205,do_not_contact,not_interested,operator,US,Boston,,,,5
+lead_206,do_not_contact,not_interested,investor,US,Austin,,,,7
+lead_207,do_not_contact,not_interested,founder,US,Chicago,,,,5
+lead_208,lost,proposal_sent,operator,US,Los Angeles,,,,8
+lead_209,won,booked,operator,US,Seattle,order_07783464a43073cc,confirmed_mock,169.0,9
+lead_210,won,booked,operator,US,Miami,order_829af8c10b33f6b6,confirmed_mock,169.0,7
+lead_211,discovery,interested,student,US,Washington DC,,,,3
+lead_212,lost,proposal_sent,operator,US,Houston,,,,8
+lead_213,negotiating,proposal_sent,investor,US,New York,,,,6
+lead_214,won,booked,founder,US,San Francisco,order_cb067419f5a713e9,confirmed_mock,231.2,9
+lead_215,lost,proposal_sent,operator,US,Boston,,,,8
+lead_216,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_217,lost,proposal_sent,student,US,Chicago,,,,8
+lead_218,won,booked,operator,US,Los Angeles,order_37939d2099d3d8ef,confirmed_mock,169.0,11
+lead_219,do_not_contact,not_interested,investor,US,Seattle,,,,7
+lead_220,lost,proposal_sent,founder,US,Miami,,,,12
+lead_221,lost,proposal_sent,operator,US,Washington DC,,,,8
+lead_222,lost,proposal_sent,operator,US,Houston,,,,8
+lead_223,do_not_contact,not_interested,student,US,New York,,,,9
+lead_224,lost,proposal_sent,operator,US,San Francisco,,,,8
+lead_225,won,booked,investor,US,Boston,order_6226a49553371018,pending_approval,549.0,7
+lead_226,do_not_contact,not_interested,founder,US,Austin,,,,13
+lead_227,do_not_contact,not_interested,founder,US,Chicago,,,,5
+lead_228,lost,proposal_sent,operator,US,Los Angeles,,,,8
+lead_229,do_not_contact,not_interested,operator,US,Seattle,,,,7
+lead_230,won,booked,student,US,Miami,order_2f87152a7b776647,pending_approval,89.0,7
+lead_231,do_not_contact,not_interested,operator,US,Washington DC,,,,5
+lead_232,won,booked,investor,US,Houston,order_f7a29d233478abdc,pending_approval,549.0,9
+lead_233,lost,proposal_sent,founder,US,New York,,,,5
+lead_234,won,booked,operator,US,San Francisco,order_4acc452dd00776cd,confirmed_mock,169.0,7
+lead_235,lost,proposal_sent,operator,US,Boston,,,,8
+lead_236,do_not_contact,not_interested,student,US,Austin,,,,5
+lead_237,won,booked,investor,US,Los Angeles,order_87a2279b81314844,pending_approval,549.0,13
+lead_238,won,booked,founder,US,Seattle,order_a9623879cb3040b1,confirmed_mock,289.0,5
+lead_239,do_not_contact,not_interested,operator,US,Miami,,,,11
+lead_240,lost,proposal_sent,operator,US,Washington DC,,,,8
+lead_241,lost,proposal_sent,student,US,Houston,,,,8
+lead_242,won,booked,operator,US,New York,order_a679d3057e5210e8,confirmed_mock,169.0,9
+lead_243,lost,proposal_sent,operator,US,San Francisco,,,,6
+lead_244,won,booked,investor,US,Boston,order_9185789a2b280e54,pending_approval,549.0,7
+lead_245,won,booked,founder,US,Austin,order_5552c943f78bfda9,confirmed_mock,289.0,11
+lead_246,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_247,lost,proposal_sent,operator,US,Los Angeles,,,,8
+lead_248,lost,proposal_sent,student,US,Seattle,,,,8
+lead_249,won,booked,operator,US,Miami,order_3f818396d9bc61c5,confirmed_mock,169.0,7
+lead_250,lost,proposal_sent,investor,US,Washington DC,,,,8
+lead_251,lost,proposal_sent,operator,US,New York,,,,6
+lead_252,do_not_contact,not_interested,operator,US,San Francisco,,,,5
+lead_253,lost,proposal_sent,student,US,Boston,,,,8
+lead_254,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_255,negotiating,proposal_sent,investor,US,Chicago,,,,5
+lead_256,won,booked,founder,US,Los Angeles,order_d1a6dd3ba02bc615,confirmed_mock,289.0,11
+lead_257,won,booked,operator,US,Seattle,order_8f778478f7ef3783,confirmed_mock,169.0,5
+lead_258,won,booked,operator,US,Miami,order_e287895b664d4726,confirmed_mock,169.0,9
+lead_259,lost,proposal_sent,operator,US,Washington DC,,,,8
+lead_260,lost,proposal_sent,student,US,Houston,,,,8
+lead_261,won,booked,operator,US,New York,order_9b8bbf8e965ab605,confirmed_mock,169.0,9
+lead_262,quoted,proposal_sent,investor,US,San Francisco,,,,3
+lead_263,won,booked,founder,US,Boston,order_6e2c0a0b6ddf637f,confirmed_mock,289.0,7
+lead_264,won,booked,operator,US,Austin,order_5f1ff8e6f95a283f,confirmed_mock,169.0,11
+lead_265,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_266,lost,proposal_sent,student,US,Los Angeles,,,,8
+lead_267,won,booked,operator,US,Seattle,order_79a9c2459f4a7775,confirmed_mock,169.0,9
+lead_268,do_not_contact,not_interested,investor,US,Miami,,,,13
+lead_269,lost,proposal_sent,founder,US,Washington DC,,,,8
+lead_270,lost,proposal_sent,operator,US,Houston,,,,8
+lead_271,lost,proposal_sent,operator,US,New York,,,,8
+lead_272,won,booked,student,US,San Francisco,order_c51bc0f7baec2e70,pending_approval,89.0,7
+lead_273,quoted,proposal_sent,operator,US,Boston,,,,7
+lead_274,do_not_contact,not_interested,investor,US,Austin,,,,5
+lead_275,quoted,proposal_sent,founder,US,Chicago,,,,7
+lead_276,won,booked,founder,US,Los Angeles,order_2847e4b34d91d3ff,confirmed_mock,289.0,11
+lead_277,won,booked,operator,US,Seattle,order_8812f01f6b9012cf,confirmed_mock,169.0,5
+lead_278,won,booked,operator,US,Miami,order_c77a7324f5bec3a2,confirmed_mock,169.0,9
+lead_279,lost,proposal_sent,student,US,Washington DC,,,,8
+lead_280,quoted,proposal_sent,operator,US,Houston,,,,6
+lead_281,negotiating,proposal_sent,investor,US,New York,,,,12
+lead_282,quoted,proposal_sent,founder,US,San Francisco,,,,3
+lead_283,won,booked,operator,US,Boston,order_cd69c6601880a91d,confirmed_mock,169.0,7
+lead_284,won,booked,operator,US,Austin,order_e985b11e550526e7,confirmed_mock,169.0,10
+lead_285,do_not_contact,not_interested,student,US,Chicago,,,,5
+lead_286,negotiating,proposal_sent,operator,US,Los Angeles,,,,6
+lead_287,do_not_contact,not_interested,investor,US,Seattle,,,,12
+lead_288,do_not_contact,not_interested,founder,US,Miami,,,,12
+lead_289,quoted,proposal_sent,operator,US,Washington DC,,,,6
+lead_290,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_291,quoted,proposal_sent,student,US,New York,,,,4
+lead_292,won,booked,operator,US,San Francisco,order_812fe2f46137f2f0,confirmed_mock,169.0,6
+lead_293,quoted,proposal_sent,operator,US,Boston,,,,6
+lead_294,do_not_contact,not_interested,investor,US,Austin,,,,5
+lead_295,quoted,proposal_sent,founder,US,Chicago,,,,6
+lead_296,won,booked,operator,US,Los Angeles,order_40e6c94ceb249b9a,confirmed_mock,169.0,14
+lead_297,won,booked,operator,US,Seattle,order_abde70448f787a29,confirmed_mock,169.0,5
+lead_298,do_not_contact,not_interested,student,US,Miami,,,,7
+lead_299,negotiating,proposal_sent,operator,US,Washington DC,,,,6
+lead_300,quoted,proposal_sent,investor,US,Houston,,,,6
+lead_301,quoted,proposal_sent,founder,US,New York,,,,10
+lead_302,do_not_contact,not_interested,operator,US,San Francisco,,,,5
+lead_303,won,booked,operator,US,Boston,order_84f504cc69cb219c,confirmed_mock,169.0,6
+lead_304,do_not_contact,not_interested,student,US,Austin,,,,9
+lead_305,quoted,proposal_sent,investor,US,Los Angeles,,,,6
+lead_306,won,booked,founder,US,Seattle,order_4f84ef9d3ac4d169,confirmed_mock,289.0,10
+lead_307,do_not_contact,not_interested,operator,US,Miami,,,,5
+lead_308,quoted,proposal_sent,operator,US,Washington DC,,,,4
+lead_309,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_310,quoted,proposal_sent,student,US,New York,,,,4
+lead_311,won,booked,operator,US,San Francisco,order_e2e3f01456b2d92c,confirmed_mock,169.0,6
+lead_312,quoted,proposal_sent,investor,US,Boston,,,,6
+lead_313,do_not_contact,not_interested,founder,US,Austin,,,,5
+lead_314,negotiating,proposal_sent,operator,US,Chicago,,,,6
+lead_315,quoted,proposal_sent,operator,US,Los Angeles,,,,6
+lead_316,won,booked,student,US,Seattle,order_7b33df5b79f842ec,pending_approval,89.0,5
+lead_317,quoted,proposal_sent,operator,US,Miami,,,,6
+lead_318,quoted,proposal_sent,investor,US,Washington DC,,,,6
+lead_319,quoted,proposal_sent,founder,US,Houston,,,,6
+lead_320,won,booked,operator,US,New York,order_8291b14506bc08c6,confirmed_mock,169.0,8
+lead_321,quoted,proposal_sent,operator,US,San Francisco,,,,4
+lead_322,won,booked,student,US,Boston,order_44545945c68fa967,pending_approval,89.0,6
+lead_323,negotiating,proposal_sent,operator,US,Austin,,,,8
+lead_324,do_not_contact,not_interested,investor,US,Chicago,,,,5
+lead_325,quoted,proposal_sent,founder,US,Los Angeles,,,,6
+lead_326,won,booked,founder,US,Seattle,order_aa5f1e2c3dd13398,confirmed_mock,289.0,8
+lead_327,won,booked,operator,US,Miami,order_1129f22b6b4d40ab,confirmed_mock,169.0,6
+lead_328,quoted,proposal_sent,operator,US,Washington DC,,,,6
+lead_329,negotiating,proposal_sent,student,US,Houston,,,,6
+lead_330,quoted,proposal_sent,operator,US,New York,,,,4
+lead_331,do_not_contact,not_interested,investor,US,San Francisco,,,,12
+lead_332,quoted,proposal_sent,founder,US,Boston,,,,6
+lead_333,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_334,negotiating,proposal_sent,operator,US,Chicago,,,,6
+lead_335,quoted,proposal_sent,student,US,Los Angeles,,,,6
+lead_336,won,booked,operator,US,Seattle,order_d381b45433d6ed15,confirmed_mock,169.0,5
+lead_337,do_not_contact,not_interested,investor,US,Miami,,,,10
+lead_338,quoted,proposal_sent,founder,US,Washington DC,,,,6
+lead_339,quoted,proposal_sent,operator,US,Houston,,,,6
+lead_340,do_not_contact,not_interested,operator,US,New York,,,,7
+lead_341,quoted,proposal_sent,student,US,San Francisco,,,,4
+lead_342,won,booked,operator,US,Austin,order_ce740c8d5f05749c,confirmed_mock,169.0,10
+lead_343,do_not_contact,not_interested,investor,US,Chicago,,,,5
+lead_344,quoted,proposal_sent,founder,US,Los Angeles,,,,6
+lead_345,won,booked,operator,US,Seattle,order_1f106a704c0a8577,confirmed_mock,169.0,8
+lead_346,won,booked,operator,US,Miami,order_a935ed2014e61d9a,confirmed_mock,169.0,6
+lead_347,quoted,proposal_sent,student,US,Washington DC,,,,6
+lead_348,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_349,quoted,proposal_sent,investor,US,New York,,,,6
+lead_350,do_not_contact,not_interested,founder,US,San Francisco,,,,16
+lead_351,quoted,proposal_sent,operator,US,Boston,,,,6
+lead_352,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_353,negotiating,proposal_sent,student,US,Chicago,,,,6
+lead_354,won,booked,operator,US,Los Angeles,order_2df4c9a06d8eef93,confirmed_mock,169.0,10
+lead_355,negotiating,proposal_sent,founder,US,Miami,,,,12
+lead_356,negotiating,proposal_sent,operator,US,Washington DC,,,,6
+lead_357,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_358,won,booked,operator,US,New York,order_71d266790b3e7d3f,confirmed_mock,169.0,8
+lead_359,quoted,proposal_sent,student,US,San Francisco,,,,4
+lead_360,won,booked,operator,US,Boston,order_07dc0eee86daed35,confirmed_mock,169.0,6
+lead_361,do_not_contact,not_interested,investor,US,Austin,,,,9
+lead_362,do_not_contact,not_interested,founder,US,Chicago,,,,5
+lead_363,negotiating,proposal_sent,operator,US,Los Angeles,,,,6
+lead_364,won,booked,operator,US,Seattle,order_c1ca0fee090fbd58,confirmed_mock,169.0,8
+lead_365,won,booked,student,US,Miami,order_adcabbdfebb3edc5,pending_approval,89.0,6
+lead_366,do_not_contact,not_interested,operator,US,Washington DC,,,,3
+lead_367,negotiating,proposal_sent,investor,US,Houston,,,,6
+lead_368,quoted,proposal_sent,founder,US,New York,,,,4
+lead_369,won,booked,operator,US,San Francisco,order_238f82bd3caa45a3,confirmed_mock,169.0,6
+lead_370,quoted,proposal_sent,operator,US,Boston,,,,6
+lead_371,do_not_contact,not_interested,student,US,Austin,,,,5
+lead_372,negotiating,proposal_sent,operator,US,Chicago,,,,6
+lead_373,won,booked,investor,US,Los Angeles,order_5f3495d2e18204ba,pending_approval,549.0,10
+lead_374,won,booked,founder,US,Seattle,order_289abbabde745684,confirmed_mock,289.0,5
+lead_375,do_not_contact,not_interested,founder,US,Miami,,,,8
+lead_376,negotiating,proposal_sent,operator,US,Washington DC,,,,6
+lead_377,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_378,do_not_contact,not_interested,student,US,New York,,,,9
+lead_379,quoted,proposal_sent,operator,US,San Francisco,,,,4
+lead_380,won,booked,investor,US,Boston,order_7db564b8173fa0c3,pending_approval,549.0,6
+lead_381,won,booked,founder,US,Austin,order_32ca1bddf6e75902,confirmed_mock,289.0,12
+lead_382,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_383,negotiating,proposal_sent,operator,US,Los Angeles,,,,6
+lead_384,quoted,proposal_sent,student,US,Seattle,,,,6
+lead_385,won,booked,operator,US,Miami,order_06a0de043e0a4634,confirmed_mock,169.0,6
+lead_386,quoted,proposal_sent,investor,US,Washington DC,,,,6
+lead_387,quoted,proposal_sent,operator,US,New York,,,,4
+lead_388,do_not_contact,not_interested,operator,US,San Francisco,,,,5
+lead_389,quoted,proposal_sent,student,US,Boston,,,,6
+lead_390,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_391,negotiating,proposal_sent,operator,US,Chicago,,,,6
+lead_392,do_not_contact,not_interested,investor,US,Los Angeles,,,,12
+lead_393,won,booked,founder,US,Seattle,order_ca67d7dfbb5e1d23,confirmed_mock,289.0,5
+lead_394,won,booked,operator,US,Miami,order_0f436904262b2624,confirmed_mock,169.0,8
+lead_395,negotiating,proposal_sent,operator,US,Washington DC,,,,6
+lead_396,quoted,proposal_sent,student,US,Houston,,,,6
+lead_397,won,booked,operator,US,New York,order_f84b4237ca43488f,confirmed_mock,169.0,8
+lead_398,quoted,proposal_sent,investor,US,San Francisco,,,,5
+lead_399,won,booked,founder,US,Boston,order_e4edb761a8062517,confirmed_mock,289.0,6
+lead_400,quoted,proposal_sent,operator,US,Austin,,,,6
+lead_401,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_402,negotiating,proposal_sent,student,US,Los Angeles,,,,6
+lead_403,won,booked,operator,US,Seattle,order_f4b7868b97e4855a,confirmed_mock,169.0,8
+lead_404,do_not_contact,not_interested,investor,US,Miami,,,,8
+lead_405,quoted,proposal_sent,founder,US,Washington DC,,,,6
+lead_406,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_407,quoted,proposal_sent,operator,US,New York,,,,4
+lead_408,won,booked,operator,US,San Francisco,order_9fd45e289a402e31,confirmed_mock,169.0,6
+lead_409,negotiating,proposal_sent,student,US,Boston,,,,6
+lead_410,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_411,quoted,proposal_sent,investor,US,Chicago,,,,6
+lead_412,won,booked,founder,US,Los Angeles,order_3ca76fefff7a13d5,confirmed_mock,289.0,10
+lead_413,won,booked,operator,US,Seattle,order_dadf004a9498c52d,confirmed_mock,169.0,5
+lead_414,won,booked,operator,US,Miami,order_f352102ad5f63b8f,confirmed_mock,169.0,8
+lead_415,negotiating,proposal_sent,student,US,Washington DC,,,,6
+lead_416,quoted,proposal_sent,operator,US,Houston,,,,6
+lead_417,negotiating,proposal_sent,investor,US,New York,,,,10
+lead_418,quoted,proposal_sent,founder,US,San Francisco,,,,3
+lead_419,won,booked,operator,US,Boston,order_590ff4e9ee8480e1,confirmed_mock,169.0,6
+lead_420,quoted,proposal_sent,operator,US,Austin,,,,6
+lead_421,do_not_contact,not_interested,student,US,Chicago,,,,5
+lead_422,negotiating,proposal_sent,operator,US,Los Angeles,,,,6
+lead_423,do_not_contact,not_interested,investor,US,Seattle,,,,10
+lead_424,do_not_contact,not_interested,founder,US,Miami,,,,14
+lead_425,negotiating,proposal_sent,founder,US,Washington DC,,,,6
+lead_426,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_427,quoted,proposal_sent,operator,US,New York,,,,4
+lead_428,won,booked,student,US,San Francisco,order_e5605951639c0ead,pending_approval,89.0,6
+lead_429,negotiating,proposal_sent,operator,US,Boston,,,,6
+lead_430,do_not_contact,not_interested,investor,US,Austin,,,,5
+lead_431,negotiating,proposal_sent,founder,US,Chicago,,,,5
+lead_432,won,booked,operator,US,Los Angeles,order_cd4ef8b7391475c4,confirmed_mock,169.0,10
+lead_433,won,booked,operator,US,Seattle,order_d6bbec5768361b64,confirmed_mock,169.0,5
+lead_434,negotiating,proposal_sent,operator,US,Washington DC,,,,6
+lead_435,quoted,proposal_sent,investor,US,Houston,,,,6
+lead_436,quoted,proposal_sent,operator,US,San Francisco,,,,4
+lead_437,won,booked,operator,US,Boston,order_f85d3230cb2d42f8,confirmed_mock,169.0,6
+lead_438,do_not_contact,not_interested,student,US,Austin,,,,7
+lead_439,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_440,negotiating,proposal_sent,operator,US,Los Angeles,,,,6
+lead_441,won,booked,investor,US,Seattle,order_997eb26d7eb4d4cf,pending_approval,549.0,8
+lead_442,do_not_contact,not_interested,founder,US,Miami,,,,10
+lead_443,do_not_contact,not_interested,operator,US,Washington DC,,,,3
+lead_444,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_445,quoted,proposal_sent,student,US,New York,,,,4
+lead_446,won,booked,operator,US,San Francisco,order_098a9fea1c50236a,confirmed_mock,169.0,6
+lead_447,quoted,proposal_sent,investor,US,Boston,,,,6
+lead_448,do_not_contact,not_interested,founder,US,Austin,,,,5
+lead_449,negotiating,proposal_sent,operator,US,Chicago,,,,6
+lead_450,won,booked,operator,US,Los Angeles,order_ad330f0aad7beda1,confirmed_mock,169.0,14
+lead_451,won,booked,student,US,Seattle,order_b86957254cdd1ec2,pending_approval,89.0,5
+lead_452,do_not_contact,not_interested,operator,US,Miami,,,,8
+lead_453,quoted,proposal_sent,investor,US,Washington DC,,,,6
+lead_454,quoted,proposal_sent,founder,US,Houston,,,,6
+lead_455,won,booked,operator,US,New York,order_6d6793e0ca531dfb,confirmed_mock,169.0,8
+lead_456,quoted,proposal_sent,operator,US,San Francisco,,,,4
+lead_457,won,booked,operator,US,Boston,order_8f64e8427ef766e3,confirmed_mock,169.0,6
+lead_458,quoted,proposal_sent,student,US,Austin,,,,8
+lead_459,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_460,quoted,proposal_sent,investor,US,Los Angeles,,,,6
+lead_461,won,booked,founder,US,Seattle,order_5fe114235fb4a652,confirmed_mock,289.0,12
+lead_462,won,booked,operator,US,Miami,order_c864aa619990507a,confirmed_mock,169.0,6
+lead_463,quoted,proposal_sent,operator,US,Washington DC,,,,6
+lead_464,negotiating,proposal_sent,student,US,Houston,,,,6
+lead_465,quoted,proposal_sent,operator,US,New York,,,,4
+lead_466,do_not_contact,not_interested,investor,US,San Francisco,,,,8
+lead_467,quoted,proposal_sent,founder,US,Boston,,,,6
+lead_468,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_469,negotiating,proposal_sent,operator,US,Chicago,,,,6
+lead_470,negotiating,proposal_sent,student,US,Los Angeles,,,,8
+lead_471,won,booked,operator,US,Seattle,order_e80a955438264998,confirmed_mock,169.0,5
+lead_472,quoted,proposal_sent,founder,US,Washington DC,,,,6
+lead_473,quoted,proposal_sent,founder,US,Houston,,,,6
+lead_474,won,booked,operator,US,New York,order_524972984cafaa91,confirmed_mock,169.0,8
+lead_475,quoted,proposal_sent,operator,US,San Francisco,,,,4
+lead_476,won,booked,student,US,Boston,order_f094177e5a17aee8,pending_approval,89.0,6
+lead_477,won,booked,operator,US,Austin,order_b4d55e773fd9cfcb,confirmed_mock,169.0,10
+lead_478,do_not_contact,not_interested,investor,US,Chicago,,,,5
+lead_479,quoted,proposal_sent,founder,US,Los Angeles,,,,6
+lead_480,won,booked,operator,US,Seattle,order_3718e9b0c34dbef5,confirmed_mock,169.0,8
+lead_481,won,booked,operator,US,Miami,order_1739f20bec97fe66,confirmed_mock,169.0,6
+lead_482,quoted,proposal_sent,student,US,Washington DC,,,,6
+lead_483,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_484,quoted,proposal_sent,investor,US,New York,,,,3
+lead_485,won,booked,founder,US,San Francisco,order_fbefe00b73892190,confirmed_mock,231.2,8
+lead_486,quoted,proposal_sent,operator,US,Boston,,,,6
+lead_487,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_488,negotiating,proposal_sent,student,US,Chicago,,,,6
+lead_489,do_not_contact,not_interested,operator,US,Los Angeles,,,,11
+lead_490,do_not_contact,not_interested,operator,US,Seattle,,,,10
+lead_491,do_not_contact,not_interested,investor,US,Miami,,,,12
+lead_492,quoted,proposal_sent,founder,US,Washington DC,,,,6
+lead_493,quoted,proposal_sent,operator,US,Houston,,,,6
+lead_494,won,booked,operator,US,New York,order_bf693de155880d3c,confirmed_mock,169.0,9
+lead_495,quoted,proposal_sent,student,US,San Francisco,,,,4
+lead_496,won,booked,operator,US,Boston,order_ac7af470d75040af,confirmed_mock,169.0,6
+lead_497,do_not_contact,not_interested,investor,US,Austin,,,,12
+lead_498,negotiating,proposal_sent,operator,US,Los Angeles,,,,6
+lead_499,won,booked,operator,US,Seattle,order_0eb7836d91efcdf5,confirmed_mock,169.0,8
+lead_500,won,booked,student,US,Miami,order_2572e90064783598,pending_approval,89.0,6
+lead_501,quoted,proposal_sent,operator,US,Washington DC,,,,6
+lead_502,negotiating,proposal_sent,investor,US,Houston,,,,6
+lead_503,quoted,proposal_sent,founder,US,New York,,,,3
+lead_504,won,booked,operator,US,San Francisco,order_701595aa1227dfbc,confirmed_mock,169.0,6
+lead_505,quoted,proposal_sent,operator,US,Boston,,,,6
+lead_506,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_507,negotiating,proposal_sent,student,US,Chicago,,,,6
+lead_508,won,booked,operator,US,Los Angeles,order_63569ac089cfeb70,confirmed_mock,169.0,12
+lead_509,won,booked,investor,US,Seattle,order_7ef8445c916d36f0,pending_approval,549.0,5
+lead_510,do_not_contact,not_interested,founder,US,Miami,,,,3
+lead_511,negotiating,proposal_sent,operator,US,Washington DC,,,,6
+lead_512,negotiating,proposal_sent,operator,US,Houston,,,,6
+lead_513,won,booked,student,US,New York,order_79c4c562dd8d406e,pending_approval,89.0,9
+lead_514,quoted,proposal_sent,operator,US,San Francisco,,,,4
+lead_515,won,booked,investor,US,Boston,order_6cd15cccad37b314,pending_approval,549.0,6
+lead_516,do_not_contact,not_interested,founder,US,Austin,,,,11
+lead_517,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_518,negotiating,proposal_sent,operator,US,Los Angeles,,,,6
+lead_519,do_not_contact,not_interested,student,US,Seattle,,,,8
+lead_520,won,booked,operator,US,Miami,order_e628abb33276be85,confirmed_mock,169.0,6
+lead_521,quoted,proposal_sent,investor,US,Washington DC,,,,6
+lead_522,negotiating,proposal_sent,founder,US,Houston,,,,6
+lead_523,quoted,proposal_sent,founder,US,New York,,,,4
+lead_524,quoted,proposal_sent,operator,US,San Francisco,,,,8
+lead_525,quoted,proposal_sent,operator,US,Boston,,,,6
+lead_526,do_not_contact,not_interested,student,US,Austin,,,,5
+lead_527,quoted,proposal_sent,operator,US,Chicago,,,,6
+lead_528,do_not_contact,not_interested,investor,US,Los Angeles,,,,12
+lead_529,won,booked,founder,US,Seattle,order_685801350966bae8,confirmed_mock,289.0,5
+lead_530,do_not_contact,not_interested,operator,US,Miami,,,,7
+lead_531,quoted,proposal_sent,operator,US,Washington DC,,,,6
+lead_532,quoted,proposal_sent,student,US,Houston,,,,6
+lead_533,quoted,proposal_sent,operator,US,New York,,,,6
+lead_534,do_not_contact,not_interested,investor,US,San Francisco,,,,5
+lead_535,won,booked,founder,US,Boston,order_1c312ec67ee05424,confirmed_mock,289.0,6
+lead_536,do_not_contact,not_interested,operator,US,Austin,,,,7
+lead_537,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_538,negotiating,proposal_sent,student,US,Los Angeles,,,,6
+lead_539,do_not_contact,not_interested,operator,US,Seattle,,,,5
+lead_540,quoted,proposal_sent,operator,US,Miami,,,,8
+lead_541,quoted,proposal_sent,investor,US,Washington DC,,,,6
+lead_542,quoted,proposal_sent,founder,US,Houston,,,,6
+lead_543,quoted,proposal_sent,operator,US,New York,,,,4
+lead_544,quoted,proposal_sent,operator,US,San Francisco,,,,8
+lead_545,quoted,proposal_sent,student,US,Boston,,,,6
+lead_546,do_not_contact,not_interested,operator,US,Austin,,,,5
+lead_547,quoted,proposal_sent,investor,US,Chicago,,,,6
+lead_548,quoted,proposal_sent,operator,US,Seattle,,,,8
+lead_549,do_not_contact,not_interested,operator,US,Miami,,,,7
+lead_550,negotiating,proposal_sent,student,US,Washington DC,,,,6
+lead_551,quoted,proposal_sent,operator,US,Houston,,,,6
+lead_552,negotiating,proposal_sent,investor,US,New York,,,,10
+lead_553,quoted,proposal_sent,founder,US,San Francisco,,,,5
+lead_554,quoted,proposal_sent,operator,US,Boston,,,,8
+lead_555,do_not_contact,not_interested,operator,US,Austin,,,,7
+lead_556,do_not_contact,not_interested,operator,US,Chicago,,,,5
+lead_557,negotiating,proposal_sent,student,US,Los Angeles,,,,6
+lead_558,do_not_contact,not_interested,operator,US,Seattle,,,,7
+lead_559,do_not_contact,not_interested,investor,US,Miami,,,,12
+lead_560,negotiating,proposal_sent,founder,US,Washington DC,,,,6
+lead_561,quoted,proposal_sent,operator,US,Houston,,,,6
+lead_562,lost,proposal_sent,operator,EU_AND_UK,Berlin,,,,5
+lead_563,won,booked,student,EU_AND_UK,Munich,order_b5bb67869f6375b2,pending_approval,89.0,6
+lead_564,lost,proposal_sent,operator,EU_AND_UK,Amsterdam,,,,7
+lead_565,do_not_contact,not_interested,investor,EU_AND_UK,Rotterdam,,,,5
+lead_566,quoted,proposal_sent,founder,EU_AND_UK,London,,,,6
+lead_567,lost,proposal_sent,operator,EU_AND_UK,Paris,,,,7
+lead_568,lost,proposal_sent,operator,EU_AND_UK,Zurich,,,,9
+lead_569,won,booked,student,EU_AND_UK,Stockholm,order_d11a5bb1791e9237,pending_approval,89.0,8
+lead_570,lost,proposal_sent,operator,EU_AND_UK,Vienna,,,,7
+lead_571,quoted,proposal_sent,investor,EU_AND_UK,Brussels,,,,7
+lead_572,negotiating,proposal_sent,founder,EU_AND_UK,Berlin,,,,10
+lead_573,quoted,proposal_sent,founder,EU_AND_UK,Munich,,,,5
+lead_574,lost,proposal_sent,operator,EU_AND_UK,Amsterdam,,,,9
+lead_575,do_not_contact,not_interested,operator,EU_AND_UK,Rotterdam,,,,7
+lead_576,do_not_contact,not_interested,student,EU_AND_UK,London,,,,5
+lead_577,lost,proposal_sent,operator,EU_AND_UK,Paris,,,,7
+lead_578,won,booked,investor,EU_AND_UK,Zurich,order_6e764f9c3512aefc,pending_approval,549.0,8
+lead_579,do_not_contact,not_interested,founder,EU_AND_UK,Stockholm,,,,8
+lead_580,lost,interested,operator,EU_AND_UK,Vienna,,,,4
+lead_581,lost,proposal_sent,operator,EU_AND_UK,Brussels,,,,7
+lead_582,quoted,proposal_sent,student,EU_AND_UK,Berlin,,,,9
+lead_583,quoted,proposal_sent,investor,EU_AND_UK,Amsterdam,,,,7
+lead_584,do_not_contact,not_interested,founder,EU_AND_UK,Rotterdam,,,,5
+lead_585,quoted,proposal_sent,operator,EU_AND_UK,London,,,,6
+lead_586,do_not_contact,not_interested,operator,EU_AND_UK,Paris,,,,9
+lead_587,won,booked,student,EU_AND_UK,Zurich,order_11889ff54ccb1fd4,pending_approval,89.0,5
+lead_588,do_not_contact,not_interested,operator,EU_AND_UK,Stockholm,,,,5
+lead_589,lost,proposal_sent,operator,EU_AND_UK,Vienna,,,,7
+lead_590,quoted,proposal_sent,investor,EU_AND_UK,Brussels,,,,7
+lead_591,won,booked,founder,EU_AND_UK,Berlin,order_8864651ac51d0df3,confirmed_mock,289.0,8
+lead_592,lost,proposal_sent,operator,EU_AND_UK,Munich,,,,5
+lead_593,lost,proposal_sent,operator,EU_AND_UK,Amsterdam,,,,9
+lead_594,do_not_contact,not_interested,student,EU_AND_UK,Rotterdam,,,,9
+lead_595,do_not_contact,not_interested,operator,EU_AND_UK,London,,,,5
+lead_596,quoted,new,investor,EU_AND_UK,Paris,,,,6
+lead_597,won,booked,founder,EU_AND_UK,Zurich,order_194855c0f3785562,confirmed_mock,289.0,8
+lead_598,discovery,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_599,lost,new,operator,EU_AND_UK,Vienna,,,,5
+lead_600,negotiating,new,student,EU_AND_UK,Brussels,,,,6
+lead_601,lost,new,operator,EU_AND_UK,Berlin,,,,4
+lead_602,quoted,new,founder,EU_AND_UK,Amsterdam,,,,6
+lead_603,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_604,new,new,operator,EU_AND_UK,London,,,,0
+lead_605,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_606,won,booked,student,EU_AND_UK,Zurich,order_cd7a05b013afe646,pending_approval,89.0,5
+lead_607,lost,new,operator,EU_AND_UK,Stockholm,,,,6
+lead_608,negotiating,new,investor,EU_AND_UK,Vienna,,,,5
+lead_609,quoted,new,founder,EU_AND_UK,Brussels,,,,6
+lead_610,lost,new,operator,EU_AND_UK,Berlin,,,,5
+lead_611,lost,new,operator,EU_AND_UK,Munich,,,,4
+lead_612,won,booked,student,EU_AND_UK,Amsterdam,order_3ee2939575772f05,pending_approval,89.0,6
+lead_613,lost,new,operator,EU_AND_UK,Rotterdam,,,,6
+lead_614,new,new,investor,EU_AND_UK,London,,,,0
+lead_615,quoted,new,founder,EU_AND_UK,Paris,,,,6
+lead_616,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_617,discovery,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_618,quoted,new,student,EU_AND_UK,Vienna,,,,6
+lead_619,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_620,quoted,new,investor,EU_AND_UK,Berlin,,,,4
+lead_621,lost,new,founder,EU_AND_UK,Munich,,,,20
+lead_622,quoted,new,founder,EU_AND_UK,Amsterdam,,,,6
+lead_623,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_624,new,new,operator,EU_AND_UK,London,,,,0
+lead_625,quoted,new,student,EU_AND_UK,Paris,,,,8
+lead_626,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_627,negotiating,new,investor,EU_AND_UK,Stockholm,,,,10
+lead_628,quoted,new,founder,EU_AND_UK,Vienna,,,,6
+lead_629,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_630,discovery,new,operator,EU_AND_UK,Berlin,,,,5
+lead_631,quoted,new,student,EU_AND_UK,Munich,,,,6
+lead_632,discovery,new,operator,EU_AND_UK,Amsterdam,,,,5
+lead_633,lost,new,investor,EU_AND_UK,Rotterdam,,,,10
+lead_634,new,new,founder,EU_AND_UK,London,,,,0
+lead_635,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_636,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_637,won,booked,student,EU_AND_UK,Stockholm,order_c0f5b226bc012f9b,pending_approval,89.0,6
+lead_638,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_639,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_640,quoted,new,investor,EU_AND_UK,Berlin,,,,4
+lead_641,lost,new,founder,EU_AND_UK,Munich,,,,10
+lead_642,lost,new,operator,EU_AND_UK,Amsterdam,,,,6
+lead_643,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_644,new,new,student,EU_AND_UK,London,,,,0
+lead_645,discovery,new,operator,EU_AND_UK,Paris,,,,5
+lead_646,won,booked,investor,EU_AND_UK,Zurich,order_4ab18344ef641b31,pending_approval,549.0,5
+lead_647,lost,new,founder,EU_AND_UK,Stockholm,,,,10
+lead_648,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_649,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_650,won,booked,student,EU_AND_UK,Berlin,order_90923158c9319e7f,pending_approval,89.0,8
+lead_651,lost,new,operator,EU_AND_UK,Munich,,,,4
+lead_652,won,booked,investor,EU_AND_UK,Amsterdam,order_583beb724995b1cb,pending_approval,549.0,6
+lead_653,quoted,new,founder,EU_AND_UK,Rotterdam,,,,6
+lead_654,new,new,operator,EU_AND_UK,London,,,,0
+lead_655,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_656,lost,new,operator,EU_AND_UK,Zurich,,,,5
+lead_657,won,booked,student,EU_AND_UK,Stockholm,order_e67970a10f96e066,pending_approval,89.0,6
+lead_658,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_659,quoted,new,investor,EU_AND_UK,Brussels,,,,6
+lead_660,quoted,new,founder,EU_AND_UK,Berlin,,,,4
+lead_661,discovery,new,operator,EU_AND_UK,Munich,,,,5
+lead_662,lost,new,operator,EU_AND_UK,Amsterdam,,,,6
+lead_663,lost,new,student,EU_AND_UK,Rotterdam,,,,5
+lead_664,new,new,operator,EU_AND_UK,London,,,,0
+lead_665,negotiating,new,investor,EU_AND_UK,Paris,,,,12
+lead_666,won,booked,founder,EU_AND_UK,Zurich,order_dd115b5e6ee4bdca,confirmed_mock,289.0,5
+lead_667,lost,new,operator,EU_AND_UK,Stockholm,,,,7
+lead_668,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_669,quoted,new,student,EU_AND_UK,Brussels,,,,6
+lead_670,lost,new,operator,EU_AND_UK,Berlin,,,,5
+lead_671,quoted,new,investor,EU_AND_UK,Munich,,,,3
+lead_672,won,booked,founder,EU_AND_UK,Amsterdam,order_f4c8a88107560a4a,confirmed_mock,289.0,6
+lead_673,lost,new,founder,EU_AND_UK,Rotterdam,,,,7
+lead_674,new,new,operator,EU_AND_UK,London,,,,0
+lead_675,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_676,won,booked,student,EU_AND_UK,Zurich,order_454c8385ed0a9807,pending_approval,89.0,12
+lead_677,discovery,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_678,lost,new,investor,EU_AND_UK,Vienna,,,,3
+lead_679,quoted,new,founder,EU_AND_UK,Brussels,,,,6
+lead_680,lost,new,operator,EU_AND_UK,Berlin,,,,4
+lead_681,discovery,new,operator,EU_AND_UK,Munich,,,,5
+lead_682,quoted,new,student,EU_AND_UK,Amsterdam,,,,6
+lead_683,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_684,new,new,investor,EU_AND_UK,London,,,,0
+lead_685,won,booked,founder,EU_AND_UK,Paris,order_510873c4be2515dd,confirmed_mock,289.0,10
+lead_686,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_687,lost,new,operator,EU_AND_UK,Stockholm,,,,8
+lead_688,negotiating,new,student,EU_AND_UK,Vienna,,,,6
+lead_689,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_690,lost,new,operator,EU_AND_UK,Berlin,,,,6
+lead_691,quoted,new,investor,EU_AND_UK,Munich,,,,3
+lead_692,won,booked,founder,EU_AND_UK,Amsterdam,order_310171f82e116855,confirmed_mock,289.0,6
+lead_693,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_694,new,new,operator,EU_AND_UK,London,,,,0
+lead_695,negotiating,new,student,EU_AND_UK,Paris,,,,6
+lead_696,lost,new,operator,EU_AND_UK,Zurich,,,,6
+lead_697,lost,new,investor,EU_AND_UK,Stockholm,,,,12
+lead_698,quoted,new,founder,EU_AND_UK,Vienna,,,,6
+lead_699,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_700,lost,new,operator,EU_AND_UK,Berlin,,,,4
+lead_701,won,booked,student,EU_AND_UK,Munich,order_d783005e792c3b16,pending_approval,89.0,6
+lead_702,lost,new,operator,EU_AND_UK,Amsterdam,,,,6
+lead_703,do_not_contact,new,investor,EU_AND_UK,Rotterdam,,,,5
+lead_704,new,new,founder,EU_AND_UK,London,,,,0
+lead_705,discovery,new,operator,EU_AND_UK,Paris,,,,5
+lead_706,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_707,lost,new,operator,EU_AND_UK,Stockholm,,,,6
+lead_708,negotiating,new,student,EU_AND_UK,Vienna,,,,6
+lead_709,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_710,quoted,new,investor,EU_AND_UK,Berlin,,,,7
+lead_711,quoted,new,founder,EU_AND_UK,Munich,,,,3
+lead_712,discovery,new,operator,EU_AND_UK,Amsterdam,,,,5
+lead_713,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_714,new,new,student,EU_AND_UK,London,,,,0
+lead_715,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_716,won,booked,investor,EU_AND_UK,Zurich,order_11c7eeb081682685,pending_approval,549.0,8
+lead_717,lost,new,founder,EU_AND_UK,Stockholm,,,,10
+lead_718,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_719,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_720,quoted,new,student,EU_AND_UK,Berlin,,,,4
+lead_721,discovery,new,operator,EU_AND_UK,Munich,,,,5
+lead_722,quoted,new,investor,EU_AND_UK,Amsterdam,,,,6
+lead_723,new,new,founder,EU_AND_UK,London,,,,0
+lead_724,discovery,new,operator,EU_AND_UK,Paris,,,,5
+lead_725,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_726,lost,new,student,EU_AND_UK,Stockholm,,,,5
+lead_727,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_728,quoted,new,investor,EU_AND_UK,Brussels,,,,6
+lead_729,won,booked,founder,EU_AND_UK,Berlin,order_5745336fcc5e0bbf,confirmed_mock,289.0,8
+lead_730,lost,new,operator,EU_AND_UK,Munich,,,,4
+lead_731,discovery,new,operator,EU_AND_UK,Amsterdam,,,,5
+lead_732,won,booked,student,EU_AND_UK,Rotterdam,order_b0234696fb78a4c4,pending_approval,89.0,10
+lead_733,new,new,operator,EU_AND_UK,London,,,,0
+lead_734,quoted,new,investor,EU_AND_UK,Paris,,,,6
+lead_735,won,booked,founder,EU_AND_UK,Zurich,order_9f1c76b46414e68e,confirmed_mock,289.0,8
+lead_736,discovery,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_737,lost,new,operator,EU_AND_UK,Vienna,,,,5
+lead_738,negotiating,new,student,EU_AND_UK,Brussels,,,,6
+lead_739,lost,new,operator,EU_AND_UK,Berlin,,,,4
+lead_740,discovery,new,operator,EU_AND_UK,Munich,,,,5
+lead_741,quoted,new,investor,EU_AND_UK,Amsterdam,,,,6
+lead_742,new,new,operator,EU_AND_UK,London,,,,0
+lead_743,lost,new,operator,EU_AND_UK,Paris,,,,5
+lead_744,won,booked,student,EU_AND_UK,Zurich,order_77034e2e438ebb40,pending_approval,89.0,5
+lead_745,lost,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_746,negotiating,new,investor,EU_AND_UK,Vienna,,,,5
+lead_747,quoted,new,founder,EU_AND_UK,Brussels,,,,6
+lead_748,discovery,new,operator,EU_AND_UK,Berlin,,,,5
+lead_749,lost,new,operator,EU_AND_UK,Munich,,,,4
+lead_750,won,booked,student,EU_AND_UK,Amsterdam,order_51c2b3a4df3bb344,pending_approval,89.0,6
+lead_751,discovery,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_752,new,new,investor,EU_AND_UK,London,,,,0
+lead_753,negotiating,new,founder,EU_AND_UK,Paris,,,,6
+lead_754,lost,new,operator,EU_AND_UK,Zurich,,,,6
+lead_755,discovery,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_756,lost,new,operator,EU_AND_UK,Vienna,,,,5
+lead_757,negotiating,new,student,EU_AND_UK,Brussels,,,,6
+lead_758,lost,new,operator,EU_AND_UK,Berlin,,,,4
+lead_759,lost,new,investor,EU_AND_UK,Munich,,,,12
+lead_760,quoted,new,founder,EU_AND_UK,Amsterdam,,,,6
+lead_761,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_762,new,new,operator,EU_AND_UK,London,,,,0
+lead_763,quoted,new,student,EU_AND_UK,Paris,,,,8
+lead_764,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_765,quoted,new,investor,EU_AND_UK,Stockholm,,,,5
+lead_766,negotiating,new,founder,EU_AND_UK,Vienna,,,,5
+lead_767,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_768,lost,new,operator,EU_AND_UK,Berlin,,,,5
+lead_769,discovery,new,operator,EU_AND_UK,Amsterdam,,,,5
+lead_770,quoted,new,investor,EU_AND_UK,Rotterdam,,,,8
+lead_771,new,new,founder,EU_AND_UK,London,,,,0
+lead_772,lost,new,operator,EU_AND_UK,Zurich,,,,7
+lead_773,discovery,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_774,quoted,new,student,EU_AND_UK,Vienna,,,,6
+lead_775,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_776,quoted,new,investor,EU_AND_UK,Berlin,,,,4
+lead_777,lost,new,founder,EU_AND_UK,Munich,,,,12
+lead_778,lost,new,operator,EU_AND_UK,Amsterdam,,,,6
+lead_779,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_780,new,new,student,EU_AND_UK,London,,,,0
+lead_781,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_782,won,booked,investor,EU_AND_UK,Zurich,order_cd157e2d785856a1,pending_approval,549.0,5
+lead_783,negotiating,new,founder,EU_AND_UK,Stockholm,,,,10
+lead_784,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_785,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_786,won,booked,student,EU_AND_UK,Berlin,order_84bce93c7304bb75,pending_approval,89.0,8
+lead_787,lost,new,operator,EU_AND_UK,Munich,,,,4
+lead_788,discovery,new,operator,EU_AND_UK,Amsterdam,,,,5
+lead_789,lost,new,investor,EU_AND_UK,Rotterdam,,,,9
+lead_790,new,new,founder,EU_AND_UK,London,,,,0
+lead_791,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_792,lost,new,operator,EU_AND_UK,Zurich,,,,5
+lead_793,won,booked,student,EU_AND_UK,Stockholm,order_8508beee2f0b82db,pending_approval,89.0,6
+lead_794,lost,new,operator,EU_AND_UK,Vienna,,,,5
+lead_795,negotiating,new,investor,EU_AND_UK,Brussels,,,,6
+lead_796,quoted,new,founder,EU_AND_UK,Berlin,,,,4
+lead_797,discovery,new,operator,EU_AND_UK,Munich,,,,5
+lead_798,lost,new,operator,EU_AND_UK,Amsterdam,,,,6
+lead_799,lost,new,student,EU_AND_UK,Rotterdam,,,,5
+lead_800,new,new,operator,EU_AND_UK,London,,,,0
+lead_801,quoted,new,investor,EU_AND_UK,Paris,,,,6
+lead_802,won,booked,founder,EU_AND_UK,Zurich,order_61930e4962d720ff,confirmed_mock,289.0,5
+lead_803,lost,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_804,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_805,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_806,won,booked,student,EU_AND_UK,Berlin,order_6634cfc903090006,pending_approval,89.0,8
+lead_807,lost,new,operator,EU_AND_UK,Munich,,,,4
+lead_808,lost,new,investor,EU_AND_UK,Amsterdam,,,,12
+lead_809,won,booked,founder,EU_AND_UK,Rotterdam,order_35d77de128c985c3,confirmed_mock,289.0,8
+lead_810,new,new,operator,EU_AND_UK,London,,,,0
+lead_811,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_812,won,booked,student,EU_AND_UK,Zurich,order_59889dbd1df9fcf5,pending_approval,89.0,8
+lead_813,discovery,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_814,negotiating,new,investor,EU_AND_UK,Vienna,,,,6
+lead_815,quoted,new,founder,EU_AND_UK,Brussels,,,,6
+lead_816,lost,new,operator,EU_AND_UK,Berlin,,,,5
+lead_817,discovery,new,operator,EU_AND_UK,Munich,,,,5
+lead_818,quoted,new,student,EU_AND_UK,Amsterdam,,,,6
+lead_819,do_not_contact,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_820,new,new,investor,EU_AND_UK,London,,,,0
+lead_821,lost,new,founder,EU_AND_UK,Paris,,,,9
+lead_822,won,booked,founder,EU_AND_UK,Zurich,order_fff56ea43534237a,confirmed_mock,289.0,5
+lead_823,lost,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_824,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_825,negotiating,new,student,EU_AND_UK,Brussels,,,,6
+lead_826,discovery,new,operator,EU_AND_UK,Berlin,,,,7
+lead_827,quoted,new,investor,EU_AND_UK,Munich,,,,3
+lead_828,won,booked,founder,EU_AND_UK,Amsterdam,order_23db1d6b0337371f,confirmed_mock,289.0,6
+lead_829,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_830,new,new,operator,EU_AND_UK,London,,,,0
+lead_831,negotiating,new,student,EU_AND_UK,Paris,,,,6
+lead_832,lost,new,operator,EU_AND_UK,Zurich,,,,6
+lead_833,lost,new,investor,EU_AND_UK,Stockholm,,,,10
+lead_834,quoted,new,founder,EU_AND_UK,Vienna,,,,6
+lead_835,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_836,lost,new,operator,EU_AND_UK,Berlin,,,,4
+lead_837,won,booked,student,EU_AND_UK,Munich,order_d36928873163fcf0,pending_approval,89.0,6
+lead_838,lost,new,operator,EU_AND_UK,Amsterdam,,,,6
+lead_839,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_840,new,new,investor,EU_AND_UK,London,,,,0
+lead_841,won,booked,founder,EU_AND_UK,Paris,order_b12714c8d8ec2c2f,confirmed_mock,231.2,14
+lead_842,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_843,lost,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_844,negotiating,new,student,EU_AND_UK,Vienna,,,,6
+lead_845,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_846,quoted,new,investor,EU_AND_UK,Berlin,,,,7
+lead_847,quoted,new,founder,EU_AND_UK,Munich,,,,3
+lead_848,discovery,new,operator,EU_AND_UK,Amsterdam,,,,5
+lead_849,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_850,new,new,student,EU_AND_UK,London,,,,0
+lead_851,lost,new,operator,EU_AND_UK,Paris,,,,6
+lead_852,quoted,new,investor,EU_AND_UK,Zurich,,,,6
+lead_853,quoted,new,founder,EU_AND_UK,Stockholm,,,,5
+lead_854,lost,new,operator,EU_AND_UK,Vienna,,,,3
+lead_855,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_856,lost,new,operator,EU_AND_UK,Berlin,,,,4
+lead_857,won,booked,student,EU_AND_UK,Munich,order_344c71a629d17f83,pending_approval,89.0,6
+lead_858,lost,new,operator,EU_AND_UK,Amsterdam,,,,6
+lead_859,lost,new,investor,EU_AND_UK,Rotterdam,,,,5
+lead_860,new,new,founder,EU_AND_UK,London,,,,0
+lead_861,lost,new,operator,EU_AND_UK,Paris,,,,5
+lead_862,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_863,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_864,quoted,new,investor,EU_AND_UK,Brussels,,,,6
+lead_865,won,booked,founder,EU_AND_UK,Berlin,order_2c07d428be63e2e6,confirmed_mock,289.0,8
+lead_866,lost,new,operator,EU_AND_UK,Munich,,,,4
+lead_867,discovery,new,operator,EU_AND_UK,Amsterdam,,,,5
+lead_868,won,booked,student,EU_AND_UK,Rotterdam,order_6a288cf2df13451f,pending_approval,89.0,12
+lead_869,new,new,operator,EU_AND_UK,London,,,,0
+lead_870,quoted,new,investor,EU_AND_UK,Paris,,,,6
+lead_871,won,booked,founder,EU_AND_UK,Zurich,order_e169c0922e9814fd,confirmed_mock,289.0,8
+lead_872,won,booked,founder,EU_AND_UK,Stockholm,order_7e3aee8f55f002cf,confirmed_mock,289.0,6
+lead_873,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_874,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_875,quoted,new,student,EU_AND_UK,Berlin,,,,4
+lead_876,discovery,new,operator,EU_AND_UK,Munich,,,,5
+lead_877,negotiating,new,investor,EU_AND_UK,Amsterdam,,,,6
+lead_878,lost,new,founder,EU_AND_UK,Rotterdam,,,,5
+lead_879,new,new,operator,EU_AND_UK,London,,,,0
+lead_880,lost,new,operator,EU_AND_UK,Paris,,,,5
+lead_881,won,booked,student,EU_AND_UK,Zurich,order_c9634dce8611430e,pending_approval,89.0,5
+lead_882,lost,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_883,negotiating,new,investor,EU_AND_UK,Vienna,,,,5
+lead_884,quoted,new,founder,EU_AND_UK,Brussels,,,,6
+lead_885,discovery,new,operator,EU_AND_UK,Berlin,,,,5
+lead_886,lost,new,operator,EU_AND_UK,Munich,,,,4
+lead_887,won,booked,student,EU_AND_UK,Amsterdam,order_8fda90f19709216d,pending_approval,89.0,6
+lead_888,lost,new,operator,EU_AND_UK,Rotterdam,,,,6
+lead_889,new,new,operator,EU_AND_UK,London,,,,0
+lead_890,quoted,new,investor,EU_AND_UK,Paris,,,,6
+lead_891,won,booked,founder,EU_AND_UK,Zurich,order_c1734a95eb3596f9,confirmed_mock,289.0,8
+lead_892,discovery,new,operator,EU_AND_UK,Stockholm,,,,5
+lead_893,lost,new,operator,EU_AND_UK,Vienna,,,,6
+lead_894,negotiating,new,student,EU_AND_UK,Brussels,,,,6
+lead_895,lost,new,operator,EU_AND_UK,Berlin,,,,4
+lead_896,lost,new,investor,EU_AND_UK,Munich,,,,8
+lead_897,lost,new,operator,EU_AND_UK,Rotterdam,,,,5
+lead_898,new,new,operator,EU_AND_UK,London,,,,0
+lead_899,won,booked,student,EU_AND_UK,Paris,order_ee35e26c55f93751,pending_approval,89.0,14
+lead_900,discovery,new,operator,EU_AND_UK,Zurich,,,,5
+lead_901,lost,new,investor,EU_AND_UK,Stockholm,,,,9
+lead_902,quoted,new,founder,EU_AND_UK,Vienna,,,,6
+lead_903,lost,new,operator,EU_AND_UK,Brussels,,,,6
+lead_904,new,new,operator,OTHER,Sydney,,,,0
+lead_905,new,new,operator,OTHER,Melbourne,,,,0
+lead_906,won,booked,student,OTHER,Singapore,order_2dbbb3108b52e9b9,pending_approval,89.0,6
+lead_907,lost,proposal_sent,operator,OTHER,Doha,,,,7
+lead_908,new,new,investor,OTHER,Toronto,,,,0
+lead_909,new,new,founder,OTHER,Montreal,,,,0
+lead_910,do_not_contact,not_interested,operator,OTHER,Dubai,,,,5
+lead_911,lost,proposal_sent,operator,OTHER,Abu Dhabi,,,,9
+lead_912,new,new,student,OTHER,Sydney,,,,0
+lead_913,new,new,operator,OTHER,Melbourne,,,,0
+lead_914,quoted,proposal_sent,investor,OTHER,Singapore,,,,5
+lead_915,do_not_contact,not_interested,founder,OTHER,Doha,,,,8
+lead_916,new,new,operator,OTHER,Toronto,,,,0
+lead_917,new,new,operator,OTHER,Montreal,,,,0
+lead_918,negotiating,proposal_sent,student,OTHER,Dubai,,,,7
+lead_919,do_not_contact,not_interested,operator,OTHER,Abu Dhabi,,,,10
+lead_920,new,new,investor,OTHER,Sydney,,,,0
+lead_921,new,new,founder,OTHER,Melbourne,,,,0
+lead_922,negotiating,proposal_sent,founder,OTHER,Singapore,,,,6
+lead_923,lost,proposal_sent,operator,OTHER,Doha,,,,7
+lead_924,new,new,operator,OTHER,Toronto,,,,0
+lead_925,new,new,student,OTHER,Montreal,,,,0
+lead_926,lost,proposal_sent,operator,OTHER,Dubai,,,,9
+lead_927,quoted,proposal_sent,investor,OTHER,Abu Dhabi,,,,9
+lead_928,new,new,founder,OTHER,Sydney,,,,0
+lead_929,new,new,operator,OTHER,Melbourne,,,,0
+lead_930,do_not_contact,not_interested,operator,OTHER,Singapore,,,,7
+lead_931,won,booked,student,OTHER,Doha,order_52cbecf8ad92c690,pending_approval,89.0,6
+lead_932,new,new,operator,OTHER,Toronto,,,,0
+lead_933,new,new,investor,OTHER,Montreal,,,,0
+lead_934,quoted,proposal_sent,founder,OTHER,Dubai,,,,5
+lead_935,lost,proposal_sent,operator,OTHER,Abu Dhabi,,,,9
+lead_936,new,new,operator,OTHER,Sydney,,,,0
+lead_937,new,new,student,OTHER,Melbourne,,,,0
+lead_938,lost,proposal_sent,operator,OTHER,Singapore,,,,7
+lead_939,do_not_contact,not_interested,operator,OTHER,Doha,,,,9
+lead_940,new,new,investor,OTHER,Toronto,,,,0
+lead_941,new,new,founder,OTHER,Montreal,,,,0
+lead_942,lost,proposal_sent,operator,OTHER,Dubai,,,,7
+lead_943,lost,proposal_sent,operator,OTHER,Abu Dhabi,,,,7
+lead_944,new,new,student,OTHER,Sydney,,,,0
+lead_945,new,new,operator,OTHER,Melbourne,,,,0
+lead_946,do_not_contact,not_interested,investor,OTHER,Singapore,,,,12
+lead_947,won,booked,founder,OTHER,Doha,order_615885b7cd0bd726,confirmed_mock,289.0,10
+lead_948,new,new,operator,OTHER,Toronto,,,,0
+lead_949,new,new,operator,OTHER,Montreal,,,,0
+lead_950,won,booked,student,OTHER,Dubai,order_f597ddf83f024a0e,pending_approval,89.0,10
+lead_951,lost,proposal_sent,operator,OTHER,Abu Dhabi,,,,9
+lead_952,new,new,investor,OTHER,Sydney,,,,0
+lead_953,new,new,founder,OTHER,Melbourne,,,,0
+lead_954,do_not_contact,not_interested,operator,OTHER,Singapore,,,,7
+lead_955,lost,proposal_sent,operator,OTHER,Doha,,,,9
+lead_956,new,new,operator,OTHER,Toronto,,,,0
+lead_957,new,new,student,OTHER,Montreal,,,,0
+lead_958,lost,proposal_sent,operator,OTHER,Dubai,,,,7
+lead_959,do_not_contact,not_interested,investor,OTHER,Abu Dhabi,,,,14
+lead_960,new,new,founder,OTHER,Sydney,,,,0
+lead_961,new,new,operator,OTHER,Melbourne,,,,0
+lead_962,lost,proposal_sent,operator,OTHER,Singapore,,,,7
+lead_963,negotiating,proposal_sent,student,OTHER,Doha,,,,7
+lead_964,new,new,operator,OTHER,Toronto,,,,0
+lead_965,new,new,investor,OTHER,Montreal,,,,0
+lead_966,won,booked,founder,OTHER,Dubai,order_e4314d04b8725a78,confirmed_mock,289.0,6
+lead_967,do_not_contact,not_interested,operator,OTHER,Abu Dhabi,,,,7
+lead_968,new,new,operator,OTHER,Sydney,,,,0
+lead_969,new,new,student,OTHER,Melbourne,,,,0
+lead_970,do_not_contact,not_interested,operator,OTHER,Singapore,,,,7
+lead_971,do_not_contact,not_interested,investor,OTHER,Doha,,,,12
+lead_972,new,new,founder,OTHER,Toronto,,,,0
+lead_973,new,new,founder,OTHER,Montreal,,,,0
+lead_974,lost,proposal_sent,operator,OTHER,Dubai,,,,5
+lead_975,lost,proposal_sent,operator,OTHER,Abu Dhabi,,,,9
+lead_976,new,new,student,OTHER,Sydney,,,,0
+lead_977,new,new,operator,OTHER,Melbourne,,,,0
+lead_978,quoted,proposal_sent,investor,OTHER,Singapore,,,,7
+lead_979,quoted,proposal_sent,founder,OTHER,Doha,,,,12
+lead_980,new,new,operator,OTHER,Toronto,,,,0
+lead_981,new,new,operator,OTHER,Montreal,,,,0
+lead_982,negotiating,proposal_sent,student,OTHER,Dubai,,,,7
+lead_983,lost,proposal_sent,operator,OTHER,Abu Dhabi,,,,7
+lead_984,new,new,investor,OTHER,Sydney,,,,0
+lead_985,new,new,founder,OTHER,Melbourne,,,,0
+lead_986,lost,proposal_sent,operator,OTHER,Singapore,,,,9
+lead_987,do_not_contact,not_interested,operator,OTHER,Doha,,,,7
+lead_988,lost,proposal_sent,operator,OTHER,Dubai,,,,9
+lead_989,do_not_contact,not_interested,investor,OTHER,Abu Dhabi,,,,5
+lead_990,new,new,founder,OTHER,Sydney,,,,0
+lead_991,new,new,operator,OTHER,Melbourne,,,,0
+lead_992,lost,proposal_sent,operator,OTHER,Singapore,,,,7
+lead_993,won,booked,student,OTHER,Doha,order_4c12ef5c9e61a595,pending_approval,89.0,6
+lead_994,new,new,operator,OTHER,Toronto,,,,0
+lead_995,quoted,proposal_sent,founder,OTHER,Dubai,,,,7
+lead_996,do_not_contact,not_interested,operator,OTHER,Abu Dhabi,,,,9
+lead_997,new,new,operator,OTHER,Sydney,,,,0
+lead_998,new,new,student,OTHER,Melbourne,,,,0
+lead_999,lost,proposal_sent,operator,OTHER,Singapore,,,,7

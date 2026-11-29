@@ -1,0 +1,61 @@
+{
+  "run_id": "c8dc4c28-776e-43c7-93dd-656c250d26c6~g6",
+  "agent_version": "codex-preflight-rehearsal-v3",
+  "change_note": "ses zaman asimi + selamlama sorusu + kanal talebi duzeltmeleri",
+  "started_at": "2026-11-29T06:22:53.071051+00:00",
+  "finished_at": "2026-11-29T06:37:56.042330+00:00",
+  "leads": 1000,
+  "lead_status": {
+    "won": 236,
+    "do_not_contact": 200,
+    "lost": 185,
+    "negotiating": 96,
+    "quoted": 164,
+    "discovery": 41,
+    "new": 78
+  },
+  "orders": 236,
+  "orders_by_status": {
+    "pending_approval": 86,
+    "confirmed_mock": 150
+  },
+  "leads_with_more_than_one_order": 0,
+  "revenue_usd": 49683.8,
+  "quotes": 765,
+  "unique_events_processed": 4600,
+  "messages_by_channel": {
+    "email/inbound": 127,
+    "email/outbound": 448,
+    "voice/inbound": 3063,
+    "voice/outbound": 2144,
+    "whatsapp/inbound": 112,
+    "whatsapp/outbound": 420
+  },
+  "outbound_blocked_by_policy": 31,
+  "consent_revoked": 77,
+  "audit_kinds": {
+    "outbound.check": 3865,
+    "decision": 2761,
+    "observe": 2383,
+    "activity.logged": 2101,
+    "call.ended": 1040,
+    "preflight_plan": 999,
+    "quote.created": 765,
+    "reply_deferred": 525,
+    "order.check": 291,
+    "order.created": 236,
+    "quote.failed": 207,
+    "eligibility.requested": 93,
+    "order.confirmed_mock": 87,
+    "consent.revoked": 77,
+    "crm.failed": 60,
+    "hold.sold_out": 52,
+    "silent_after_close": 35,
+    "loop_guard": 26,
+    "eligibility.approved": 22,
+    "matchmaking.requested": 9,
+    "run_state_merge": 6,
+    "preflight_summary": 4,
+    "real_loop_done": 1
+  }
+}

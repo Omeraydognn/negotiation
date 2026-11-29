@@ -14,3 +14,5 @@ web/node_modules/
 web/.next/
 web/.env*.local
 data/live/
+data/*.db-shm
+data/*.db-wal
