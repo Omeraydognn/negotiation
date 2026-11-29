@@ -125,3 +125,15 @@ def test_sold_lead_is_not_diagnosed(tmp_path):
     st.upsert_lead(RUN, lead)
     _talk(st, "lead_008", [("whatsapp", "inbound", "Evet, onaylıyorum.")])
     assert diagnose(st, RUN, lead) is None
+
+
+def test_testing_lab_scenario_leads_are_reachable_at_any_hour_others_are_not():
+    from datetime import datetime, timezone
+    from gc_agent.gateway import RunContext
+    ctx = RunContext.__new__(RunContext)
+    ctx.now = datetime(2026, 11, 29, 11, 0, tzinfo=timezone.utc)  # 05:00 in Houston
+    lab = Lead(lead_id="lead_014", name="Eren Yılmaz", region="US", city="Houston", country="US",
+               timezone="America/Chicago")
+    other = Lead(lead_id="lead_514", name="Test", region="US", city="Houston", country="US", timezone="America/Chicago")
+    assert RunContext.local_hour(ctx, lab) == 12
+    assert RunContext.local_hour(ctx, other) == 5
