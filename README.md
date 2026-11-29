@@ -8,6 +8,12 @@ Proje, girisimciler.co **Global Connect — Diaspora AI Sales Challenge** (İsta
 
 **Gerçek sandbox:** 10 açık senaryonun 10'u geçti.
 
+> **Jüri için teslim paketi:** [deliverables/](deliverables/)
+> - [Teknik açıklama ve sınırlamalar](deliverables/TEKNIK-ACIKLAMA.md)
+> - [Track kanıtı](deliverables/TRACK-KANITI.md)
+> - [Demo akışı](deliverables/DEMO-AKISI.md)
+> - [Lead, olay ve sipariş kayıtları](deliverables/evidence/g6/)
+
 ---
 
 ## İçindekiler

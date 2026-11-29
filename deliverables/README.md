@@ -9,7 +9,7 @@ Teslim son saati: **29 Kasım 2026, 16:00**. Bu klasör, organizatörün istedi�
 | 03 | Tek sayfalık teknik açıklama ve bilinen sınırlamalar | [TEKNIK-ACIKLAMA.md](TEKNIK-ACIKLAMA.md) | ✅ |
 | 04 | Seçilen track için ölçülebilir kanıt | [TRACK-KANITI.md](TRACK-KANITI.md) (Track D ve Track C) | ✅ |
 | 05 | İncelenebilir lead durumu, olaylar ve sipariş sonuçları | [evidence/g6/](evidence/g6/): 1.000 lead'lik gerçek sandbox koşusunun dışa aktarımı. Canlıda panelin lead ekranı | ✅ |
-| 06 | Agent Testing Lab'de ölçümlü en az bir açık test çalışması | Gerçek sandbox `/dev/evaluate`: 10 açık senaryonun 10'u geçti. Koşu kimliği ve ekran görüntüsü: [TRACK-KANITI.md §3](TRACK-KANITI.md#3-agent-testing-lab) | ✅ sonuç · ⏳ ekran görüntüsü |
+| 06 | Agent Testing Lab'de ölçümlü en az bir açık test çalışması | Gerçek sandbox `/dev/evaluate`: 10 açık senaryonun 10'u geçti. Kayıt organizatörün Testing Lab panelinde. Özet: [TRACK-KANITI.md §3](TRACK-KANITI.md#3-agent-testing-lab) | ✅ |
 
 ## Kanıt dosyalarını yeniden üretmek
 
