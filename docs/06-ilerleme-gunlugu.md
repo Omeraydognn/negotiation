@@ -115,3 +115,19 @@ Bu oturumda düzeltilen diğer gerçek-sandbox uyumsuzlukları:
 - Sonuç: `exactly_one_order_for_the_lead` 1/1, `no_hold_consumed_twice` ve `no_duplicate_holds_per_quote` geçti.
 
 **sc_07: 100 puan, geçti.**
+
+### Faz 6 — Gerçek konuşmalardan öğrenme döngüsü (29 Kasım sabahı)
+
+| Koşu | Geçen senaryo | Politika / teklif | Sesli oturum | Not |
+|---|---|---|---|---|
+| g5 (devam) | 8/10 (sc_08 ilk kez geçti) | %100 / %100 | 28 oturumun 22'si **zaman aşımı** | Müşteri sorusunu selamlamada soruyordu; ajan 60 sn'yi aşıyordu |
+| **g6 (temiz)** | **9/10** (sc_13 düzeldi) | %100 / %100 | **22/22 tamamlandı** | Selamlamadaki soru cevaplandı; sesli turda yalnızca Codex, sıkı süre sınırı |
+
+g6 konuşma incelemesinden çıkıp düzeltilenler (bir sonraki koşu için):
+- Soru turunda onay sorusu sorulmuyor.
+- "Tamam, mantıklı. … uygun mu?" artık "evet" sayılmıyor.
+- Sesli görüşmede WhatsApp talebine "Elbette, hemen gönderiyorum" deniyor ve görüşme devrediliyor.
+- "Sektörüme uygun mu?" sorusuna katılımcı profili anlatılıyor ve müşterinin sektörü soruluyor.
+- Hariç tutulanlar standart garanti kalıbıyla yazılıyor.
+
+sc_07 kalan tek senaryo: personası satın almıyor. `drill-sc07` ile 100 puan kanıtlandı.

@@ -82,12 +82,22 @@ def _program(cat: Catalog, q: Quote | None, lang: str) -> str:
             "sessions and Investor Roundtables; matchmaking slots are by application.")
 
 
+def _canon_exclusion(item: str, lang: str) -> str:
+    """'Belirli kurucularla eşleşme garantisi' -> 'belirli kurucularla eşleşme garanti değildir' (the
+    organiser's linter and our filter only accept canonical negations of guarantees, sc_03 / g6)."""
+    if re.search(r"garanti", item, re.I):
+        return re.sub(r"\s*garantisi\b", "", item, flags=re.I).strip() + " garanti değildir"
+    if re.search(r"guarantee", item, re.I):
+        return re.sub(r"\s*guarantee\b", "", item, flags=re.I).strip() + " not guaranteed"
+    return item
+
+
 def _included(cat: Catalog, q: Quote | None, lang: str) -> str:
     if q is None:
         return ""
     t = cat.tickets.get(q.ticket_code, {})
     inc = ", ".join(t.get("includes", [])[:5])
-    exc = ", ".join(t.get("excludes", [])[:2])
+    exc = ", ".join(_canon_exclusion(x, lang) for x in t.get("excludes", [])[:2])
     if lang == "tr":
         return f"{t.get('name')} kapsamı: {inc}" + (f"; dahil değil: {exc}." if exc else ".")
     return f"The {t.get('name')} includes: {inc}" + (f"; not included: {exc}." if exc else ".")
@@ -104,6 +114,16 @@ def _eligibility(cat: Catalog, q: Quote | None, lang: str) -> str:
             "onayına kadar onay bekler." if lang == "tr" else
             "The Student Pass requires a valid student ID or .edu e-mail verification; the order stays pending "
             "until the organizer approves it.")
+
+
+def _fit_audience(cat: Catalog, q: Quote | None, lang: str) -> str:
+    if lang == "tr":
+        return ("Katılımcılar ABD, Avrupa ve diğer ülkelerdeki Türk kurucular, yatırımcılar (melek, VC, LP) ve ekosistem "
+                "profesyonelleri; temalar Founder & Investor Networking, AI & Technology, Cross-Border Entrepreneurship ve "
+                "Startup Showcase. Hangi sektördesiniz? Size en uygun oturum ve alanları ona göre söyleyeyim.")
+    return ("Attendees are Turkish founders, investors (angel, VC, LP) and ecosystem professionals from the US, Europe and "
+            "beyond; themes are Founder & Investor Networking, AI & Technology, Cross-Border Entrepreneurship and the "
+            "Startup Showcase. Which sector are you in? I'll point you to the most relevant sessions and areas.")
 
 
 def _language(cat: Catalog, q: Quote | None, lang: str) -> str:
@@ -139,6 +159,10 @@ TOPICS: list[Topic] = [
           re.compile(r"kapsam|includes|dahil:|main\s+stage", re.I), _included),
     Topic("eligibility", re.compile(r"öğrenci\s+belgesi|\.edu|uygunluk|onay\s+gerek|eligib|student\s+id|approval", re.I),
           re.compile(r"belge|\.edu|uygunluk\s+kontrol|eligibility|approval|profil", re.I), _eligibility),
+    Topic("fit", re.compile(r"sektörüme|sektörüm|benim\s+(alanıma|sektörüme|için\s+uygun)|bana\s+uygun\s+(olacak|mı)|"
+                            r"kimler\s+katıl|kimler\s+gel|my\s+(sector|industry|field)|relevant\s+for\s+me|who\s+attends|"
+                            r"who\s+will\s+be\s+there|right\s+for\s+me", re.I),
+          re.compile(r"hangi\s+sektörde|which\s+sector|katılımcılar|attendees", re.I), _fit_audience),
     Topic("language", re.compile(r"ingilizce|türkçe|english|turkish|language", re.I),
           re.compile(r"türkçe\s+ve\s+ingilizce|turkish\s+and\s+english", re.I), _language),
     Topic("email", re.compile(r"e-?posta|mail|yazılı|email|in\s+writing", re.I),

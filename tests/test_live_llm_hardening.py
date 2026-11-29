@@ -321,3 +321,28 @@ def test_voice_purpose_is_codex_only_and_busy_never_trips_breaker():
         r.complete("s", "u2", purpose="strategist_voice", cache=False)
     gate.set(); t.join()
     assert r._breakers["codex"].available()
+
+
+def test_voice_channel_request_is_acknowledged_and_question_turn_is_not_pushed(tmp_path):
+    app = create_app(persona_count=24, seed=1)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_h", http=http, sleep=lambda _: None, is_mock=True)
+    store = Store(tmp_path / "h.db")
+    orch = Orchestrator(api, store, preflight=False)
+    rid = orch.setup(lead_ids={"lead_013"})
+    lead = orch.leads["lead_013"]
+    from gc_agent.agent.memory import LeadMemory
+    from gc_agent.agent.brain import Decision
+    # 1) in-call request for WhatsApp details -> acknowledge + hand off (no re-pitch)
+    sent = []
+    orch._send = lambda l, ch, t, cid, **kw: sent.append((ch, t)) or None
+    orch.handle_inbound(lead, Channel.VOICE, "Bu cevap işime yaradı. Detayları WhatsApp’tan yazabilir misiniz?",
+                        call_id="sim_x")
+    assert sent and "WhatsApp" in sent[-1][1] and "Elbette" in sent[-1][1]
+    assert LeadMemory.of(lead).preferred_followup == "whatsapp"
+    # 2) a question turn never carries a confirmation push
+    sent.clear()
+    orch.brain.decide_reply = lambda *a, **k: Decision("confirm_ask", "confirm_explicitly", "x",
+                                                        compose=lambda q: "Bu teklifi onaylıyor musunuz?")
+    orch.handle_inbound(lead, Channel.WHATSAPP, "Tamam, mantıklı. Networking benim sektörüme gerçekten uygun olacak mı?")
+    assert sent and "onaylıyor musunuz" not in sent[-1][1] and "Hangi sektördesiniz" in sent[-1][1]

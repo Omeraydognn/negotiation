@@ -102,7 +102,12 @@ def classify_confirmation(text: str) -> Confirmation:
         # unless it is an acceptance plus a procedural request ("Kabul ediyorum, siparişi oluşturur musunuz?").
         if _STRONG.search(t) and _PROCEED_Q.search(t) and not _HEDGE.search(t):
             return Confirmation.EXPLICIT
-        return Confirmation.SOFT  # positive words + a question -> ask an explicit confirmation
+        # "Olur mu?" / "Kabul ediyorum ama nasıl öderim?" stay soft; a substantive question with a polite
+        # 'tamam, mantıklı' in front ("Tamam, mantıklı. Networking sektörüme uygun olacak mı?") is a QUESTION:
+        # pushing a confirmation there made real customers opt out (g6).
+        if _STRONG.search(t) or len(t) <= 25:
+            return Confirmation.SOFT
+        return Confirmation.NONE
     if _HEDGE.search(t):
         return Confirmation.SOFT
     if _STRONG.search(t) and _YES.search(t):

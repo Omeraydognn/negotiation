@@ -501,6 +501,26 @@ class Orchestrator:
         active = self._fresh_quote(lead, mem, self._active_quote(mem))
         decision = self.brain.decide_reply(lead, mem, obs, self._sim_day(), active)
         decision = self._loop_guard(lead, mem, decision)
+        # Customer on a live call asks for the details on WhatsApp/e-mail: say yes, end the call, send now.
+        if channel == Channel.VOICE and req and mem.preferred_followup and decision.kind not in ("order", "stop") \
+                and not obs.opt_out.detected:
+            lang_ = detect_turn_language(lead, mem, obs)
+            where = {"whatsapp": ("WhatsApp", "WhatsApp"), "email": ("e-posta", "e-mail")}[mem.preferred_followup]
+            decision = Decision("say", "handoff_to_requested_channel", "customer asked for details on another channel",
+                                text={"tr": f"Elbette, tüm detayları hemen {where[0]} üzerinden gönderiyorum. "
+                                            "Görüşme için teşekkürler!",
+                                      "en": f"Of course, I'm sending all the details on {where[1]} right now. "
+                                            "Thanks for your time!"}[lang_],
+                                end_conversation=True, next_stage=mem.stage if mem.stage != "new" else "offered")
+        # A question turn is an ANSWER turn: never push "do you confirm?" in the same message (g6 transcripts:
+        # answer + confirmation ask -> 'bu kanaldan iletişime geçmeyin').
+        from gc_agent.agent.answerer import asked_topics as _asked
+        if decision.kind == "confirm_ask" and _asked(text or "") and obs.confirmation != Confirmation.SOFT:
+            lang_ = detect_turn_language(lead, mem, obs)
+            decision = Decision("say", "answer_then_check", "answer the question, then a light check (no close push)",
+                                text={"tr": "Başka merak ettiğiniz bir konu var mı?",
+                                      "en": "Is there anything else you'd like to know?"}[lang_],
+                                next_stage=mem.stage)
         # Every customer question gets a direct verified answer first (answerer.py, docs/10 finding #1)
         from gc_agent.agent.answerer import ensure_answers
         decision = ensure_answers(decision, text, channel, self.catalog,
