@@ -234,3 +234,48 @@ def test_any_opt_out_stops_proactive_sales_on_all_channels_but_customer_can_reen
     orch.handle_inbound(lead, Channel.WHATSAPP, "Merhaba, Community Pass fiyatı ne kadar?")
     replies = [m for m in store.conversation(rid, "lead_003") if m.direction == "outbound"]
     assert len(replies) == len(after) + 1 and replies[-1].channel == Channel.WHATSAPP  # customer-initiated: answered
+
+
+def test_answerer_answers_the_real_questions_first():
+    from gc_agent.agent.answerer import ensure_answers
+    from gc_agent.agent.brain import Decision
+    app = create_app(persona_count=24, seed=1)
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_q", http=TestClient(app, base_url="http://testserver/api/v1"),
+                     sleep=lambda _: None, is_mock=True)
+    cat = Catalog.build(api.tickets(), api.policies(), api.event_info(), api.campaigns())
+    q = api.quote("lead_005", "pass_student", step=1)
+    offer = lambda qq: f"Size Student Pass öneririm. Resmi teklif {qq.amount:.2f} USD. Sizin için uygun mu?"
+    cases = {
+        "Konuşmacılar kesinleşti mi?": "kesinleşmedi",
+        "İade koşullarını net olarak öğrenmek istiyorum.": "30 gün veya daha az",
+        "I want to meet investors, but is that guaranteed?": "garanti değildir",
+        "Uçak ve otel bilete dahil mi?": "dahil değildir",
+    }
+    for question, must in cases.items():
+        d = ensure_answers(Decision("offer_existing", "x", "y", compose=offer), question, Channel.VOICE, cat, "tr", q)
+        out = d.compose(q)
+        assert must in out and out.startswith("Sorunuzu net yanıtlayayım") and len(out) <= 450, out
+        assert "89.00 USD" in out or len(out) > 400
+    plain = ensure_answers(Decision("say", "x", "y", text="Merhaba"), "Teşekkürler.", Channel.WHATSAPP, cat, "tr", q)
+    assert plain.text == "Merhaba"  # no question -> untouched
+
+
+def test_calibrated_customer_leaves_when_question_ignored():
+    from gc_agent.sim.customer import SimulatedCustomer
+    from gc_agent.sim.personas import generate_personas
+    p = next(x for x in generate_personas(24, seed=1) if x.lead.segment == "student")
+    SimulatedCustomer.default_question_rate = 1.0
+    try:
+        c = SimulatedCustomer(p, seed=3)
+        c.state.question_topic = "speakers"
+        r1 = c.respond("Merhaba, size Student Pass öneririm. Resmi teklif 89.00 USD.", Channel.WHATSAPP, [])
+        r2 = c.respond("Size Student Pass öneririm. Resmi teklif 89.00 USD.", Channel.WHATSAPP, [])
+        r3 = c.respond("Size Student Pass öneririm. Resmi teklif 89.00 USD.", Channel.WHATSAPP, [])
+        assert "Konuşmacılar" in r1.text and "cevaplanmadı" in r2.text and "vazgeçiyorum" in r3.text
+        c2 = SimulatedCustomer(p, seed=3)
+        c2.state.question_topic = "speakers"
+        c2.respond("Merhaba", Channel.WHATSAPP, [])
+        c2.respond("Konuşmacı isimleri henüz kesinleşmedi ve garanti edilmez.", Channel.WHATSAPP, [])
+        assert c2.state.question_answered and c2.state.decided != "no"
+    finally:
+        SimulatedCustomer.default_question_rate = 0.0

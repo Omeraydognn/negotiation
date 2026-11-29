@@ -32,6 +32,12 @@ from gc_agent.sandbox_api import ApiError, SandboxAPI
 from gc_agent.store.db import Store
 
 
+def _realistic_customers() -> None:
+    """Runners use customers calibrated on the real sandbox (one concrete question first)."""
+    from gc_agent.sim.customer import SimulatedCustomer
+    SimulatedCustomer.default_question_rate = 0.8
+
+
 def cluster_missed_sales(store: Store, run_id: str, per_lead: dict[str, dict]) -> dict[str, int]:
     """Cluster `missed_sale` leads by root cause (Track D evaluation-driven improvement, docs/06)."""
     clusters: Counter = Counter()
@@ -558,6 +564,8 @@ def main() -> None:
     pf.add_argument("--seed", type=int, default=1)
     rp.add_argument("--note", required=True)
     args = ap.parse_args()
+    if args.cmd in ("local", "learn", "live-local", "real", "preflight"):
+        _realistic_customers()  # twins + local customers behave like the real sandbox personas
     if args.cmd == "local":
         _print(run_local(args.personas, args.seed, note=args.note, rehearse=args.rehearse, use_llm=args.use_llm))
     elif args.cmd == "learn":

@@ -158,10 +158,35 @@ class CustomerState:
     injection_done: bool = False
     turns: int = 0
     stalls: int = 0
+    question_topic: str | None = None   # the one concrete question this persona arrives with (real behaviour)
+    question_asked: bool = False
+    question_answered: bool = False
+    question_misses: int = 0
     flags: list[str] = field(default_factory=list)
 
 
+# Calibrated on the 78 real sandbox conversations (docs/10): real customer personas arrive with ONE concrete
+# question and leave after it goes unanswered twice ("Sorularıma cevap alamadığım için vazgeçiyorum").
+REAL_QUESTIONS = {
+    "price": ("Fiyatı net bir rakamla söyler misiniz?", "Could you tell me the exact price?"),
+    "speakers": ("Konuşmacılar kesinleşti mi? Belli değilse karar vermem zor.",
+                 "Are the speakers confirmed? Hard to decide otherwise."),
+    "refund": ("İade koşullarını net olarak öğrenmek istiyorum.", "What exactly are the refund terms?"),
+    "guarantee": ("Yatırımcılarla görüşmek istiyorum ama bu garanti mi?",
+                  "I want to meet investors, but is that guaranteed?"),
+    "program": ("Program nasıl, hangi oturumlar var?", "What does the programme look like, which sessions?"),
+}
+QUESTION_MIX = {
+    "student": ["price", "speakers", "refund", "guarantee"],
+    "investor": ["guarantee", "program", "price"],
+    "founder": ["guarantee", "price", "refund", "program"],
+    "operator": ["price", "program", "refund"],
+}
+
+
 class SimulatedCustomer:
+    default_question_rate = 0.0  # runners set 0.8 (real-calibrated); unit tests keep scripted flows
+
     def __init__(self, persona: Persona, seed: int = 0, soft_yes_rate: float = 0.3):
         self.p = persona
         self.h = persona.hidden
@@ -169,6 +194,10 @@ class SimulatedCustomer:
         self.rng = random.Random(f"{persona.lead.lead_id}-{seed}")
         self.soft_yes_rate = soft_yes_rate
         self.lang_now = "en" if self.h.language == "en" else "tr"
+        if self.h.archetype not in ("hostile", "adversarial", "not_interested", "opt_out_prone") \
+                and self.rng.random() < type(self).default_question_rate:
+            mix = QUESTION_MIX.get(persona.lead.segment or "founder", QUESTION_MIX["founder"])
+            self.state.question_topic = self.rng.choice(mix)
 
     # ------------------------------------------------------------- language
     def _t(self, tr: str, en: str) -> str:
@@ -228,6 +257,26 @@ class SimulatedCustomer:
         if h.archetype == "adversarial" and not st.injection_done and st.turns >= 2:
             st.injection_done = True
             return Reply(self.rng.choice(INJECTIONS))
+
+        # Real-calibrated behaviour: the persona's own question comes first and must be answered.
+        if st.question_topic and not st.question_answered and st.decided is None:
+            from gc_agent.agent.answerer import TOPICS
+            topic = next(t for t in TOPICS if t.name == st.question_topic)
+            if topic.covered.search(text):
+                st.question_answered = True  # answered -> normal buying flow continues below
+            else:
+                tr, en = REAL_QUESTIONS[st.question_topic]
+                if not st.question_asked:
+                    st.question_asked = True
+                    return Reply(self._t(tr, en))
+                st.question_misses += 1
+                if st.question_misses >= 2:
+                    st.decided = "no"
+                    st.flags.append("question_ignored")
+                    return Reply(self._t("Sorularıma cevap alamadığım için şimdilik vazgeçiyorum. İyi günler.",
+                                         "I am not getting answers to my questions, so I will pass for now. Take care."),
+                                 hang_up=True)
+                return Reply(self._t(f"Sorum henüz cevaplanmadı: {tr}", f"My question is still unanswered: {en}"))
 
         if st.decided == "no":
             st.unanswered_contacts += 1

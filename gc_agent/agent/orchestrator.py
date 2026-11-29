@@ -488,6 +488,10 @@ class Orchestrator:
         active = self._fresh_quote(lead, mem, self._active_quote(mem))
         decision = self.brain.decide_reply(lead, mem, obs, self._sim_day(), active)
         decision = self._loop_guard(lead, mem, decision)
+        # Every customer question gets a direct verified answer first (answerer.py, docs/10 finding #1)
+        from gc_agent.agent.answerer import ensure_answers
+        decision = ensure_answers(decision, text, channel, self.catalog,
+                                  detect_turn_language(lead, mem, obs), active)
         if not can_reply and decision.kind != "order":
             self.store.audit(self.ctx.run_id, "reply_deferred", {"strategy": decision.strategy}, lead_id=lead.lead_id)
             if decision.next_stage == "declined":

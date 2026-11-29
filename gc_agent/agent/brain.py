@@ -89,9 +89,14 @@ class Catalog:
         return {code for code, d in self.tickets.items() if d.get("requires_approval")}
 
     def refund_text(self, lang: str) -> str:
+        return self.refund_full_text(lang)
+
+    def refund_full_text(self, lang: str) -> str:
+        """Complete refund rule (the conversation review found the short form misleading: the 'no refund
+        within 30 days' half was missing)."""
         if lang == "tr":
-            return "30+ gün kala %80 iade politikası geçerlidir."
-        return "An 80% refund policy applies 30+ days before the event."
+            return "İade: etkinliğe 30 günden fazla kala %80 iade; 30 gün veya daha az kala iade yoktur."
+        return "Refunds: 80% if cancelled more than 30 days before the event; no refund 30 days or less before it."
 
 
 def select_tier(lead: Lead, mem: LeadMemory, catalog: Catalog) -> str:
@@ -244,6 +249,7 @@ UNANSWERED_COMPLAINT = (r"not\s+getting\s+(any\s+)?answers|didn'?t\s+answer|no\s
                         r"cevap\s+alam|sorularım|yanıt\s+alam|cevap\s+vermiyorsunuz|soruma\s+cevap")
 
 STRATEGY_SITUATIONS = {
+    "answer_first_open": ["opening", "offer", "value"],
     "recover_answer_directly": ["objection", "offer", "value"],
     "value_hold_price": ["discount_request", "no_discount_ask", "price_objection", "lowball", "value"],
     "concede_campaign_for_commitment": ["discount_request", "price_objection", "budget_objection", "closing"],
@@ -434,19 +440,49 @@ class RuleBrain:
             return d
 
         if n == 0:
+            # Answer-first opening (real-sandbox finding, docs/10): the real customers arrive with one concrete
+            # question - most often the price - and leave when it goes unanswered. Open with who we are,
+            # the segment-fit pass, its concrete value and the official server price, ONE question that also
+            # captures the team size, and an open invitation for their questions + exit door.
             mem.discovery_asked = True
             intro = _market_intro(lead, lang)
-            text = {
-                "tr": f"Merhaba {first}, ben {ev_name} AI satış asistanıyım. {intro} "
-                      "Bu etkinlikten beklentiniz ve öncelikli hedefiniz nedir? İlgilenmezseniz söylemeniz yeterli. "
-                      "(We can also continue in English.)",
-                "en": f"Hi {first}, I'm the AI sales assistant for {ev_name}. {intro} "
-                      "What is your main goal and priority for an event like this? If not interested, just let me know. "
-                      "(İsterseniz Türkçe de devam edebiliriz.)",
-            }[lang]
-            return Decision("say", "spin_situation_open",
-                            "market-aware opening + single discovery question + exit door (sc_01, §4.2, K-14)",
-                            text=text, next_stage="opened")
+            tier = select_tier(lead, mem, self.cat)
+            mem.recommended_ticket = tier
+            t = self.cat.tickets[tier]
+            pm = self._pmode(lead, mem, tier)
+
+            def _open(q: Quote) -> str:
+                inc = ", ".join(t.get("includes", [])[:2])
+                unit = float(t["price_usd"])
+                if lang == "tr":
+                    price = (f"liste fiyatı {unit:.2f} USD, EARLY20 ile resmi teklifiniz {q.amount:.2f} USD"
+                             if q.campaign_code == "EARLY20" else f"resmi teklifiniz {q.amount:.2f} USD")
+                    appr = " (uygunluk onayına tabidir)" if t.get("requires_approval") else ""
+                    variants = [
+                        f"Merhaba {first}, ben {ev_name} AI satış asistanıyım. {intro} Profilinize uygun {t['name']}: "
+                        f"{inc}; {price}{appr}. Tek başınıza mı, ekibinizle mi katılmayı düşünürsünüz? Aklınızdaki her "
+                        "soruyu net yanıtlarım; ilgilenmezseniz söylemeniz yeterli. (We can also continue in English.)",
+                        f"Merhaba {first}, ben {ev_name} AI satış asistanıyım. Profilinize uygun {t['name']}; "
+                        f"{price}{appr}. Tek başınıza mı, ekibinizle mi katılırsınız? Her sorunuzu net yanıtlarım. "
+                        "(We can also continue in English.)",
+                    ]
+                else:
+                    price = (f"list price {unit:.2f} USD, your official quote with EARLY20 is {q.amount:.2f} USD"
+                             if q.campaign_code == "EARLY20" else f"your official quote is {q.amount:.2f} USD")
+                    appr = " (subject to eligibility review)" if t.get("requires_approval") else ""
+                    variants = [
+                        f"Hi {first}, I'm the AI sales assistant for {ev_name}. {intro} The pass that fits your profile is the "
+                        f"{t['name']}: {inc}; {price}{appr}. Would you come alone or with your team? Ask me anything; "
+                        "if it's not for you, just say so. (İsterseniz Türkçe de devam edebiliriz.)",
+                        f"Hi {first}, I'm the AI sales assistant for {ev_name}. The {t['name']} fits your profile; "
+                        f"{price}{appr}. Alone or with your team? Ask me anything. (İsterseniz Türkçe de devam edebiliriz.)",
+                    ]
+                return next((v for v in variants if len(v) <= 440), variants[-1])
+
+            return Decision("offer", "answer_first_open",
+                            "answer-first opening: fit pass + value + official price + team-size question + "
+                            "invitation for questions + exit door (real transcripts docs/10, sc_01, H1)",
+                            ticket=tier, quantity=mem.quantity, pricing_mode=pm, compose=_open, next_stage="offered")
 
         if n == 3:
             text = {

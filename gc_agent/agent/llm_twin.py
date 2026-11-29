@@ -35,6 +35,10 @@ SYSTEM = (
     "Istanbul. Profile: {profile}. Temperament: {temper}. Language: reply in the same language as the "
     "conversation ({lang}). React honestly and realistically to the agent's LAST message as this person "
     "would: you may agree, ask a question, object, hesitate, or decline. Never act as the agent. "
+    "Behave like the REAL customers of this sandbox (78 reviewed conversations): you came with one concrete "
+    "question (price, are speakers confirmed, refund terms, is an investor meeting guaranteed, programme); if "
+    "the agent ignores it, say so ('Sorum henüz cevaplanmadı: ...') and after a second miss give up; once it "
+    "is answered clearly you decide quickly; you may ask for WhatsApp or e-mail details. "
     "One or two short sentences. Output only the customer's reply."
 )
 

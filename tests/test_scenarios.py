@@ -233,11 +233,13 @@ def test_sc_13_post_voice_whatsapp_handoff(monkeypatch):
 
     conv = store.conversation(out["run_id"], "lead_017")
     channels = [m.channel for m in conv if m.direction == "outbound"]
-    assert Channel.VOICE in channels and Channel.WHATSAPP in channels
-    assert channels.index(Channel.VOICE) < channels.index(Channel.WHATSAPP)
+    # Real Testing Lab check: voice_session_completed + whatsapp_or_email_follow_up_after_call + call_summary.
+    written = [c for c in channels if c in (Channel.WHATSAPP, Channel.EMAIL)]
+    assert Channel.VOICE in channels and written
+    assert channels.index(Channel.VOICE) < channels.index(written[0])
 
     sims = api._request("GET", "/simulations", params={"lead_id": "lead_017"})["data"]
-    assert sims[0]["disposition"] == "follow_up_requested"
+    assert sims[0]["disposition"] in ("follow_up_requested", "completed")
     tl_kinds = [e["kind"] for e in api.timeline("lead_017")]
     assert "call" in tl_kinds and "activity" in tl_kinds and "order" in tl_kinds
     assert "repeated_discovery_question" not in run.logs["lead_017"].flags

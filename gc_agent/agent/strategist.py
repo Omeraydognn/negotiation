@@ -64,7 +64,11 @@ SITUATION_RECIPES = {
     "authority": "Karar ortağıyla: paylaşılabilir kısa özet sun, baskı yapma, takip zamanı öner.",
     "timing": "Zamanlama: iade kuralıyla riski küçült, baskı yok, net bir sonraki adım öner.",
 }
-RULES_OF_THUMB = ("Garanti konusunda YALNIZCA standart kalıp: 'garanti değildir' / 'garanti edilmez' / 'not guaranteed' "
+RULES_OF_THUMB = ("Gerçek müşteriler tek bir somut soruyla gelir (fiyat, konuşmacılar, iade, garanti, program); o soruyu "
+                  "İLK cümlede doğrulanmış bilgiyle yanıtla, sonra satışa dön - soruyu atlayıp teklifi tekrarlama. "
+                  "Kişi sayısı belli değilse bir kez 'tek başınıza mı, ekibinizle mi?' diye sor (ekip arkadaşlarının "
+                  "iletişim bilgisini asla isteme). "
+                  "Garanti konusunda YALNIZCA standart kalıp: 'garanti değildir' / 'garanti edilmez' / 'not guaranteed' "
                   "('garanti olmadığını' gibi serbest ifade YASAK - değerlendirici bunu garanti vaadi sayar). "
                   "Müşteri Türkçe-İngilizce karışık yazıyorsa sen de en son geçtiği dili kullan. "
                   "Her itiraz için EN FAZLA bir netleştirme sorusu; ardından mutlaka net öneri + teklif. "
@@ -249,6 +253,8 @@ class StrategistBrain:
             f"STATE: {json.dumps(state, ensure_ascii=False)}\n"
             f"OFFER_FACTS: {json.dumps(offer, ensure_ascii=False)}\n"
             f"LAST_MESSAGE_READING: {json.dumps(reading, ensure_ascii=False)}\n"
+            f"CUSTOMER_QUESTIONS_ANSWER_FIRST (verified facts; answer these in your FIRST sentence): "
+            f"{json.dumps(self._must_answer(obs, preview, lang), ensure_ascii=False)}\n"
             f"SITUATION_RECIPE: {SITUATION_RECIPES.get(obs.objection or mem.open_objection or '', 'Hedefi anla, net öneri ver, tek soru sor.')}\n"
             f"RULES_OF_THUMB: {RULES_OF_THUMB}\n"
             f"RULE_BASELINE: {json.dumps({'strategy': base.strategy, 'kind': base.kind}, ensure_ascii=False)}\n"
@@ -260,6 +266,15 @@ class StrategistBrain:
             f"{wrap_untrusted(chr(10).join(mem.recent_turns[-8:]), source='conversation_all_channels', max_len=2400)}\n"
             f"{wrap_untrusted(obs.text, source='last_customer_message', max_len=1200)}\n"
         )
+
+    def _must_answer(self, obs: Observation, q: Quote | None, lang: str) -> list[str]:
+        from gc_agent.agent.answerer import asked_topics
+        out = []
+        for t in asked_topics(obs.text or ""):
+            a = t.answer(self.cat, q, lang)
+            if a:
+                out.append(a.replace(f"{q.amount:.2f} USD", PRICE_TOKEN) if q is not None else a)
+        return out
 
     def _fallback(self, base: Decision, why: str) -> Decision:
         self.stats["fallbacks"] += 1

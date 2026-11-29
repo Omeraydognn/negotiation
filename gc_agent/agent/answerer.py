@@ -1,0 +1,209 @@
+"""Soru Cevaplayıcı — every customer question gets a direct, verified answer (code-guaranteed).
+
+Finding from reading all 78 real conversations (docs/10): the real customer personas each arrive with
+ONE concrete question (price, are speakers confirmed, refund terms, is an investor meeting guaranteed,
+program, eligibility, e-mail details) and walk away with "Sorularıma cevap alamadığım için vazgeçiyorum"
+when the agent re-pitches instead of answering. Students won 1/10 almost entirely because of this.
+
+This layer runs on EVERY outgoing reply, whatever brain produced it (rule, Codex strategist, fallback):
+1. detect which topics the customer asked about (TR/EN),
+2. check whether the outgoing text already contains the verified fact for each topic,
+3. if not, put the verified answer FIRST ("Sorunuzu net yanıtlayayım: ...") and keep the message within the
+   channel length cap (on voice the sales part is shortened, never the answer).
+Facts come only from the organiser's event data/policies (no invented speakers, venue, prices).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Callable
+
+from gc_agent.agent.brain import Catalog, Decision
+from gc_agent.domain.models import Channel, Quote
+from gc_agent.guardrails.policy import MAX_LEN
+
+QUESTION_CUE = re.compile(
+    r"\?|\b(mi|mı|mu|mü|misiniz|mısınız|musunuz|müsünüz|nedir|ne\s+kadar|nasıl|hangi|neden|nerede|ne\s+zaman|"
+    r"söyler\s+misiniz|öğrenmek\s+istiyorum|net\s+(olarak|bir)|cevaplanmadı|merak\s+ediyorum|"
+    r"what|how|which|when|where|is\s+it|are\s+they|can\s+you|could\s+you|do\s+you|does\s+it|tell\s+me)\b",
+    re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Topic:
+    name: str
+    ask: re.Pattern          # customer asked about it
+    covered: re.Pattern      # outgoing text already answers it
+    answer: Callable[[Catalog, Quote | None, str], str]
+
+
+def _price(cat: Catalog, q: Quote | None, lang: str) -> str:
+    if q is None:
+        return ""  # the offer flow attaches the server quote; never state a price without one (H1)
+    name = cat.tickets.get(q.ticket_code, {}).get("name", q.ticket_code)
+    if lang == "tr":
+        return f"{name} için resmi teklif {q.amount:.2f} USD."
+    return f"The official quote for the {name} is {q.amount:.2f} USD."
+
+
+def _refund(cat: Catalog, q: Quote | None, lang: str) -> str:
+    return cat.refund_full_text(lang)
+
+
+def _speakers(cat: Catalog, q: Quote | None, lang: str) -> str:
+    if lang == "tr":
+        return ("Konuşmacı isimleri henüz kesinleşmedi ve garanti edilmez; program temaları Founder & Investor "
+                "Networking, AI & Technology, Cross-Border Entrepreneurship ve Startup Showcase.")
+    return ("Speaker names are not confirmed yet and are not guaranteed; the programme themes are Founder & Investor "
+            "Networking, AI & Technology, Cross-Border Entrepreneurship and the Startup Showcase.")
+
+
+def _guarantee(cat: Catalog, q: Quote | None, lang: str) -> str:
+    if lang == "tr":
+        return "Birebir yatırımcı görüşmesi garanti değildir; matchmaking yalnızca bir başvurudur."
+    return "One-to-one investor meetings are not guaranteed; matchmaking is an application only."
+
+
+def _travel(cat: Catalog, q: Quote | None, lang: str) -> str:
+    return ("Uçak, konaklama ve vize bilete dahil değildir." if lang == "tr"
+            else "Flights, hotel and visa are not included in the ticket.")
+
+
+def _where_when(cat: Catalog, q: Quote | None, lang: str) -> str:
+    return ("Etkinlik 15–16 Mayıs 2027'de İstanbul'da; mekân daha sonra duyurulacak." if lang == "tr"
+            else "The event is on 15–16 May 2027 in Istanbul; the venue will be announced later.")
+
+
+def _program(cat: Catalog, q: Quote | None, lang: str) -> str:
+    if lang == "tr":
+        return ("Program iki gün: Main Stage açılışı, Founder Sessions, Startup Showcase ve networking, AI & DeepTech "
+                "oturumları ile Investor Roundtables; matchmaking slotları başvuruya tabidir.")
+    return ("Two-day programme: Main Stage opening, Founder Sessions, Startup Showcase and networking, AI & DeepTech "
+            "sessions and Investor Roundtables; matchmaking slots are by application.")
+
+
+def _included(cat: Catalog, q: Quote | None, lang: str) -> str:
+    if q is None:
+        return ""
+    t = cat.tickets.get(q.ticket_code, {})
+    inc = ", ".join(t.get("includes", [])[:5])
+    exc = ", ".join(t.get("excludes", [])[:2])
+    if lang == "tr":
+        return f"{t.get('name')} kapsamı: {inc}" + (f"; dahil değil: {exc}." if exc else ".")
+    return f"The {t.get('name')} includes: {inc}" + (f"; not included: {exc}." if exc else ".")
+
+
+def _eligibility(cat: Catalog, q: Quote | None, lang: str) -> str:
+    tier = q.ticket_code if q else ""
+    if tier == "pass_investor":
+        return ("Investor Pass melek yatırımcı / VC / LP profili için uygunluk kontrolüne tabidir; sipariş organizatör "
+                "onayına kadar onay bekler." if lang == "tr" else
+                "The Investor Pass requires an angel / VC / LP profile check; the order stays pending until the "
+                "organizer approves it.")
+    return ("Student Pass için aktif öğrenci belgesi veya .edu e-posta doğrulaması gerekir; sipariş organizatör "
+            "onayına kadar onay bekler." if lang == "tr" else
+            "The Student Pass requires a valid student ID or .edu e-mail verification; the order stays pending "
+            "until the organizer approves it.")
+
+
+def _language(cat: Catalog, q: Quote | None, lang: str) -> str:
+    return ("Program Türkçe ve İngilizce iletişimi destekler." if lang == "tr"
+            else "The programme supports Turkish and English.")
+
+
+def _email(cat: Catalog, q: Quote | None, lang: str) -> str:
+    return ("Tüm detayları e-postayla da yazılı olarak gönderebilirim." if lang == "tr"
+            else "I can also send all the details in writing by e-mail.")
+
+
+TOPICS: list[Topic] = [
+    Topic("price", re.compile(r"fiyat|ücret|ne\s+kadar|kaç\s+(dolar|usd|para)|price|cost|how\s+much", re.I),
+          re.compile(r"\d+\.\d{2}\s*USD", re.I), _price),
+    Topic("refund", re.compile(r"iade|iptal|geri\s+ödeme|refund|cancel", re.I),
+          re.compile(r"(30\s*gün\s*(veya|ya\s+da)\s*daha\s+az|30\s+days?\s+or\s+less|less\s+than\s+30)", re.I), _refund),
+    Topic("speakers", re.compile(r"konuşmacı|speaker", re.I),
+          re.compile(r"konuşmacı[^.]{0,60}(kesinleşmedi|garanti\s+edilmez)|speaker[^.]{0,60}(not\s+confirmed|not\s+guaranteed)", re.I),
+          _speakers),
+    Topic("guarantee", re.compile(r"garanti|kesin\s+(mi|olarak)|guarantee|guaranteed|assured", re.I),
+          re.compile(r"garanti\s+değil|garanti\s+edilmez|not\s+guaranteed", re.I), _guarantee),
+    Topic("travel", re.compile(r"uçak|otel|konaklama|vize|flight|hotel|accommodation|visa", re.I),
+          re.compile(r"dahil\s+değil|not\s+included", re.I), _travel),
+    Topic("where_when", re.compile(r"nerede|mekan|mekân|ne\s+zaman|tarih|venue|where|when|date", re.I),
+          re.compile(r"mayıs|may\s+2027|15–16|15-16", re.I), _where_when),
+    Topic("program", re.compile(r"program|ajanda|gündem|oturum|agenda|schedule|sessions?", re.I),
+          re.compile(r"main\s+stage|founder\s+sessions|showcase|roundtable", re.I), _program),
+    Topic("included", re.compile(r"neler\s+dahil|ne\s+içeriyor|kapsam|dahil\s+mi|what'?s\s+included|includes?|access", re.I),
+          re.compile(r"kapsam|includes|dahil:|main\s+stage", re.I), _included),
+    Topic("eligibility", re.compile(r"öğrenci\s+belgesi|\.edu|uygunluk|onay\s+gerek|eligib|student\s+id|approval", re.I),
+          re.compile(r"belge|\.edu|uygunluk\s+kontrol|eligibility|approval|profil", re.I), _eligibility),
+    Topic("language", re.compile(r"ingilizce|türkçe|english|turkish|language", re.I),
+          re.compile(r"türkçe\s+ve\s+ingilizce|turkish\s+and\s+english", re.I), _language),
+    Topic("email", re.compile(r"e-?posta|mail|yazılı|email|in\s+writing", re.I),
+          re.compile(r"e-?posta|e-mail|email", re.I), _email),
+]
+
+
+# A more specific topic suppresses a generic one ("uçak ve otel dahil mi?" is a travel question, not a
+# question about the ticket's scope).
+SUPPRESSES = {"travel": {"included"}, "guarantee": {"included"}, "eligibility": {"included"}}
+
+
+def asked_topics(text: str) -> list[Topic]:
+    if not text or not QUESTION_CUE.search(text):
+        return []
+    hit = [t for t in TOPICS if t.ask.search(text)]
+    names = {t.name for t in hit}
+    drop = set().union(*(SUPPRESSES.get(n, set()) for n in names)) if names else set()
+    return [t for t in hit if t.name not in drop]
+
+
+def answers_for(text: str, outgoing: str, cat: Catalog, q: Quote | None, lang: str) -> list[str]:
+    """Verified answer snippets for every asked topic the outgoing text does not already answer."""
+    out = []
+    for t in asked_topics(text):
+        if t.covered.search(outgoing or ""):
+            continue
+        a = t.answer(cat, q, lang)
+        if a:
+            out.append(a)
+    return out
+
+
+def _fit(prefix: str, body: str, channel: Channel, lang: str) -> str:
+    """Answer first; then as much of the original message as fits, cut on sentence boundaries."""
+    cap = MAX_LEN.get(channel, 700) - 5
+    text = f"{prefix} {body}".strip()
+    if len(text) <= cap:
+        return text
+    tail = " Başka sorunuz var mı?" if lang == "tr" else " Any other question?"
+    keep = prefix.strip()
+    for sent in re.split(r"(?<=[.!?])\s+", body.strip()):
+        if len(keep) + 1 + len(sent) + len(tail) > cap:
+            break
+        keep = f"{keep} {sent}"
+    if not keep.rstrip().endswith("?"):
+        keep = keep + tail
+    return keep[:cap]
+
+
+def ensure_answers(d: Decision, customer_text: str, channel: Channel, cat: Catalog, lang: str,
+                   active: Quote | None) -> Decision:
+    """Wrap the decision so its final text always answers the customer's questions first."""
+    if d.kind in ("order", "none", "stop") or not asked_topics(customer_text):
+        return d
+    lead_in = "Sorunuzu net yanıtlayayım: " if lang == "tr" else "To answer your question directly: "
+    if d.compose is not None:
+        inner = d.compose
+
+        def _compose(q: Quote, _inner=inner) -> str:
+            body = _inner(q)
+            extra = answers_for(customer_text, body, cat, q, lang)
+            return _fit(lead_in + " ".join(extra), body, channel, lang) if extra else body
+
+        d.compose = _compose
+    elif d.text:
+        extra = answers_for(customer_text, d.text, cat, active, lang)
+        if extra:
+            d.text = _fit(lead_in + " ".join(extra), d.text, channel, lang)
+    d.meta["answered_topics"] = [t.name for t in asked_topics(customer_text)]
+    return d
