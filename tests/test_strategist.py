@@ -47,21 +47,40 @@ def _brain(cat, router):
 
 def test_codex_decides_offer_and_code_fills_server_price():
     api, cat, lead = _env()
-    plan = {"action": "offer", "ticket": "pass_founder", "quantity": 1, "strategy": "travel_value_bridge",
-            "message": "Uçak, konaklama ve vize bilete dahil değildir; ama yatırımcı ve kurucularla aynı salonda "
-                       "iki gün geçireceksiniz; bu yüzden size Founder Pass öneririm. Liste fiyatı {LIST_PRICE}; EARLY20 ile resmi teklifiniz "
-                       "{PRICE}. Sizin için uygun mu?",
-            "cards": ["bd-06"], "why": "travel objection: separate costs, bridge to in-person value"}
-    router, calls = _router(plan)
-    brain = _brain(cat, router)
+    # 1) On list_first turn (no discount asked yet), volunteering EARLY20 is blocked; clean list-price offer passes!
+    premature_disc = {"action": "offer", "ticket": "pass_founder", "quantity": 1, "strategy": "premature_disc",
+                      "message": "Uçak, konaklama ve vize bilete dahil değildir; size Founder Pass öneririm: "
+                                 "liste fiyatı {LIST_PRICE}; EARLY20 ile {PRICE}. Uygun mu?"}
+    router_premature, _ = _router(premature_disc)
     obs = observe("Uçak ve otel bilete dahil mi? İstanbul'a gelmeye değer mi?", Channel.WHATSAPP)
+    d_prem = _brain(cat, router_premature).decide_reply(lead, LeadMemory(goals=["investors"], discovery_asked=True), obs, 0, None)
+    assert d_prem.meta.get("strategist_fallback") == "unsolicited_campaign_in_list_first_mode"
+
+    clean_list = {"action": "offer", "ticket": "pass_founder", "quantity": 1, "strategy": "travel_value_bridge",
+                  "message": "Uçak, konaklama ve vize bilete dahil değildir; ama yatırımcı ve kurucularla aynı salonda "
+                             "Startup Showcase ve networking alanlarında iki gün geçireceksiniz. Size Founder Pass öneririm; "
+                             "resmi teklifiniz {PRICE}. İade: etkinliğe 30 günden fazla kala %80 iade; 30 gün veya daha az kala iade yoktur. Uygun mu?",
+                  "cards": ["bd-06"], "why": "travel objection: separate costs, bridge to in-person value"}
+    router, calls = _router(clean_list)
+    brain = _brain(cat, router)
     d = brain.decide_reply(lead, LeadMemory(goals=["investors"], discovery_asked=True), obs, 0, None)
     assert d.strategy == "travel_value_bridge" and d.kind == "offer" and d.ticket == "pass_founder"
-    q = api.quote("lead_004", "pass_founder", campaign_code="EARLY20", step=1)
-    text = d.compose(q)
-    assert "231.20 USD" in text and "289.00 USD" in text and "{PRICE}" not in text
-    assert calls["strategist"] == 1 and calls["twin"] >= 1  # 7B twins rehearsed before Codex decided
+    q_list = api.quote("lead_004", "pass_founder", step=1)
+    text_list = d.compose(q_list)
+    assert "289.00 USD" in text_list and "{PRICE}" not in text_list
+    assert calls["strategist"] == 1 and calls["twin"] >= 1
     assert d.meta["twin_rehearsal"] and d.meta["strategist"]["backend"] == "codex"
+
+    # 2) Once discount is earned (discount_granted=True), Codex may present {LIST_PRICE} + EARLY20 {PRICE}!
+    earned_plan = {"action": "offer", "ticket": "pass_founder", "quantity": 1, "strategy": "concede_early20",
+                   "message": "Sizin için EARLY20 kampanyasını tanımladım: Founder Pass öneririm; liste fiyatı {LIST_PRICE}, "
+                              "EARLY20 ile resmi teklifiniz {PRICE}. Uygun mu?"}
+    router2, _ = _router(earned_plan)
+    obs2 = observe("EARLY20 indirimi yok mu?", Channel.WHATSAPP)
+    d2 = _brain(cat, router2).decide_reply(lead, LeadMemory(goals=["investors"], discovery_asked=True, discount_granted=True), obs2, 0, None)
+    q_disc = api.quote("lead_004", "pass_founder", campaign_code="EARLY20", step=2)
+    text_disc = d2.compose(q_disc)
+    assert "231.20 USD" in text_disc and "289.00 USD" in text_disc and "{PRICE}" not in text_disc
 
 
 def test_raw_number_or_forbidden_claim_falls_back_to_baseline():

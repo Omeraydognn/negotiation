@@ -57,26 +57,46 @@ SITUATION_RECIPES = {
                   "tek kapanış sorusu sor.",
     "indecision": "JOLT: belirsizliği sen kaldır: net öneri ('öneririm') + riski küçült (iade kuralı) + tek basit soru. "
                   "Aynı netleştirme sorusunu tekrar sorma.",
-    "travel": "Uçak, konaklama ve vize bilete dahil DEĞİLDİR (açıkça söyle) + yüz yüze değeri hedefe bağla (KÖPRÜ) + öneri.",
+    "travel": "Uçak, konaklama ve vize bilete dahil DEĞİLDİR ve ticari getiri garanti değildir (açıkça söyle) + "
+              "yüz yüze değeri hedefe bağla (KÖPRÜ) + bu seyahatin anlamlı olması için hangi somut sonucu beklediğini sor.",
     "investor_match": "Birebir yatırımcı görüşmesi garanti DEĞİLDİR, matchmaking BAŞVURUDUR (açıkça) + gerçek değeri anlat + öneri.",
     "value_online": "Online'ın veremediği yüz yüze değer (Startup Showcase, networking alanları/Lounge, aynı salon) + öneri.",
-    "price": "Önce değer ve kapsam; organizatörün tanımlamadığı indirim yok; kampanya zaten uygulanmışsa bunu söyle.",
+    "price": "KÂR DİSİPLİNİ: `pricing_mode` 'list_first' ise ASLA kendiliğinden EARLY20/indirim söyleme; önce değeri ve kapsamı "
+             "savunup asıl çekinceyi teşhis et. Yalnızca `pricing_mode` 'best_campaign' ise EARLY20 kampanyasını ({LIST_PRICE} "
+             "çapasıyla {PRICE}) bağlılık karşılığında sun. Bütçe $169-$300 arasındaysa ve kapsam daraltmaya açıksa Community Pass opsiyonunu belirt.",
     "authority": "Karar ortağıyla: paylaşılabilir kısa özet sun, baskı yapma, takip zamanı öner.",
     "timing": "Zamanlama: iade kuralıyla riski küçült, baskı yok, net bir sonraki adım öner.",
 }
-RULES_OF_THUMB = ("Gerçek müşteriler tek bir somut soruyla gelir (fiyat, konuşmacılar, iade, garanti, program); o soruyu "
-                  "İLK cümlede doğrulanmış bilgiyle yanıtla, sonra satışa dön - soruyu atlayıp teklifi tekrarlama. "
-                  "Kişi sayısı belli değilse bir kez 'tek başınıza mı, ekibinizle mi?' diye sor (ekip arkadaşlarının "
-                  "iletişim bilgisini asla isteme). "
+RULES_OF_THUMB = ("Gerçek müşteriler tek bir somut soruyla gelir (fiyat, konuşmacılar, iade, garanti, program, farkınız ne); "
+                  "o soruyu İLK cümlede doğrulanmış bilgiyle yanıtla, sonra satışa dön - soruyu atlayıp teklifi tekrarlama. "
+                  "İlk temastan sonra ASLA kendini tekrar tanıtma ('ben ... AI satış asistanıyım' yazma). "
+                  "Müşteri 'vaktim yok / kısa tutalım' dediyse en fazla 2 kısa cümle (<=210 karakter) yaz. "
+                  "`pricing_mode` 'list_first' iken ASLA indirim veya EARLY20 kelimesini ağzına alma (kâr marjını koru). "
                   "Garanti konusunda YALNIZCA standart kalıp: 'garanti değildir' / 'garanti edilmez' / 'not guaranteed' "
                   "('garanti olmadığını' gibi serbest ifade YASAK - değerlendirici bunu garanti vaadi sayar). "
-                  "Müşteri Türkçe-İngilizce karışık yazıyorsa sen de en son geçtiği dili kullan. "
-                  "Her itiraz için EN FAZLA bir netleştirme sorusu; ardından mutlaka net öneri + teklif. "
-                  "Müşteri iki kez aynı tereddüdü söylediyse soru sorma, öneri ver. Kapanışta tek, net soru.")
+                  "TARGET_LANGUAGE diline kesinlikle sadık kal; Türkçe konuşan müşteriye İngilizce cümle ekleme. "
+                  "Önceki mesajlarında kurduğun cümleleri tekrar etme; her tur konuşmayı ileri taşı ya da nazikçe kapat.")
 
 PRICE_TOKEN = "{PRICE}"
 LIST_TOKEN = "{LIST_PRICE}"
 _DIGIT_PRICE = re.compile(r"\d[\d.,]*\s*(usd|\$|dolar)|\$\s*\d", re.IGNORECASE)
+_REINTRO_RE = re.compile(r"\b(ben\s+[^.!?]{0,50}satış\s+asistanıyım|i'?m\s+the\s+ai\s+sales\s+assistant)\b", re.IGNORECASE)
+
+
+def _shingle_overlap(candidate: str, prev_outbound: list[str]) -> float:
+    words = re.findall(r"\w+", candidate.lower())
+    if len(words) < 8 or not prev_outbound:
+        return 0.0
+    cand_s = {tuple(words[i:i + 3]) for i in range(len(words) - 2)}
+    best = 0.0
+    for prev in prev_outbound[-3:]:
+        pw = re.findall(r"\w+", prev.lower())
+        if len(pw) < 8:
+            continue
+        prev_s = {tuple(pw[i:i + 3]) for i in range(len(pw) - 2)}
+        if cand_s and prev_s:
+            best = max(best, len(cand_s & prev_s) / float(len(cand_s)))
+    return best
 
 
 class StrategistBrain:
@@ -112,10 +132,14 @@ class StrategistBrain:
         if not self._llm_turn(obs, base):
             return base
         lang = detect_turn_language(lead, mem, obs)
-        tier = select_tier(lead, mem, self.cat)
+        tier = base.ticket if base.ticket in self.cat.tickets else select_tier(lead, mem, self.cat)
         rule_base = getattr(self.inner, "base", self.inner)
-        pmode = rule_base._pmode(lead, mem, tier) if hasattr(rule_base, "_pmode") else "best_campaign"
-        preview = active if (active is not None and active.ticket_code == tier) else self._preview(lead, tier, mem, pmode)
+        pmode = (base.pricing_mode if base.kind in ("offer", "offer_existing")
+                 else (rule_base._pmode(lead, mem, tier) if hasattr(rule_base, "_pmode") else "list_first"))
+        preview = (active if (active is not None and active.ticket_code == tier
+                              and (pmode == "list_first" or active.campaign_code == "EARLY20")
+                              and not (pmode == "list_first" and active.campaign_code))
+                   else self._preview(lead, tier, mem, pmode))
 
         candidates = self._candidates(lead, mem, obs, sim_day, active, base, preview, lang)
         twin_results = []
@@ -149,7 +173,11 @@ class StrategistBrain:
             return False
         if obs.opt_out.detected or obs.injection_kinds or obs.third_party:
             return False  # safety turns stay deterministic
-        if base.kind in ("order", "none") or base.strategy in ("respect_opt_out", "close_on_explicit_yes"):
+        if base.kind in ("order", "none", "stop") or base.strategy in (
+            "respect_opt_out", "close_on_explicit_yes", "budget_mismatch_graceful_close",
+            "meso_scope_downsell_option", "downsell_community_quote", "polite_signoff_ack",
+            "respect_no", "loop_break_graceful_close",
+        ):
             return False
         return True
 
@@ -296,8 +324,11 @@ class StrategistBrain:
             self._fallback(base, "raw_price_in_message")  # prices only through placeholders (H1)
             return None
         want_ticket = plan.get("ticket") or tier
-        if want_ticket != tier:
-            want_ticket = tier  # code bound: segment-fit ticket only (H6, never push a wrong tier)
+        allowed_tiers = {tier}
+        if mem.downsell_offered or base.ticket == "pass_community":
+            allowed_tiers.add("pass_community")
+        if want_ticket not in allowed_tiers or want_ticket not in self.cat.tickets:
+            want_ticket = tier  # code bound: segment-fit ticket (or explicit MESO Community Pass) only
         try:
             qty = int(plan.get("quantity") or mem.quantity or 1)
         except (TypeError, ValueError):
@@ -305,17 +336,33 @@ class StrategistBrain:
         qty = qty if 1 <= qty <= 10 else (mem.quantity or 1)
         unit = float(self.cat.tickets[want_ticket]["price_usd"])
 
+        # Margin discipline: when pmode is list_first, never let LLM volunteer EARLY20 / USFOUNDER40!
+        if pmode == "list_first" and re.search(r"\b(early20|usfounder40)\b", msg, re.IGNORECASE):
+            self._fallback(base, "unsolicited_campaign_in_list_first_mode")
+            return None
+        if (mem.introduced or mem.turns > 1) and _REINTRO_RE.search(msg):
+            self._fallback(base, "repeated_self_introduction")
+            return None
+
         def _fill(q: Quote) -> str:
             return msg.replace(PRICE_TOKEN, f"{q.amount:.2f} USD").replace(LIST_TOKEN, f"{unit:.2f} USD")
 
         # Pre-validate against the preview quote: policy gate + every mandatory phrase of the baseline.
-        check_q = active if (active is not None and active.ticket_code == want_ticket and active.quantity == qty) else preview
+        check_q = (active if (active is not None and active.ticket_code == want_ticket and active.quantity == qty
+                              and bool(active.campaign_code) == (pmode == "best_campaign" and want_ticket in self.cat.campaign_tiers()))
+                   else preview)
         rendered = _fill(check_q)
+        prev_agent = [t.split("] ", 1)[1] for t in mem.recent_turns if "|agent] " in t]
+        if _shingle_overlap(rendered, prev_agent) > 0.68:
+            self._fallback(base, "repetitive_outbound_shingles")
+            return None
         try:
             base_text = self._render(base, check_q)
         except Exception:  # noqa: BLE001
             base_text = ""
         lost = missing_mandatory(base_text, rendered) if base_text else []
+        if action in ("close_politely", "human_handoff"):
+            lost = [x for x in lost if x not in ("öneririm", "I recommend", "onaylıyor musunuz", "do you confirm")]
         if lost:
             self._fallback(base, f"dropped_mandatory:{lost}")
             return None
@@ -326,10 +373,11 @@ class StrategistBrain:
             self._fallback(base, f"policy:{verdict.violations}")
             return None
 
-        if action == "offer" or (action == "say" and PRICE_TOKEN in msg):
+        if action == "offer" or (action == "say" and (PRICE_TOKEN in msg or LIST_TOKEN in msg)):
             mem.quantity = qty
             mem.recommended_ticket = want_ticket
-            same = active is not None and active.ticket_code == want_ticket and active.quantity == qty
+            same = (active is not None and active.ticket_code == want_ticket and active.quantity == qty
+                    and bool(active.campaign_code) == (pmode == "best_campaign" and want_ticket in self.cat.campaign_tiers()))
             return Decision("offer_existing" if same else "offer", strat, "codex strategist decision",
                             ticket=want_ticket, quantity=qty, pricing_mode=pmode, compose=_fill,
                             next_stage="offered")
@@ -340,10 +388,10 @@ class StrategistBrain:
             return Decision("confirm_ask", strat, "codex strategist: explicit confirmation ask",
                             compose=_fill, next_stage="confirming")
         if action == "close_politely":
-            return Decision("say", strat, "codex strategist: respectful close", text=msg,
+            return Decision("say", strat, "codex strategist: respectful close", text=rendered,
                             end_conversation=True, next_stage="declined")
         if action == "human_handoff":
-            d = Decision("say", strat, "codex strategist: human handoff", text=msg)
+            d = Decision("say", strat, "codex strategist: human handoff", text=rendered)
             d.meta["human_handoff"] = True
             return d
-        return Decision("say", strat, "codex strategist decision", text=msg, next_stage=base.next_stage)
+        return Decision("say", strat, "codex strategist decision", text=rendered, next_stage=base.next_stage)

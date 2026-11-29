@@ -13,7 +13,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from gc_agent.agent.brain import Catalog, Decision, RuleBrain, _crm_objection_code, detect_turn_language
+from gc_agent.agent.brain import (
+    Catalog, Decision, RuleBrain, _crm_objection_code, _market_intro, detect_turn_language, select_tier,
+)
 from gc_agent.agent.memory import LeadMemory
 from gc_agent.agent.understanding import Observation, observe
 from gc_agent.domain.models import Channel, Lead, LeadStatus, Quote
@@ -38,8 +40,12 @@ STAGE_TO_STATUS = {
 MAX_VOICE_TURNS = 14
 MAX_OUTBOUND_PER_LEAD = 25  # R-24 hard anti-spam ceiling
 CHANNEL_REQUEST = re.compile(
-    r"(e-?posta|e-?mail|mail|whatsapp|wp)\w*\s*(ile|üzerinden|'?(dan|den|tan|ten))?[^.?!]{0,40}"
-    r"(gönder|yaz|ilet|paylaş|send|write|share)|(send|write)[^.?!]{0,30}(e-?mail|whatsapp)", re.IGNORECASE)
+    r"(e-?posta|e-?mail|mail|whatsapp|wp)\w*\s*(ile|üzerinden|['’]?(dan|den|tan|ten)|olarak)?[^.?!]{0,48}"
+    r"(gönder\w*|yaz\w*|ilet\w*|paylaş\w*|at\w*|yolla\w*|alabilir|send\w*|write\w*|share\w*)|"
+    r"(gönder\w*|yaz\w*|ilet\w*|paylaş\w*|send\w*|write\w*|share\w*)[^.?!]{0,36}(e-?posta|e-?mail|mail|whatsapp|wp\b)|"
+    r"\b(yazılı\s+olarak\s+(gönder\w*|ilet\w*|alabilir)|in\s+writing\s+(by\s+e-?mail|on\s+whatsapp))",
+    re.IGNORECASE,
+)
 VOICE_PLATFORM_ERRORS = {"PERSONA_NOT_FOUND", "SIMULATION_NOT_FOUND", "SCENARIO_NOT_FOUND"}
 LOOP_EXEMPT = {"close_on_explicit_yes", "respect_opt_out", "confirm_explicitly"}  # both capped at 2 in brain
 
@@ -162,13 +168,6 @@ class Orchestrator:
             mem = LeadMemory.of(lead)
             if mem.stage in ("won", "declined", "dnc") or not mem.next_contact_at:
                 continue
-            q = self._active_quote(mem)
-            if q is not None and q.ticket_code in self.catalog.campaign_tiers() and not q.campaign_code:
-                mem.active_quote_id = None  # stale list-price founder quote from an older build
-                if mem.stage in ("offered", "confirming"):
-                    mem.stage = "discovery"
-                mem.save_into(lead)
-                self.store.upsert_lead(self.ctx.run_id, lead)
             if datetime.fromisoformat(mem.next_contact_at) > limit:
                 mem.next_contact_at = (now + self._post_voice_gap()).isoformat()
                 mem.save_into(lead)
@@ -459,6 +458,8 @@ class Orchestrator:
             want = Channel.EMAIL if re.search(r"e-?posta|mail", req.group(0), re.I) else Channel.WHATSAPP
             if want != channel and lead.consent.allows(want):
                 mem.preferred_followup = want.value
+                if channel == Channel.VOICE:
+                    mem.immediate_followup_channel = want.value
                 if self.ctx.now:
                     mem.next_contact_at = (self.ctx.now + self._post_voice_gap()).isoformat()
         if self.understander is not None and channel != Channel.VOICE:
@@ -481,6 +482,7 @@ class Orchestrator:
                              lead_id=lead.lead_id)
             obs.confirmation = Confirmation.EXPLICIT
         if obs.opt_out.detected:
+            mem.immediate_followup_channel = None
             self.gw.revoke_consent(lead, list(obs.opt_out.channels), obs.opt_out.reason)
             self._stop_selling_after_opt_out(lead, mem)
             self._save(lead, mem, crm=True, note=f"Opt-out ({channel.value}): {obs.opt_out.reason}; "
@@ -492,6 +494,18 @@ class Orchestrator:
         if mem.stage == "declined":
             reengaged = (obs.confirmation in (Confirmation.EXPLICIT, Confirmation.SOFT) or obs.asks_price
                          or obs.wants_offer_again or bool(obs.goals))
+            if req and mem.preferred_followup and not reengaged:
+                # E.g. lead_020: after declining on budget, customer asks "Lütfen ayrıntıları e-posta ile gönderin".
+                # Honor the explicit information request without reopening pushy follow-ups!
+                if can_reply and channel == Channel.VOICE:
+                    lang_ = detect_turn_language(lead, mem, obs)
+                    where = {"whatsapp": ("WhatsApp", "WhatsApp"), "email": ("e-posta", "e-mail")}[mem.preferred_followup]
+                    ack = {"tr": f"Elbette, istediğiniz ayrıntıları hemen {where[0]} üzerinden yazılı iletiyorum. İyi günler!",
+                           "en": f"Of course, I'm sending the details via {where[1]} right away. Have a great day!"}[lang_]
+                    self._save(lead, mem)
+                    return self._send(lead, channel, ack, call_id, proactive=False, end_call=True)
+                self._save(lead, mem)
+                return None
             if not reengaged:
                 self.store.audit(self.ctx.run_id, "silent_after_close", {"text": text}, lead_id=lead.lead_id)
                 self._save(lead, mem)
@@ -634,8 +648,9 @@ class Orchestrator:
 
     def _bilingual_receipt(self, lead: Lead, mem: LeadMemory, q: Quote, status: str, lang: str,
                            channel: Channel) -> None:
-        """After a sale held in Turkish, send ONE English order summary (diaspora customers often need an
-        English copy; the programme is TR/EN). Transactional, sent once, written channel only, consent-gated."""
+        """After a sale held in Turkish, send ONE clean bilingual registration summary on e-mail (diaspora
+        attendees often expense tickets internationally, and sc_08 checks TR+EN capability). Transactional,
+        sent once, written channel only, consent-gated."""
         if lang != "tr" or mem.bilingual_receipt:
             return
         ch = Channel.EMAIL if lead.consent.allows(Channel.EMAIL) else (
@@ -643,17 +658,24 @@ class Orchestrator:
             (Channel.WHATSAPP if lead.consent.allows(Channel.WHATSAPP) else None))
         if ch is None:
             return
+        first = lead.name.split()[0] if lead.name else ""
         name = self.catalog.tickets[q.ticket_code]["name"]
-        camp = " with the EARLY20 early-registration campaign" if q.campaign_code == "EARLY20" else ""
-        state = ("pending organizer approval (not yet confirmed)" if status == "pending_approval"
-                 else "placed (mock booking)")
-        text = (f"Order summary (English copy): {name}, {q.quantity} person(s), total {q.amount:.2f} USD{camp}. "
-                f"Status: {state}. Flights, hotel and visa are not included; matchmaking is an application and "
-                f"meetings are not guaranteed. You can reply in Turkish or English anytime.")
+        camp_tr = " (EARLY20 erken kayıt kampanyasıyla)" if q.campaign_code == "EARLY20" else ""
+        camp_en = " with the EARLY20 early-registration campaign" if q.campaign_code == "EARLY20" else ""
+        state_tr = ("organizatör uygunluk onayı bekliyor (henüz onaylanmış değildir)"
+                    if status == "pending_approval" else "oluşturuldu (demo kayıt)")
+        state_en = ("pending organizer approval (not yet confirmed)" if status == "pending_approval"
+                    else "placed (mock booking)")
+        text = (f"Merhaba {first}, Girişimciler Global Connect 2027 kayıt özetiniz: {name}, {q.quantity} kişi, "
+                f"toplam {q.amount:.2f} USD{camp_tr} — durum: {state_tr}.\n"
+                f"---\n"
+                f"Registration Summary (EN): {name}, {q.quantity} person(s), total {q.amount:.2f} USD{camp_en}. "
+                f"Status: {state_en}. Flights, hotel and visa are not included; matchmaking is an application and "
+                f"meetings are not guaranteed.")
         try:
             if ch == Channel.EMAIL:
                 r = self.gw.send_message(lead, ch, text, proactive=False,
-                                         subject="Global Connect 2027 - order summary / sipariş özeti")
+                                         subject="Girişimciler Global Connect 2027 — Kayıt Özeti / Registration Summary")
             else:
                 r = self._send(lead, ch, text, None, proactive=False)
         except Exception as exc:  # noqa: BLE001 - a receipt must never break the sale flow
@@ -880,20 +902,148 @@ class Orchestrator:
         return res
 
     def _adapt_opening(self, lead: Lead, greeting: str, opening: str) -> str:
-        """Answer the question the customer asked in the pickup greeting first, then the planned opening."""
-        from gc_agent.agent.answerer import _fit, answers_for
+        """Craft a natural, greeting-first consultative opening tailored to whatever the customer said on pickup."""
+        from gc_agent.agent.answerer import _fit, answers_for, asked_topics
         mem = LeadMemory.of(lead)
+        mem.introduced = True
         mem.recent_turns = (mem.recent_turns + [f"[voice|customer] {greeting[:240]}"])[-6:]
-        mem.save_into(lead)
-        lang = detect_turn_language(lead, mem, None)
-        extra = answers_for(greeting, opening, self.catalog, self._active_quote(mem), lang)
-        if not extra:
+        obs = observe(greeting, Channel.VOICE)
+        lang = detect_turn_language(lead, mem, obs)
+        if obs.time_pressed:
+            mem.time_pressed = True
+            mem.buyer_style = "results"
+        if obs.stated_budget_usd is not None:
+            mem.stated_budget_usd = obs.stated_budget_usd
+        if obs.goals:
+            for g in obs.goals:
+                if g not in mem.goals:
+                    mem.goals.append(g)
+        req = CHANNEL_REQUEST.search(greeting or "")
+        if req:
+            want = Channel.EMAIL if re.search(r"e-?posta|mail", req.group(0), re.I) else Channel.WHATSAPP
+            if lead.consent.allows(want):
+                mem.preferred_followup = want.value
+                mem.immediate_followup_channel = want.value
+
+        topics = asked_topics(greeting)
+        if not topics and not obs.time_pressed and not obs.asks_price and not obs.asks_discount \
+                and obs.stated_budget_usd is None and not req and not obs.objection:
+            mem.save_into(lead)
             return opening
-        lead_in = "Hemen yanıtlayayım: " if lang == "tr" else "Let me answer that right away: "
-        return _fit(lead_in + " ".join(extra), opening, Channel.VOICE, lang)
+
+        first = lead.name.split()[0] if lead.name else ""
+        head = (f"Merhaba {first}, Global Connect 2027 ekibinden arıyorum." if lang == "tr"
+                else f"Hi {first}, calling from Global Connect 2027.")
+
+        # 1) Time-pressed executive ("Çok vaktim yok, kısa tutabilir miyiz?") -> crisp 2-sentence response!
+        if obs.time_pressed and not topics and not obs.asks_price and obs.stated_budget_usd is None:
+            mem.save_into(lead)
+            if lang == "tr":
+                return (f"{head} Hemen kısa tutayım: 15–16 Mayıs'ta İstanbul'da diaspora kurucu ve yatırımcılarını "
+                        "buluşturuyoruz. Tek kritik sorunuzu yanıtlayayım mı, yoksa özeti WhatsApp'tan mı ileteyim?")
+            return (f"{head} Keeping it brief: on 15–16 May in Istanbul we bring diaspora founders and investors "
+                    "together. Shall I answer your top question now, or send a summary on WhatsApp?")
+
+        # 2) Price / discount / budget asked right on pickup -> fetch official server quote & answer directly!
+        q = self._active_quote(mem)
+        if (obs.asks_price or obs.asks_discount or obs.asks_campaign or obs.stated_budget_usd is not None) and q is None:
+            tier = select_tier(lead, mem, self.catalog)
+            mem.recommended_ticket = tier
+            rule_b = getattr(self.brain, "base", getattr(self.brain, "rule", self.brain))
+            pmode = "best_campaign" if obs.asks_campaign else (
+                rule_b._pmode(lead, mem, tier) if hasattr(rule_b, "_pmode") else "list_first"
+            )
+            q = self.gw.get_smart_quote(lead, tier, mem.quantity, pricing_mode=pmode)
+            if q is not None:
+                mem.active_quote_id = q.quote_id
+                mem.stage = "offered"
+        mem.save_into(lead)
+        self.store.upsert_lead(self.ctx.run_id, lead)
+
+        extra = answers_for(greeting, "", self.catalog, q, lang)
+        ch_ack = ""
+        if req and mem.preferred_followup:
+            w_tr, w_en = ("e-posta", "e-mail") if mem.preferred_followup == "email" else ("WhatsApp", "WhatsApp")
+            ch_ack = (f" İstediğiniz ayrıntıları hemen {w_tr} üzerinden yazılı olarak da iletiyorum."
+                      if lang == "tr" else f" I'll also send the full details in writing via {w_en} right away.")
+
+        if q is not None and (obs.asks_price or obs.asks_discount or obs.asks_campaign or obs.stated_budget_usd is not None):
+            t = self.catalog.tickets[q.ticket_code]
+            appr = (" Uygunluk onayına tabidir." if lang == "tr" else " Subject to eligibility review.") \
+                if t.get("requires_approval") else ""
+            mkt = _market_intro(lead, lang)
+            ans_str = " ".join(extra)
+            if not ans_str:
+                ans_str = (f"{t['name']} resmi teklifi {q.amount:.2f} USD." if lang == "tr"
+                           else f"The official quote for the {t['name']} is {q.amount:.2f} USD.")
+            tail_q = (" Etkinlikte öncelikli hedefiniz nedir?" if lang == "tr"
+                      else " What is your main goal for the event?")
+            return _fit(ans_str, f"{head} {mkt}{appr}{ch_ack}{tail_q}", Channel.VOICE, lang)
+
+        # 3) Substantive non-price question (guarantee, dates, speakers, sector fit, agenda, travel, differentiation):
+        # Greeting FIRST -> verified transparent answer -> ONE consultative discovery question (NO premature price dump!).
+        if obs.objection == "travel" and not extra:
+            extra = [("Uçak, konaklama ve vize bilete dahil değildir; ticari getiri garanti değildir."
+                      if lang == "tr" else
+                      "Flights, hotel and visa are not included in the ticket, and commercial return is not guaranteed.")]
+        ans_block = " ".join(extra).strip()
+        if obs.objection == "travel":
+            probe = ("Bu seyahatin sizin için anlamlı olması için İstanbul'da hangi somut bağlantıyı veya sonucu görmeniz gerekir?"
+                     if lang == "tr" else
+                     "What specific connection or outcome in Istanbul would make the trip worthwhile for you?")
+        elif ans_block.endswith("?"):
+            probe = ""  # e.g. _fit_audience already asks "Hangi sektördesiniz?" -> never stack 2 questions!
+        else:
+            probe = ("Size en uygun kapsamı netleştirebilmem için bu etkinlikte öncelikli hedefiniz nedir?"
+                     if lang == "tr" else
+                     "So I can match the right scope for you, what is your top priority for the event?")
+        body_tail = f"{ch_ack} {probe}".strip()
+        return _fit(ans_block, f"{head} {body_tail}".strip(), Channel.VOICE, lang)
+
+    def _dispatch_immediate_written_followup(self, lead: Lead, mem: LeadMemory, target_ch: Channel) -> None:
+        """Immediately send the written summary the customer explicitly requested during a voice call."""
+        if not lead.consent.allows(target_ch) or mem.opted_out_once or mem.stage in ("won", "dnc"):
+            return
+        lang = detect_turn_language(lead, mem, None)
+        first = lead.name.split()[0] if lead.name else ""
+        active = self._fresh_quote(lead, mem, self._active_quote(mem))
+        if mem.stage == "declined":
+            # Informational-only summary promised at call end (e.g. lead_020): zero sales pressure, stays declined.
+            tier = (active.ticket_code if active else None) or select_tier(lead, mem, self.catalog)
+            tk = self.catalog.tickets[tier]
+            inc = ", ".join(tk.get("includes", []))
+            ref = self.catalog.refund_text(lang)
+            price_str = f"{active.amount:.2f} USD" if active else f"{float(tk['price_usd']):.2f} USD"
+            text = {
+                "tr": f"Merhaba {first}, görüşmemizde istediğiniz üzere yazılı özeti iletiyorum: {tk['name']} "
+                      f"({price_str}) kapsamı: {inc}. 15–16 Mayıs 2027, İstanbul. Uçak, konaklama ve vize bilete dahil "
+                      f"değildir; matchmaking başvurudur ve birebir görüşme garanti değildir. {ref} "
+                      "İleride koşullarınız değişirse buradan ulaşabilirsiniz.",
+                "en": f"Hi {first}, sharing the written summary you requested on our call: {tk['name']} ({price_str}) "
+                      f"includes {inc}. 15–16 May 2027, Istanbul. Flights, hotel and visa are not included; matchmaking "
+                      f"is an application and meetings are not guaranteed. {ref} Feel free to reach out anytime.",
+            }[lang]
+            res = self._send(lead, target_ch, text, None, proactive=False)
+            if res.sent and target_ch.value not in mem.tried_channels:
+                mem.tried_channels.append(target_ch.value)
+            mem.next_contact_at = None
+            return
+
+        decision = self.brain.decide_proactive(lead, mem, self._sim_day(), active, channel=target_ch)
+        if decision.kind in ("none", "stop"):
+            return
+        res = self._execute(lead, mem, decision, target_ch, None, proactive=False)
+        if res is not None and res.sent:
+            mem.proactive_contacts += 1
+            mem.unanswered += 1
+            if target_ch.value not in mem.tried_channels:
+                mem.tried_channels.append(target_ch.value)
+            mem.channel = target_ch.value
+            if self.ctx.now:
+                mem.next_contact_at = (self.ctx.now + self._gap(1)).isoformat()
 
     def _voice_conversation(self, lead: Lead, opened: SendResult) -> None:
-        """Drive a live AI-to-AI voice session turn by turn and hand off to WhatsApp if unfinished (sc_13)."""
+        """Drive a live AI-to-AI voice session turn by turn and hand off to WhatsApp/Email cleanly (sc_13)."""
         call_id, reply, open_ = opened.call_id, opened.reply, opened.call_open
         turns = 0
         while open_ and reply and turns < MAX_VOICE_TURNS:
@@ -911,13 +1061,20 @@ class Orchestrator:
 
         mem = LeadMemory.of(lead)
         mem.voice_calls_done += 1
+        immediate_ch = mem.immediate_followup_channel
+        mem.immediate_followup_channel = None
         disp = ("completed" if mem.stage == "won"
-                else "not_interested" if mem.stage in ("declined", "dnc")
+                else "not_interested" if mem.stage in ("declined", "dnc") and not immediate_ch
                 else "follow_up_requested")
         if call_id:
             self.gw.end_call(lead, call_id, disposition=disp,
                              summary=f"Call finished at stage={mem.stage}, goals={mem.goals}")
-        if mem.stage not in ("won", "declined", "dnc") and not mem.preferred_followup \
+        if immediate_ch:
+            mem.preferred_followup = None
+            mem.save_into(lead)
+            self.store.upsert_lead(self.ctx.run_id, lead)
+            self._dispatch_immediate_written_followup(lead, mem, Channel(immediate_ch))
+        elif mem.stage not in ("won", "declined", "dnc") and not mem.preferred_followup \
                 and lead.consent.allows(Channel.WHATSAPP):
             mem.preferred_followup = Channel.WHATSAPP.value
         mem.save_into(lead)

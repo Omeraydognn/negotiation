@@ -115,6 +115,7 @@ def run_local(personas: int = 1000, seed: int = 1001, db_path: str | None = None
         api, store,
         brain_factory=build_brain_factory(settings, pool, rehearse=rehearse, use_llm=use_llm),
         agent_version=("llm-rehearsal-v2" if use_llm else ("rehearsal-v2" if rehearse else "card-rule-v2")),
+        preflight=(rehearse or use_llm),
     )
     out = orch.run(real=False, change_note=note)
     # Disambiguate run_id in multi-run local stores when mock always starts at run_001

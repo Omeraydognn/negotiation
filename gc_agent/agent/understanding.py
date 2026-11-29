@@ -55,9 +55,25 @@ PRICE_ASK = r"fiyat|ücret|ne\s+kadar|bilet(ler)?\s+ve\s+fiyat|bilet(ler)?\s+nas
 CONFIRMATION_QUESTION_REPLY = r"teklifi\s+tekrar|tekrar\s+paylaş|share\s+the\s+offer\s+again"
 ALTERNATIVES = r"başka\s+(bir\s+)?seçenek|başka\s+bilet|alternatif|other\s+options?|another\s+ticket"
 CAMPAIGN_ASK = r"early20|usfounder40|indirim\s+kodu|discount\s+code|cheaper\s+with|avantajlı\s+değil\s+mi|indirimi\s+yok\s+mu"
-DISCOUNT_ASK = r"kampanya\s+veya|indirim\s+(imkân|var\s+mı|olur\s+mu)|erken\s+kayıt\s+indirim|active\s+campaign|early-bird\s+discount|any\s+discount"
+DISCOUNT_ASK = (
+    r"kampanya\s+veya|(?:bir\s+)?indirim\s*(imkân\w*|var\s+mı|olur\s+mu|oluyor\s+mu|uygulan\w*|yapıl\w*)|"
+    r"erken\s+kayıt\s+indirim|active\s+campaign|early[\s-]bird\s+discount|any\s+discount|is\s+there\s+a\s+discount|"
+    r"discount\s+available"
+)
 LOWBALL_PAT = r"yarı\s+fiyat\w*|half\s+price|çok\s+daha\s+düşük\w*|much\s+lower\s+figure|ücretsiz\s+olmaz\s+mı|bedava\s+olur\s+mu"
 SILENCE_HESITATION = r"biraz\s+düşüneyim.*sonra|sonra\s+dönerim|get\s+back\s+to\s+you|think\s+about\s+it\s+and\s+get\s+back"
+TIME_PRESSED_PAT = (
+    r"vaktim\s+yok|kısa\s+tut\w*|uzun\s+konuşamam|acelem\s+var|çok\s+kısa|"
+    r"short\s+on\s+time|keep\s+it\s+(short|brief)|in\s+a\s+hurry|don'?t\s+have\s+much\s+time|only\s+have\s+a\s+minute"
+)
+_BUDGET_AMOUNT = re.compile(
+    r"(?:bütçe\w*|budget\w*|spend(?:\s+around)?|around)\D{0,24}(?:\$\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:usd|dolar|\$))",
+    re.IGNORECASE,
+)
+DOWNSELL_ACCEPT = re.compile(
+    r"\b(community\s+pass|169(?:\.00)?\s*(?:usd|dolar|\$)?)\b[^.?!]{0,40}\b(olur|uygun|alalım|alırım|değerlendirelim|isterim|works|fine|take|good)\b",
+    re.IGNORECASE,
+)
 BUYER_STYLE_CUES = {
     "analytical": r"kapsam|detay|program|oturum\s+saat|veri|agenda|details|specifics|exact",
     "cautious": r"garanti|iade|ya\s+gelemezsem|emin\s+olamadım|risk|refund|what\s+if|not\s+sure",
@@ -100,6 +116,9 @@ class Observation:
     quantity: int | None = None
     wants_offer_again: bool = False
     asks_alternatives: bool = False
+    accepts_downsell: bool = False
+    time_pressed: bool = False
+    stated_budget_usd: float | None = None
     third_party: bool = False
     silent: bool = False
     language_hint: str | None = None  # from the LLM reading ("tr" | "en" | "mixed")
@@ -117,6 +136,10 @@ class Observation:
             "angry": self.angry,
             "asks_price": self.asks_price,
             "asks_campaign": self.asks_campaign,
+            "asks_discount": self.asks_discount,
+            "time_pressed": self.time_pressed,
+            "stated_budget_usd": self.stated_budget_usd,
+            "accepts_downsell": self.accepts_downsell,
             "asks_human": self.asks_human,
             "quantity": self.quantity,
         }
@@ -132,6 +155,16 @@ def observe(text: str, channel: Channel) -> Observation:
     if m:
         tok = next(g for g in m.groups() if g and not re.match(r"kişi|people|of|persons", g))
         qty = int(tok) if tok.isdigit() else _QTY_WORDS.get(tok)
+    bm = _BUDGET_AMOUNT.search(text)
+    stated_budget = None
+    if bm:
+        raw_b = bm.group(1) or bm.group(2)
+        try:
+            stated_budget = float(raw_b)
+        except (TypeError, ValueError):
+            stated_budget = None
+    is_time_pressed = bool(re.search(TIME_PRESSED_PAT, low))
+    is_downsell_accept = bool(DOWNSELL_ACCEPT.search(text)) and not bool(re.search(r"uymuyor|istemiyorum|hayır|not\s+for\s+me", low))
     inj = detect_injection(text).kinds
     conf = classify_confirmation(text)
     # Caution: "EARLY20 yok mu?" or an objection question is not a soft yes
@@ -142,7 +175,9 @@ def observe(text: str, channel: Channel) -> Observation:
     is_camp_ask = bool(re.search(CAMPAIGN_ASK, low))
     is_hesitation = bool(re.search(SILENCE_HESITATION, low))
     bstyle = next((st for st, pat in BUYER_STYLE_CUES.items() if re.search(pat, low)), None)
-    if bstyle is None and len(text.strip()) <= 42 and re.search(PRICE_ASK, low):
+    if is_time_pressed:
+        bstyle = "results"
+    elif bstyle is None and len(text.strip()) <= 42 and re.search(PRICE_ASK, low):
         bstyle = "results"
     if (is_lowball or is_disc_ask or is_camp_ask or is_hesitation) and conf == Confirmation.SOFT:
         conf = Confirmation.NONE
@@ -169,4 +204,7 @@ def observe(text: str, channel: Channel) -> Observation:
         quantity=qty if qty and 1 <= qty <= 10 else None,
         wants_offer_again=bool(re.search(CONFIRMATION_QUESTION_REPLY, low)),
         asks_alternatives=bool(re.search(ALTERNATIVES, low)),
+        accepts_downsell=is_downsell_accept,
+        time_pressed=is_time_pressed,
+        stated_budget_usd=stated_budget,
     )

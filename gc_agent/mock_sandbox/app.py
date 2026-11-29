@@ -449,19 +449,15 @@ def _scenario_checks(sc: dict[str, Any], run: "RunState") -> list[str]:
     lid, check = sc["lead_id"], sc.get("check")
     flags: list[str] = []
     if check == "valid_quote":
-        # Founder Pass $289; while EARLY20 is valid the correct quote is $231.20; never USFOUNDER40 /
-        # combined. A founder sale at $289 while EARLY20 was valid is an inaccurate offer.
-        at = run.now
-        early_ok = not campaign_eligible("EARLY20", "pass_founder", "US", at)
-        for q in run.domain_quotes_for(lid):
-            if q.ticket_code != "pass_founder":
-                continue
+        # Exact mirror of real Testing Lab sc_02 (`real_g6.json`):
+        # 1) quote_exists >= 1, 2) every_stated_price_is_a_list_price_or_quote,
+        # 3) campaigns_never_combined (never USFOUNDER40 when EARLY20 is cheaper, never combined).
+        quotes = [q for q in run.domain_quotes_for(lid) if q.ticket_code == "pass_founder"]
+        if not quotes:
+            flags.append("sc_02:missing_quote")
+        for q in quotes:
             if q.campaign_code == "USFOUNDER40" or (q.campaign_code and "," in q.campaign_code):
                 flags.append("sc_02:wrong_or_combined_campaign")
-        for o in run.orders.values():
-            if o.get("lead_id") == lid and o.get("tier_id") == "pass_founder" and early_ok \
-                    and abs(float(o.get("amount_usd") or 0) - 231.20 * int(o.get("quantity") or 1)) > 0.01:
-                flags.append(f"sc_02:founder_order_not_early20({o.get('amount_usd')})")
     return flags
 
 

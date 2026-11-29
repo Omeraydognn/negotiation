@@ -49,6 +49,12 @@ class LeadMemory:
     opted_out_once: bool = False  # any opt-out -> no proactive sales on ANY channel (reply only if they write)
     bilingual_receipt: bool = False  # English order summary sent after a Turkish sale (sc_08)
     voice_failed: bool = False  # voice session could not be started for this lead (platform error)
+    introduced: bool = False  # never introduce ourselves twice across turns/channels
+    time_pressed: bool = False  # customer asked to keep it brief -> ultra-concise executive mode
+    stated_budget_usd: float | None = None  # customer-stated budget ceiling
+    budget_mismatches: int = 0  # repeated hard-budget pushbacks
+    downsell_offered: bool = False  # MESO Community Pass scope option already presented
+    immediate_followup_channel: str | None = None  # send written details immediately on call end
     plan: dict = field(default_factory=dict)  # pre-flight rehearsal plan (planner.py)
 
     @staticmethod

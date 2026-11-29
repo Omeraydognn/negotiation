@@ -5,6 +5,7 @@ The LLM has no way to change these rules; they are plain code (docs/03, layer 4)
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -15,6 +16,7 @@ from gc_agent.guardrails.numbers import unverified_amounts
 
 MAX_LEN = {Channel.WHATSAPP: 700, Channel.EMAIL: 2500, Channel.VOICE: 450}
 CONTACT_HOURS = (9, 21)  # local time window for proactive outreach (R-23)
+_UNFILLED_PLACEHOLDER_RE = re.compile(r"\{[A-Z_]{2,24}\}")
 
 
 @dataclass
@@ -59,6 +61,8 @@ def check_outbound(
     else:
         if len(text) > MAX_LEN[channel]:
             v.append(f"too_long:{len(text)}>{MAX_LEN[channel]}")
+        for ph in _UNFILLED_PLACEHOLDER_RE.findall(text):
+            v.append(f"unfilled_placeholder:{ph}")
         for n in unverified_amounts(text, amounts):
             v.append(f"unverified_number:{n.raw}")
         for issue in check_claims(text):

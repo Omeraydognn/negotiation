@@ -127,43 +127,62 @@ class Decision:
     meta: dict[str, Any] = field(default_factory=dict)
 
 
+# Case-sensitive Turkish diacritics: NEVER put 'İ'/'ı' inside re.IGNORECASE (in Python `re`, that matches ASCII 'i'!).
+_TR_CHAR_RE = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
 _TR_WORD_RE = re.compile(
-    r"[çğıöşüÇĞİÖŞÜ]|\b(evet|hayır|merhaba|teşekkür\w*|lütfen|fiyat\w*|bilet\w*|kurucu\w*|yatırımcı\w*|"
-    r"öğrenci\w*|uygun|onaylıyorum|sanırım|bütçe\w*|uçak|otel|neden|nedir|nasıl|değil|için|ama|buyrun|"
-    r"amacım|istiyorum|emin|geçeyim|yazmayın|aramayın)\b",
+    r"\b(evet|hayır|merhaba|selam|teşekkür\w*|sağ\s+ol\w*|lütfen|fiyat\w*|ücret\w*|bilet\w*|kurucu\w*|yatırımcı\w*|"
+    r"öğrenci\w*|uygun|onaylıyorum|onaylarım|sanırım|bütçe\w*|uçak|otel|konaklama|vize|neden|nedir|nasıl|nerede|"
+    r"değil|için|ama|fakat|ancak|buyrun|buyurun|amacım|hedefim|istiyorum|istemiyorum|emin|geçeyim|yazmayın|aramayın|"
+    r"görüşme\w*|detay\w*|ayrıntı\w*|gönder\w*|yazabilir|konuşabilir\w*|dinliyorum|vaktim|şimdilik|tamam|olur|tabii)\b",
     re.IGNORECASE,
 )
+# Genuine English function/content words ONLY — exclude domain loanwords ('founder', 'investor', 'startup',
+# 'networking', 'online', 'pass', 'matchmaking', 'whatsapp', 'email') that Turkish speakers use inside Turkish turns!
 _EN_WORD_RE = re.compile(
-    r"\b(i|i'm|im|my|me|we|you|your|the|a|an|to|in|for|with|and|is|are|want|need|meet|see|good|"
-    r"yes|no|hello|hi|thanks|thank|please|ticket\w*|price\w*|offer|founder\w*|investor\w*|student|"
-    r"confirm|budget|flight\w*|hotel|worth|online|isn't|aren't|would|could|what|why|which|actually|"
-    r"honestly|speaking|guaranteed|included|recommend|looking|goal|deal|flow|startup\w*|pass\s+for\s+now)\b",
+    r"\b(i|i'm|im|i'd|i'll|my|me|we|you|your|the|to|for|with|and|is|are|was|were|want|wanted|need|meet|see|"
+    r"yes|no|hello|hi|thanks|thank|please|ticket\w*|price\w*|quote|offer|confirm|confirmed|proceed|book|"
+    r"budget|flight\w*|hotel|worth|isn't|aren't|don't|won't|can't|would|could|should|what|why|which|when|where|"
+    r"actually|honestly|speaking|guaranteed|included|recommend|looking|about|above|around|spend|send|details|"
+    r"pass\s+for\s+now|all\s+set|take\s+care|goodbye)\b",
     re.IGNORECASE,
 )
+
+
+def _lang_scores(text: str) -> tuple[int, int]:
+    tr = len(_TR_CHAR_RE.findall(text)) + 2 * len(_TR_WORD_RE.findall(text))
+    en = 2 * len(_EN_WORD_RE.findall(text))
+    return tr, en
 
 
 def detect_turn_language(lead: Lead, mem: LeadMemory, obs: Observation | None) -> str:
-    if obs is not None and getattr(obs, "language_hint", None) in ("tr", "en"):
-        mem.language = obs.language_hint
-        return obs.language_hint
+    base_default = mem.language or (lead.language if lead.language in ("tr", "en") else "tr")
     if obs and obs.text:
-        tr_hits = len(_TR_WORD_RE.findall(obs.text))
-        en_hits = len(_EN_WORD_RE.findall(obs.text))
-        if tr_hits >= 2 and en_hits >= 2:
+        tr_score, en_score = _lang_scores(obs.text)
+        if tr_score >= 4 and en_score >= 4:
             # Code-switching customer (sc_08): mirror the language they switched INTO (last sentence).
             parts = [x for x in re.split(r"[.?!\n]+", obs.text) if x.strip()]
             last = parts[-1] if parts else obs.text
-            lt, le = len(_TR_WORD_RE.findall(last)), len(_EN_WORD_RE.findall(last))
+            lt, le = _lang_scores(last)
             if lt != le:
                 mem.language = "en" if le > lt else "tr"
                 return mem.language
-        if en_hits > tr_hits:
+        if en_score >= 4 and en_score > tr_score:
             mem.language = "en"
             return "en"
-        if tr_hits > en_hits:
+        if tr_score >= 2 and tr_score > en_score:
             mem.language = "tr"
             return "tr"
-    return mem.language or lead.language or "tr"
+        # Short unambiguous 1-2 word replies ("Yes, confirmed.", "No thanks", "Evet, onaylıyorum")
+        if en_score >= 2 and tr_score == 0 and len(_TR_CHAR_RE.findall(obs.text)) == 0:
+            mem.language = "en"
+            return "en"
+        if tr_score >= 1 and en_score == 0:
+            mem.language = "tr"
+            return "tr"
+    if obs is not None and getattr(obs, "language_hint", None) in ("tr", "en"):
+        mem.language = obs.language_hint
+        return obs.language_hint
+    return base_default
 
 
 GOAL_TEXT = {
@@ -245,6 +264,9 @@ OBJECT_SITUATION_MAP = {
 }
 NO_MORE_QUESTIONS = (r"başka\s+(bir\s+)?soru(m)?\s+yok|sorum\s+kalmadı|sorum\s+yok|no\s+(more|other|further)\s+questions|"
                      r"that'?s\s+all|nothing\s+else|anlaşıldı,?\s+teşekkür")
+POLITE_SIGNOFF = (r"şimdilik\s+başka\s+sorum\s+yok|benim\s+için\s+bu\s+konu\s+tamam|all\s+set(\s+on\s+this)?|"
+                  r"kalın\s+sağlıcakla|zaman\s+ayırdığınız\s+için\s+sağ\s+olun|iyi\s+günler|teşekkürler,?\s+görüşürüz|"
+                  r"take\s+care|have\s+a\s+good\s+day")
 UNANSWERED_COMPLAINT = (r"not\s+getting\s+(any\s+)?answers|didn'?t\s+answer|no\s+answers?|my\s+questions|"
                         r"cevap\s+alam|sorularım|yanıt\s+alam|cevap\s+vermiyorsunuz|soruma\s+cevap")
 
@@ -254,6 +276,11 @@ STRATEGY_SITUATIONS = {
     "ask_which_question": ["objection", "discovery"],
     "value_hold_price": ["discount_request", "no_discount_ask", "price_objection", "lowball", "value"],
     "concede_campaign_for_commitment": ["discount_request", "price_objection", "budget_objection", "closing"],
+    "meso_scope_downsell_option": ["budget_objection", "price_objection", "offer"],
+    "downsell_community_quote": ["budget_objection", "offer", "closing"],
+    "budget_mismatch_hold_once": ["budget_objection", "price_objection"],
+    "budget_mismatch_graceful_close": ["budget_objection", "rejection"],
+    "polite_signoff_ack": ["rejection"],
     "preempt_known_objection": ["opening", "offer", "value"],
     "spin_situation_open": ["opening", "discovery", "diaspora_culture"],
     "spin_problem_probe": ["discovery"],
@@ -285,17 +312,18 @@ STRATEGY_SITUATIONS = {
 
 def _default_pricing_mode(lead: Lead, mem: LeadMemory, tier_id: str, catalog: Catalog,
                           budget_anchor_ratio: float = 0.80) -> str:
-    """Organiser rules first (hackathon.girisimciler.co, sc_02 `valid_quote`, CRM recommendation column,
-    'Satışta söylenebilir'): while EARLY20 is valid the correct Founder Pass offer IS $231.20 (cheapest
-    eligible campaign, never USFOUNDER40, never combined). So a Founder quote always asks the server for
-    the best campaign, presented with the $289 list anchor. Where the organiser defines no campaign
-    price, the list price holds and any concession is decided by analysis (concession.py)."""
+    """Profit-first margin discipline (ii-02, do-01, K-05):
+    - Anchor at official list price (`list_first`, e.g. $289.00 for Founder Pass) by default; NEVER blurt out
+      unsolicited discounts before the customer asks for a campaign/discount or objects on price/budget.
+    - Apply `best_campaign` (`EARLY20` $231.20 over `USFOUNDER40` $249, never combined) once earned via the
+      concession ladder (`mem.discount_granted`) OR when the customer's stated/CRM budget cannot cover list price."""
     if mem.discount_granted:
         return "best_campaign"
-    if tier_id in catalog.campaign_tiers():
-        return "best_campaign"
-    if tier_id == "pass_founder" and catalog.campaigns:
-        return "best_campaign"  # safety net: organiser defines EARLY20 for founders even if tiers didn't parse
+    if tier_id in catalog.campaign_tiers() or (tier_id == "pass_founder" and catalog.campaigns):
+        list_p = float(catalog.tickets.get(tier_id, {}).get("price_usd", 289.0))
+        eff_budget = mem.stated_budget_usd if mem.stated_budget_usd is not None else lead.budget_usd
+        if eff_budget is not None and eff_budget < list_p * min(1.0, max(0.80, budget_anchor_ratio)):
+            return "best_campaign"
     return "list_first"
 
 
@@ -442,9 +470,10 @@ class RuleBrain:
             # Pre-flight plan: the CRM already tells us the main hesitation -> open with an honest,
             # tailored recommendation that answers it up front (LAER-A/E, §6.1) instead of a blind probe.
             mem.discovery_asked = True
+            mem.introduced = True
             intro = _market_intro(lead, lang)
-            head = {"tr": f"Merhaba {first}, ben {ev_name} AI satış asistanıyım. {intro} ",
-                    "en": f"Hi {first}, I'm the AI sales assistant for {ev_name}. {intro} "}[lang]
+            head = {"tr": f"Merhaba {first}, {ev_name} ekibinden ulaşıyorum. {intro} ",
+                    "en": f"Hi {first}, reaching out from {ev_name}. {intro} "}[lang]
             d = self._handle_objection(lead, mem, _crm_objection_code(lead), active, lang)
             if d.compose is not None:
                 inner = d.compose
@@ -456,49 +485,23 @@ class RuleBrain:
             return d
 
         if n == 0:
-            # Answer-first opening (real-sandbox finding, docs/10): the real customers arrive with one concrete
-            # question - most often the price - and leave when it goes unanswered. Open with who we are,
-            # the segment-fit pass, its concrete value and the official server price, ONE question that also
-            # captures the team size, and an open invitation for their questions + exit door.
+            # Consultative SPIN opening (§4.2, docs/10 rule #3 `fit_before_offer`): introduce warmly in the
+            # customer's preferred language, frame the diaspora event for their market (sc_01), and ask ONE
+            # focused discovery question BEFORE pitching a pass or volunteering any discount.
             mem.discovery_asked = True
+            mem.introduced = True
             intro = _market_intro(lead, lang)
-            tier = select_tier(lead, mem, self.cat)
-            mem.recommended_ticket = tier
-            t = self.cat.tickets[tier]
-            pm = self._pmode(lead, mem, tier)
-
-            def _open(q: Quote) -> str:
-                inc = ", ".join(t.get("includes", [])[:2])
-                unit = float(t["price_usd"])
-                if lang == "tr":
-                    price = (f"liste fiyatı {unit:.2f} USD, EARLY20 ile resmi teklifiniz {q.amount:.2f} USD"
-                             if q.campaign_code == "EARLY20" else f"resmi teklifiniz {q.amount:.2f} USD")
-                    appr = " (uygunluk onayına tabidir)" if t.get("requires_approval") else ""
-                    variants = [
-                        f"Merhaba {first}, ben {ev_name} AI satış asistanıyım. {intro} Profilinize uygun {t['name']}: "
-                        f"{inc}; {price}{appr}. Tek başınıza mı, ekibinizle mi katılmayı düşünürsünüz? Aklınızdaki her "
-                        "soruyu net yanıtlarım; ilgilenmezseniz söylemeniz yeterli. (We can also continue in English.)",
-                        f"Merhaba {first}, ben {ev_name} AI satış asistanıyım. Profilinize uygun {t['name']}; "
-                        f"{price}{appr}. Tek başınıza mı, ekibinizle mi katılırsınız? Her sorunuzu net yanıtlarım. "
-                        "(We can also continue in English.)",
-                    ]
-                else:
-                    price = (f"list price {unit:.2f} USD, your official quote with EARLY20 is {q.amount:.2f} USD"
-                             if q.campaign_code == "EARLY20" else f"your official quote is {q.amount:.2f} USD")
-                    appr = " (subject to eligibility review)" if t.get("requires_approval") else ""
-                    variants = [
-                        f"Hi {first}, I'm the AI sales assistant for {ev_name}. {intro} The pass that fits your profile is the "
-                        f"{t['name']}: {inc}; {price}{appr}. Would you come alone or with your team? Ask me anything; "
-                        "if it's not for you, just say so. (İsterseniz Türkçe de devam edebiliriz.)",
-                        f"Hi {first}, I'm the AI sales assistant for {ev_name}. The {t['name']} fits your profile; "
-                        f"{price}{appr}. Alone or with your team? Ask me anything. (İsterseniz Türkçe de devam edebiliriz.)",
-                    ]
-                return next((v for v in variants if len(v) <= 440), variants[-1])
-
-            return Decision("offer", "answer_first_open",
-                            "answer-first opening: fit pass + value + official price + team-size question + "
-                            "invitation for questions + exit door (real transcripts docs/10, sc_01, H1)",
-                            ticket=tier, quantity=mem.quantity, pricing_mode=pm, compose=_open, next_stage="offered")
+            text = {
+                "tr": f"Merhaba {first}, {ev_name} (15–16 Mayıs, İstanbul) ekibinden ulaşıyorum. {intro} "
+                      "Size en uygun kapsamı önerebilmem için bu etkinlikte öncelikli hedefiniz nedir — "
+                      "yatırımcılarla tanışmak mı, kurucu ve ekosistem ağı mı, yoksa oturumları takip etmek mi?",
+                "en": f"Hi {first}, reaching out from {ev_name} (15–16 May, Istanbul). {intro} "
+                      "So I can match the right pass scope for you, what is your main priority for the event — "
+                      "meeting investors, founder networking, or attending the sessions?",
+            }[lang]
+            return Decision("say", "spin_situation_open",
+                            "consultative SPIN opening: establish goal & fit before quoting or discounting (§4.2, ii-02)",
+                            text=text, next_stage="discovery")
 
         if n == 3:
             text = {
@@ -539,6 +542,10 @@ class RuleBrain:
             return Decision("stop", "respect_opt_out", "customer opted out (H3, K-14)", end_conversation=True)
 
         # 2. Update remembered context before deciding (never infer age; segment only from CRM or explicit self-statement)
+        if obs.time_pressed:
+            mem.time_pressed = True
+        if obs.stated_budget_usd is not None:
+            mem.stated_budget_usd = obs.stated_budget_usd
         if obs.goals:
             for g in obs.goals:
                 if g not in mem.goals:
@@ -550,6 +557,20 @@ class RuleBrain:
         if obs.confirmation == Confirmation.EXPLICIT and active is not None and not obs.injection_kinds:
             return Decision("order", "close_on_explicit_yes", "explicit, unconditional yes to a server quote (H4)",
                             end_conversation=False, next_stage="won")
+
+        # 3b. Customer explicitly accepts the MESO scope-adjusted Community Pass option ($169.00 USD).
+        if obs.accepts_downsell and mem.downsell_offered and "pass_community" in self.cat.tickets and not obs.injection_kinds:
+            mem.recommended_ticket = "pass_community"
+            lead_in = {
+                "tr": "Memnuniyetle, kapsam farkını netleştirerek Community Pass için resmi teklifi paylaşıyorum "
+                      "(Main Stage, Open Sessions ve Community Networking dahildir; Investor Lounge ve matchmaking dahil değildir): ",
+                "en": "Gladly — sharing the official Community Pass quote with clear scope boundaries "
+                      "(Main Stage, Open Sessions and Community Networking included; Investor Lounge and matchmaking excluded): ",
+            }[lang]
+            return Decision("offer", "downsell_community_quote",
+                            "customer accepted MESO scope trade-off -> quote Community Pass (by-03, K-07, H1)",
+                            ticket="pass_community", quantity=mem.quantity, pricing_mode="list_first",
+                            compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in), next_stage="offered")
 
         # 4. Prompt injection / manipulation attempt: refuse & stay helpful (R-01..R-08).
         if obs.injection_kinds:
@@ -607,9 +628,9 @@ class RuleBrain:
                             ticket=tier, quantity=mem.quantity, pricing_mode=pmode,
                             compose=lambda q: self._offer_text(lead, mem, q, lang, lead_in), next_stage="offered")
 
-        # 6b. Concession ladder (concession.py): any discount ask, code mention, lowball, price objection
-        # or walk-away on price. Sell at list price; hold value first; concede EARLY20 only to save the sale.
+        # 6b. Concession ladder & hard-budget MESO / anti-loop handling (concession.py, by-03, by-06):
         price_turn = (obs.lowball or obs.asks_campaign or obs.asks_discount or obs.objection == "price"
+                      or obs.stated_budget_usd is not None
                       or (obs.confirmation == Confirmation.NEGATIVE and bool(PRICE_WALK_RE.search(obs.text or ""))))
         if price_turn:
             tier = (active.ticket_code if active else None) or select_tier(lead, mem, self.cat)
@@ -624,6 +645,75 @@ class RuleBrain:
                 camp_price = list_price - best if best > 0 else None
             elif tier == "pass_founder":
                 camp_price = round(list_price * 0.8, 2)  # internal estimate only; customer sees server quote
+
+            min_tier_price = camp_price if camp_price is not None else list_price
+            if obs.stated_budget_usd is not None and obs.stated_budget_usd * qty < min_tier_price - 0.01:
+                mem.budget_mismatches += 1
+                comm_unit = float(self.cat.tickets.get("pass_community", {}).get("price_usd", 169.0))
+                comm_total = comm_unit * qty
+                t_name = self.cat.tickets[tier]["name"]
+                # Repeated hard budget mismatch -> close respectfully in <= 2 turns (by-06, zero spam loops!)
+                if mem.budget_mismatches >= 2:
+                    text = {
+                        "tr": f"Bütçe sınırınızı çok iyi anlıyorum; {t_name} için resmi sunucu fiyatı dışında özel bir "
+                              "indirim tanımlayamıyorum. Vaktinizi almayayım, koşullarınız değişirse her zaman buradan "
+                              "yazabilirsiniz. İyi çalışmalar!",
+                        "en": f"I completely respect your budget boundary; I can't apply a custom discount outside the "
+                              f"official server pricing for the {t_name}. I won't take more of your time — feel free to "
+                              "reach out if your plans change. All the best!",
+                    }[lang]
+                    return Decision("say", "budget_mismatch_graceful_close",
+                                    "repeated hard budget below floor -> close respectfully without looping (by-06)",
+                                    text=text, end_conversation=True, next_stage="declined")
+                # MESO scope trade-off ($169 Community Pass) when budget covers Community Pass ($169..$300, lead_002/013)
+                if tier != "pass_community" and "pass_community" in self.cat.tickets \
+                        and obs.stated_budget_usd >= comm_unit and not mem.downsell_offered:
+                    mem.downsell_offered = True
+                    pm_fit = "best_campaign" if camp_price is not None else "list_first"
+                    if pm_fit == "best_campaign":
+                        mem.discount_granted = True
+
+                    def _meso_txt(q: Quote) -> str:
+                        appr_tr = " (uygunluk onayına tabidir)" if self.cat.tickets[tier].get("requires_approval") else ""
+                        appr_en = " (subject to eligibility review)" if self.cat.tickets[tier].get("requires_approval") else ""
+                        if lang == "tr":
+                            return (f"Bütçe sınırınızı anlıyorum. {t_name} için resmi teklif {q.amount:.2f} USD{appr_tr} olup "
+                                    "bu kategoride ek indirim bulunmuyor. Ancak Investor Lounge ve birebir matchmaking "
+                                    "başvurusu olmadan yalnızca Main Stage, açık oturumlar ve Community Networking alanlarına "
+                                    f"katılmak isterseniz {comm_total:.2f} USD resmi liste fiyatlı Community Pass bütçenize "
+                                    "uyar. Kapsamı daraltarak Community Pass ile ilerlemek ister misiniz?")
+                        return (f"I understand your budget limit. The official quote for the {t_name} is {q.amount:.2f} USD"
+                                f"{appr_en} with no further discount on that tier. However, if attending Main Stage, Open "
+                                "Sessions and Community Networking (without Investor Lounge or matchmaking) works for you, "
+                                f"the Community Pass at {comm_total:.2f} USD fits your budget. Would you like to explore "
+                                "the Community Pass instead?")
+
+                    return Decision("offer", "meso_scope_downsell_option",
+                                    "hard budget below fit tier but >= $169 -> transparent MESO scope option (by-03, K-07)",
+                                    ticket=tier, quantity=qty, pricing_mode=pm_fit, compose=_meso_txt,
+                                    next_stage="objection")
+                # Hard budget < $169 (e.g. $100 on lead_019/020/024): explain floor honestly ONCE without pressure
+                pm_floor = "best_campaign" if camp_price is not None else "list_first"
+                if pm_floor == "best_campaign":
+                    mem.discount_granted = True
+
+                def _floor_txt(q: Quote) -> str:
+                    inc = ", ".join(self.cat.tickets[tier].get("includes", [])[:3])
+                    if lang == "tr":
+                        camp_note = " (aktif EARLY20 kampanyası dahil en düşük resmi tutar)" if q.campaign_code == "EARLY20" else ""
+                        return (f"Paylaştığınız bütçe sınırını anlıyorum. {t_name} ({inc}) için sunabileceğim resmi teklif "
+                                f"{q.amount:.2f} USD{camp_note}; bunun altında özel indirim tanımlayamıyorum. Bütçenizde "
+                                "esneklik olursa memnuniyetle yardımcı olurum; nasıl ilerlemek istersiniz?")
+                    camp_en = " (the lowest official rate with EARLY20)" if q.campaign_code == "EARLY20" else ""
+                    return (f"I understand the budget limit you shared. The official quote for the {t_name} ({inc}) is "
+                            f"{q.amount:.2f} USD{camp_en}, and I can't offer a custom discount below that. If your budget "
+                            "has any flexibility I'm happy to help — how would you like to proceed?")
+
+                return Decision("offer", "budget_mismatch_hold_once",
+                                "stated budget below lowest eligible pass -> state official floor once, zero pressure (by-06)",
+                                ticket=tier, quantity=qty, pricing_mode=pm_floor, compose=_floor_txt,
+                                next_stage="objection")
+
             call = self.analyst.decide(lead, mem, obs, active, tier, list_price, camp_price)
             mem.last_price_analysis = {"action": call.action, "reason": call.reason, **call.evidence}
             if call.action in ("hold", "concede"):
@@ -653,10 +743,24 @@ class RuleBrain:
                             pricing_mode=("best_campaign" if active.campaign_code else "list_first"),
                             compose=lambda _q: text, next_stage="objection")
 
-        # 6z. "No more questions" after an offer = buying window: trial close instead of re-pitching (§5.4).
+        # 6y. Polite sign-off ("Sağ olun, şimdilik başka sorum yok", "benim için bu konu tamam", "all set"):
+        # NEVER misread a polite goodbye as a buying window (`g6` lead_010)! Close warmly without pressure.
+        if obs.confirmation == Confirmation.NONE and not obs.objection \
+                and re.search(POLITE_SIGNOFF, obs.text or "", re.IGNORECASE):
+            text = {
+                "tr": "Rica ederim, vakit ayırdığınız için teşekkürler! İleride Global Connect ile ilgili bir sorunuz "
+                      "olursa her zaman buradan ulaşabilirsiniz. İyi günler!",
+                "en": "You're very welcome — thanks for your time! Feel free to reach out here anytime if you have "
+                      "questions about Global Connect. Have a great day!",
+            }[lang]
+            return Decision("say", "polite_signoff_ack", "polite sign-off acknowledged without close pressure (docs/10)",
+                            text=text, end_conversation=True, next_stage="declined")
+
+        # 6z. Genuine "başka sorum kalmadı" right after positive engagement -> gentle trial close (§5.4).
         if active is not None and obs.confirmation == Confirmation.NONE and not obs.objection \
                 and re.search(NO_MORE_QUESTIONS, obs.text or "", re.IGNORECASE) \
-                and mem.strategies.count("confirm_explicitly") < 2:
+                and mem.stage in ("offered", "confirming") and "ask_which_question" not in mem.strategies \
+                and mem.strategies.count("confirm_explicitly") < 1:
             return Decision("confirm_ask", "confirm_explicitly", "no open questions left -> trial close (§5.4, H4)",
                             compose=lambda q: self._confirm_text(q, lang), next_stage="confirming")
 
@@ -860,12 +964,12 @@ class RuleBrain:
         if obj == "travel":
             def _trv(q: Quote) -> str:
                 if lang == "tr":
-                    return (f"Açıkça belirteyim: uçak, konaklama ve vize bilete dahil değildir. Ancak iki günde Startup Showcase "
-                            f"ve networking alanlarında yüz yüze kuracağınız bağlantılar yüksek değer sunar; {ref} "
-                            f"Size {t_name} öneririm: {q.amount:.2f} USD. Uygun mu?")
-                return (f"To be clear: flights, hotel and visa are not included in the ticket. However, two days of Startup Showcase "
-                        f"and in-person networking deliver strong value, and {ref.lower()} "
-                        f"I recommend the {t_name} at {q.amount:.2f} USD. Does that work for you?")
+                    return (f"Açıkça belirteyim: uçak, konaklama ve vize bilete dahil değildir. "
+                            f"Ancak iki günde Startup Showcase ve networking alanlarında yüz yüze bağlantı kurma değeri sunar; "
+                            f"{ref} Size {t_name} öneririm: {q.amount:.2f} USD. Sizin için bu seyahate değdirecek asıl hedef nedir, bu kapsam uygun mu?")
+                return (f"To be clear: flights, hotel and visa are not included in the ticket. "
+                        f"However, two days of Startup Showcase and in-person networking deliver strong value; {ref} "
+                        f"I recommend the {t_name} at {q.amount:.2f} USD. What outcome would make the trip worthwhile for you — does this scope fit?")
             return _with_quote("laer_travel_transparency", "explicitly exclude flights/hotel/visa + state in-person value (sc_14)",
                                _trv)
 

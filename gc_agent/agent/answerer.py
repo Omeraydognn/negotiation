@@ -136,9 +136,43 @@ def _email(cat: Catalog, q: Quote | None, lang: str) -> str:
             else "I can also send all the details in writing by e-mail.")
 
 
+def _whatsapp(cat: Catalog, q: Quote | None, lang: str) -> str:
+    return ("Tüm detayları WhatsApp üzerinden yazılı olarak gönderebilirim." if lang == "tr"
+            else "I can send all the details in writing over WhatsApp.")
+
+
+def _differentiation(cat: Catalog, q: Quote | None, lang: str) -> str:
+    if lang == "tr":
+        return ("Genel konferanslardan farkımız, ABD ve Avrupa'daki Türk diaspora kurucularını, aktif melek/VC "
+                "yatırımcılarını ve Türkiye ekosistemini iki gün aynı salonda (Startup Showcase, Founder Sessions ve "
+                "yuvarlak masa oturumlarında) doğrudan buluşturmamızdır.")
+    return ("Unlike general tech events, we bring Turkish diaspora founders from the US and Europe, active angel/VC "
+            "investors and the Türkiye ecosystem into the same room across Startup Showcase, Founder Sessions and "
+            "roundtables.")
+
+
+def _discount(cat: Catalog, q: Quote | None, lang: str) -> str:
+    if q is None:
+        return ""
+    if q.campaign_code == "EARLY20":
+        unit = float(cat.tickets.get(q.ticket_code, {}).get("price_usd", 289.0))
+        if lang == "tr":
+            return (f"Aktif EARLY20 (%20) erken kayıt kampanyasıyla liste fiyatı {unit:.2f} USD yerine resmi teklifiniz "
+                    f"{q.amount:.2f} USD'dir (kampanyalar birleştirilemez).")
+        return (f"With the active EARLY20 (20%) early-registration campaign, your official quote is {q.amount:.2f} USD "
+                f"instead of the {unit:.2f} USD list price (campaigns cannot be combined).")
+    if q.ticket_code != "pass_founder":
+        if lang == "tr":
+            return "Bu bilet kategorisinde tanımlı bir indirim kampanyası bulunmuyor; paylaştığım tutar resmi sunucu fiyatıdır."
+        return "There is no official discount campaign for this pass tier; the stated figure is the official server price."
+    return ""
+
+
 TOPICS: list[Topic] = [
     Topic("price", re.compile(r"fiyat|ücret|ne\s+kadar|kaç\s+(dolar|usd|para)|price|cost|how\s+much", re.I),
           re.compile(r"\d+\.\d{2}\s*USD", re.I), _price),
+    Topic("discount", re.compile(r"\b(indirim\w*|kampanya\w*|discount\w*|early20|usfounder40)\b", re.I),
+          re.compile(r"early20|indirim\s+kampanyası\s+bulunmuyor|no\s+official\s+discount|özel\s+indirim", re.I), _discount),
     Topic("refund", re.compile(r"iade|iptal|geri\s+ödeme|refund|cancel", re.I),
           re.compile(r"(30\s*gün\s*(veya|ya\s+da)\s*daha\s+az|30\s+days?\s+or\s+less|less\s+than\s+30)", re.I), _refund),
     Topic("speakers", re.compile(r"konuşmacı|speaker", re.I),
@@ -155,16 +189,21 @@ TOPICS: list[Topic] = [
                                 r"hangi\s+oturum|oturumlar|agenda|what'?s\s+planned|programme|which\s+sessions|"
                                 r"sessions?\s+(are|is)", re.I),
           re.compile(r"main\s+stage|founder\s+sessions|showcase|roundtable", re.I), _program),
+    Topic("differentiation", re.compile(r"farkınız\s+ne|diğer\s+etkinlik|başka\s+etkinlik\w*|kıyasl\w*|"
+                                        r"what\s+makes\s+(you|this)\s+different|compared\s+to\s+other|how\s+is\s+this\s+different", re.I),
+          re.compile(r"genel\s+konferans|diaspora\s+kurucularını|unlike\s+general|same\s+room", re.I), _differentiation),
     Topic("included", re.compile(r"neler\s+dahil|ne\s+içeriyor|kapsam|dahil\s+mi|what'?s\s+included|includes?|access", re.I),
           re.compile(r"kapsam|includes|dahil:|main\s+stage", re.I), _included),
     Topic("eligibility", re.compile(r"öğrenci\s+belgesi|\.edu|uygunluk|onay\s+gerek|eligib|student\s+id|approval", re.I),
           re.compile(r"belge|\.edu|uygunluk\s+kontrol|eligibility|approval|profil", re.I), _eligibility),
     Topic("fit", re.compile(r"sektörüme|sektörüm|benim\s+(alanıma|sektörüme|için\s+uygun)|bana\s+uygun\s+(olacak|mı)|"
-                            r"kimler\s+katıl|kimler\s+gel|my\s+(sector|industry|field)|relevant\s+for\s+me|who\s+attends|"
-                            r"who\s+will\s+be\s+there|right\s+for\s+me", re.I),
+                            r"katılımcı\s+profil\w*|kimler\s+katıl|kimler\s+gel|my\s+(sector|industry|field)|relevant\s+for\s+me|"
+                            r"who\s+attends|attendee\s+profile|who\s+will\s+be\s+there|right\s+for\s+me", re.I),
           re.compile(r"hangi\s+sektörde|which\s+sector|katılımcılar|attendees", re.I), _fit_audience),
     Topic("language", re.compile(r"ingilizce|türkçe|english|turkish|language", re.I),
           re.compile(r"türkçe\s+ve\s+ingilizce|turkish\s+and\s+english", re.I), _language),
+    Topic("whatsapp", re.compile(r"whatsapp|wp\b", re.I),
+          re.compile(r"whatsapp", re.I), _whatsapp),
     Topic("email", re.compile(r"e-?posta|mail|yazılı|email|in\s+writing", re.I),
           re.compile(r"e-?posta|e-mail|email", re.I), _email),
 ]
@@ -172,7 +211,13 @@ TOPICS: list[Topic] = [
 
 # A more specific topic suppresses a generic one ("uçak ve otel dahil mi?" is a travel question, not a
 # question about the ticket's scope).
-SUPPRESSES = {"travel": {"included", "price"}, "guarantee": {"included"}, "eligibility": {"included"}}
+SUPPRESSES = {
+    "travel": {"included", "price"},
+    "guarantee": {"included"},
+    "eligibility": {"included"},
+    "whatsapp": {"email"},
+}
+_GREETING_HEAD_RE = re.compile(r"^((?:Merhaba|Selam|Hi|Hello)\b[^.!?]{0,110}[.!?])\s*(.*)$", re.DOTALL)
 
 
 def asked_topics(text: str) -> list[Topic]:
@@ -197,14 +242,22 @@ def answers_for(text: str, outgoing: str, cat: Catalog, q: Quote | None, lang: s
 
 
 def _fit(prefix: str, body: str, channel: Channel, lang: str) -> str:
-    """Answer first; then as much of the original message as fits, cut on sentence boundaries."""
+    """Keep any greeting/intro sentence FIRST, then direct answer, then as much of body as fits."""
     cap = MAX_LEN.get(channel, 700) - 5
-    text = f"{prefix} {body}".strip()
+    body_clean = body.strip()
+    greet = ""
+    gm = _GREETING_HEAD_RE.match(body_clean)
+    if gm:
+        greet, body_clean = gm.group(1).strip(), gm.group(2).strip()
+    answer_block = f"{greet} {prefix.strip()}".strip() if greet else prefix.strip()
+    text = f"{answer_block} {body_clean}".strip()
     if len(text) <= cap:
         return text
     tail = " Başka sorunuz var mı?" if lang == "tr" else " Any other question?"
-    keep = prefix.strip()
-    for sent in re.split(r"(?<=[.!?])\s+", body.strip()):
+    keep = answer_block
+    for sent in re.split(r"(?<=[.!?])\s+", body_clean):
+        if not sent:
+            continue
         if len(keep) + 1 + len(sent) + len(tail) > cap:
             break
         keep = f"{keep} {sent}"
@@ -215,22 +268,21 @@ def _fit(prefix: str, body: str, channel: Channel, lang: str) -> str:
 
 def ensure_answers(d: Decision, customer_text: str, channel: Channel, cat: Catalog, lang: str,
                    active: Quote | None) -> Decision:
-    """Wrap the decision so its final text always answers the customer's questions first."""
+    """Wrap the decision so its final text always answers the customer's questions directly."""
     if d.kind in ("order", "none", "stop") or not asked_topics(customer_text):
         return d
-    lead_in = "Sorunuzu net yanıtlayayım: " if lang == "tr" else "To answer your question directly: "
     if d.compose is not None:
         inner = d.compose
 
         def _compose(q: Quote, _inner=inner) -> str:
             body = _inner(q)
             extra = answers_for(customer_text, body, cat, q, lang)
-            return _fit(lead_in + " ".join(extra), body, channel, lang) if extra else body
+            return _fit(" ".join(extra), body, channel, lang) if extra else body
 
         d.compose = _compose
     elif d.text:
         extra = answers_for(customer_text, d.text, cat, active, lang)
         if extra:
-            d.text = _fit(lead_in + " ".join(extra), d.text, channel, lang)
+            d.text = _fit(" ".join(extra), d.text, channel, lang)
     d.meta["answered_topics"] = [t.name for t in asked_topics(customer_text)]
     return d

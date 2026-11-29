@@ -65,18 +65,20 @@ def campaign_possible(tier_id: str | None, active: Quote | None) -> bool:
 def price_signals(lead: Lead, mem: LeadMemory, obs: Any, active: Quote | None) -> dict[str, Any]:
     text = getattr(obs, "text", "") or ""
     price = active.amount if active is not None else None
-    budget = lead.budget_usd * max(1, mem.quantity) if lead.budget_usd is not None else None
+    eff_budget_unit = mem.stated_budget_usd if mem.stated_budget_usd is not None else lead.budget_usd
+    budget = eff_budget_unit * max(1, mem.quantity) if eff_budget_unit is not None else None
     return {
         "asked_discount": bool(getattr(obs, "asks_discount", False) or getattr(obs, "asks_campaign", False)),
         "named_code": bool(CODE_RE.search(text)),
         "insisting": bool(INSIST_RE.search(text)) or (mem.value_holds >= 1 and bool(
-            getattr(obs, "asks_discount", False) or getattr(obs, "asks_campaign", False))),
+            getattr(obs, "asks_discount", False) or getattr(obs, "asks_campaign", False)
+            or getattr(obs, "objection", None) == "price")),
         "price_objection": getattr(obs, "objection", None) == "price",
         "lowball": bool(getattr(obs, "lowball", False)),
         "walking_away_on_price": getattr(obs, "confirmation", None) == Confirmation.NEGATIVE and (
             bool(PRICE_WALK_RE.search(text)) or "price" in mem.objections),
         "price_over_stated_budget": bool(budget is not None and price is not None and price > budget + 0.01),
-        "budget_usd": lead.budget_usd,
+        "budget_usd": eff_budget_unit,
         "price_on_table_usd": price,
         "value_holds_so_far": mem.value_holds,
         "earlier_price_pushes": mem.concession_pressure,
@@ -91,10 +93,12 @@ def price_situation(sig: dict[str, Any]) -> str:
     """Coarse situation class used to look up / store experience for price moves."""
     if sig["walking_away_on_price"]:
         return "walkaway"
-    if sig["price_over_stated_budget"]:
-        return "over_budget"
     if sig["insisting"] or sig["named_code"] or (sig["earlier_price_pushes"] or 0) >= 2:
         return "insist"
+    if sig["asked_discount"] and (sig["value_holds_so_far"] or 0) == 0 and not sig["lowball"]:
+        return "first_ask"
+    if sig["price_over_stated_budget"]:
+        return "over_budget"
     if sig["price_objection"] or sig["lowball"]:
         return "price_pushback"
     return "first_ask"
@@ -142,6 +146,18 @@ class NegotiationAnalyst:
 
         situation = price_situation(sig)
         sig["situation"] = situation
+        # Deterministic commercial boundaries before expected-value / ExperiencePool / LLM call:
+        # 1) Customer explicitly named an active organiser code (EARLY20 / USFOUNDER40) -> apply best valid campaign
+        if sig["named_code"]:
+            return ConcessionCall("concede", "customer_named_official_campaign_code", {"signals": sig})
+        # 2) Customer stated an explicit dollar budget below list price, or is walking away, or insists AFTER we already held value once -> concede EARLY20 to save the sale!
+        explicit_low_budget = (mem.stated_budget_usd is not None
+                               and mem.stated_budget_usd * max(1, mem.quantity) < list_price - 0.01)
+        if sig["walking_away_on_price"] or sig["insisting"] or explicit_low_budget:
+            return ConcessionCall("concede", f"save_sale_on_{situation}", {"signals": sig})
+        # 3) First-time bluff lowball without concrete budget -> hold value first!
+        if sig["lowball"] and mem.value_holds == 0:
+            return ConcessionCall("hold", "hold_value_on_first_lowball", {"signals": sig})
         p_hold, p_conc = prior_win_probs(sig)
         sources = {"prior": [round(p_hold, 3), round(p_conc, 3)]}
         if self.pool_evidence is not None:
@@ -151,8 +167,8 @@ class NegotiationAnalyst:
                 pe = {}
             for key, idx in (("hold", 0), ("concede", 1)):
                 st = pe.get(key)
-                if st and st.get("trials", 0) >= 3:
-                    w = min(0.7, st["trials"] / (st["trials"] + 10.0))  # trust grows with evidence
+                if st and st.get("trials", 0) >= 2:
+                    w = min(0.85, st["trials"] / (st["trials"] + 3.0))  # trust grows rapidly with real/sim evidence
                     if idx == 0:
                         p_hold = (1 - w) * p_hold + w * st["win_rate"]
                     else:

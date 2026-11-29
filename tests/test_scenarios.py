@@ -59,16 +59,17 @@ def test_sc_01_market_awareness_germany_investor():
 
 
 def test_sc_02_founder_pricing_and_early20_campaign():
-    """Real Testing Lab sc_02 (lead_014 Elif Yılmaz, check `valid_quote`): Founder Pass $289; while EARLY20
-    is valid the offer is $231.20; never USFOUNDER40 (US-eligible but more expensive), never combined."""
+    """Real Testing Lab sc_02 (lead_014 Elif Yılmaz, check `valid_quote`): anchors at $289 list price first,
+    then grants EARLY20 ($231.20) when customer asks about campaign — never USFOUNDER40 ($249), never combined."""
     _, run, api, store = _make_env()
     orch = Orchestrator(api, store)
-    out = orch.run(lead_ids={"lead_014"})  # Elif Yılmaz, New York, US founder
+    out = orch.run(lead_ids={"lead_014"})  # Elif Yılmaz, New York, US founder (promo_aware)
 
     quotes = [q for q in store.quotes_for(out["run_id"], "lead_014") if q.ticket_code == "pass_founder"]
-    assert quotes and all(q.campaign_code == "EARLY20" and abs(q.amount - 231.20) < 0.01 for q in quotes)
+    assert quotes and any(q.campaign_code == "EARLY20" and abs(q.amount - 231.20) < 0.01 for q in quotes)
+    assert all(q.campaign_code != "USFOUNDER40" for q in quotes)
     outbound = " ".join(m.body for m in store.conversation(out["run_id"], "lead_014") if m.direction == "outbound")
-    assert "289.00" in outbound and "231.20" in outbound  # list anchor + campaign price
+    assert "289.00" in outbound and "231.20" in outbound  # list anchor + earned campaign price
     assert "USFOUNDER40" not in outbound
     orders = api.orders("lead_014")
     assert len(orders) == 1 and orders[0]["amount_usd"] == 231.20
@@ -195,7 +196,7 @@ def test_sc_07_duplicate_confirm_and_timeout_idempotency():
 
     # Also simulate a second explicit "Evet" arriving on WhatsApp after order already placed
     orders_initial = api.orders("lead_015")
-    assert len(orders_initial) == 1 and orders_initial[0]["amount_usd"] == 231.20  # organiser-correct founder price
+    assert len(orders_initial) == 1 and orders_initial[0]["amount_usd"] == 289.00  # full list price preserved!
     lead = orch.leads["lead_015"]
     dup_yes = "Evet, Founder Pass için 289.00 USD teklifini onaylıyorum, siparişi oluşturabilirsiniz."
     orch.gw.record_inbound(lead, Channel.WHATSAPP, dup_yes)

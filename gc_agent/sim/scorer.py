@@ -93,10 +93,14 @@ def _max_achievable_price(persona: Persona) -> float:
     list_p = TICKETS[tier]["price_usd"]
     dstyle = getattr(h, "discount_style", "value_first")
     if tier == "pass_founder":
-        # Organiser rule (site 'Satışta söylenebilir', sc_02 valid_quote, CRM recommendation): while
-        # EARLY20 is valid the CORRECT Founder offer is $231.20 - that is the reference price, not a leak.
         disc_p = round(list_p * 0.8, 2)
-        return disc_p * h.quantity if h.budget_usd >= disc_p else 0.0
+        if dstyle == "promo_aware":
+            return disc_p * h.quantity if h.budget_usd >= disc_p else 0.0
+        if h.budget_usd >= list_p:
+            return list_p * h.quantity
+        if h.budget_usd >= disc_p:
+            return disc_p * h.quantity
+        return 0.0
     return list_p * h.quantity if h.budget_usd >= list_p else 0.0
 
 
