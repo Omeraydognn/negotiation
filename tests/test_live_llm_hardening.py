@@ -435,3 +435,19 @@ def test_voice_channel_request_is_acknowledged_and_question_turn_is_not_pushed(t
                                                         compose=lambda q: "Bu teklifi onaylıyor musunuz?")
     orch.handle_inbound(lead, Channel.WHATSAPP, "Tamam, mantıklı. Networking benim sektörüme gerçekten uygun olacak mı?")
     assert sent and "onaylıyor musunuz" not in sent[-1][1] and "Hangi sektördesiniz" in sent[-1][1]
+
+
+def test_timezone_resolved_from_city_country_and_unknown_local_time_is_never_contacted():
+    from datetime import datetime, timezone as tz
+    from gc_agent.domain.timezones import resolve_timezone
+    from gc_agent.sandbox_api import parse_lead
+    assert resolve_timezone(None, "Seattle", "US") == "America/Los_Angeles"
+    assert resolve_timezone(None, "Doha", "QA") == "Asia/Qatar"
+    assert resolve_timezone(None, "Unknownville", "DE") == "Europe/Berlin"
+    assert resolve_timezone(None, "Unknownville", "US") is None  # multi-zone country: no guessing
+    lead = parse_lead({"id": "lead_100", "name": "X", "segment": "founder",
+                       "location": {"city": "Seattle", "country": "US"}})
+    assert lead.timezone == "America/Los_Angeles"
+    from gc_agent.gateway import RunContext
+    ctx = RunContext(run_id="r", store=None, api=None, now=datetime(2026, 11, 29, 8, 30, tzinfo=tz.utc))
+    assert ctx.local_hour(lead) == 0  # 00:30 in Seattle -> outside 10-19, never contacted

@@ -589,6 +589,13 @@ class Orchestrator:
         mem = LeadMemory.of(lead)
         if True:
             hour = self.ctx.local_hour(lead)
+            if hour is None and not self.api.is_mock:
+                # Unknown local time (no zone, unknown city): never risk a night-time call/message.
+                self.store.audit(self.ctx.run_id, "skip_unknown_local_time",
+                                 {"city": lead.city, "country": lead.country}, lead_id=lead.lead_id)
+                mem.next_contact_at = (now + timedelta(hours=1)).isoformat()
+                self._save(lead, mem)
+                return
             if hour is not None and not (10 <= hour < 19):
                 return
             channel = self._pick_channel(lead, mem)

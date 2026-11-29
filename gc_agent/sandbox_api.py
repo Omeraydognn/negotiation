@@ -23,6 +23,8 @@ from typing import Any, Iterator
 
 import httpx
 
+from gc_agent.domain.timezones import resolve_timezone
+
 from gc_agent.domain.models import (Approval, Campaign, Channel, Consent, Event, Hold, Lead, Order, Policy, Quote,
                                     TicketType)
 
@@ -184,7 +186,8 @@ def parse_lead(raw: dict) -> Lead:
         market=market,
         city=_first(raw, "city", "location.city"),
         country=country,
-        timezone=_first(raw, "timezone", "time_zone", "location.time_zone", "location.timezone"),
+        timezone=resolve_timezone(_first(raw, "timezone", "time_zone", "location.time_zone", "location.timezone"),
+                                  _first(raw, "city", "location.city"), country),
         language="en" if lang.startswith("en") else "tr",
         company=raw.get("company"),
         role=raw.get("role"),

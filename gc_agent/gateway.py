@@ -53,10 +53,12 @@ class RunContext:
     campaign_candidates: dict[str, list[tuple[str, list[str], float]]] = field(default_factory=dict)
 
     def local_hour(self, lead: Lead) -> int | None:
-        if self.now is None or not lead.timezone:
+        from gc_agent.domain.timezones import resolve_timezone
+        tz = resolve_timezone(lead.timezone, lead.city, lead.country)
+        if self.now is None or not tz:
             return None
         try:
-            return self.now.astimezone(ZoneInfo(lead.timezone)).hour
+            return self.now.astimezone(ZoneInfo(tz)).hour
         except Exception:
             return None
 
