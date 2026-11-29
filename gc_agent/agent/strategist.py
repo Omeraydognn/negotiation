@@ -200,6 +200,10 @@ class StrategistBrain:
             rows.sort(key=lambda r: -r[1])
             return {"context": ck, "strategy_win_rates": rows[:6],
                     "lessons": [f"{l.condition} -> {l.action}" for l in self.pool.lessons[:4]],
+                    # rules distilled from reading every real conversation so far (conversation_review.py)
+                    "conversation_lessons": [
+                        f"[{r.get('tag')}] {r.get('situation')} -> YAP: {r.get('do')} | KAÇIN: {r.get('avoid')}"
+                        for r in (getattr(self.pool, "conversation_lessons", None) or [])[:12]],
                     "learned_params": dict(self.pool.learned_params)}
         except Exception:  # noqa: BLE001
             return {}

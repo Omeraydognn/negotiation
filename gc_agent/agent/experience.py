@@ -85,7 +85,10 @@ class ExperiencePool:
         self.learned_params: dict[str, float] = {"budget_anchor_ratio": 1.0}
         # Price-move outcomes per "segment|market": hold=[success, trials], concede=[success, trials, regret]
         self.price_moves: dict[str, dict[str, list[float]]] = {}
-        self.contributions: dict[str, dict[str, list[float]]] = {}  # per real session (re-harvest after resume)
+        self.contributions: dict[str, dict[str, list[float]]] = {}
+        # Rulebook distilled from READING every real conversation (conversation_review.py)
+        self.conversation_lessons: list[dict[str, Any]] = []
+        self.conversations_reviewed: int = 0  # per real session (re-harvest after resume)
 
     def harvest_run(self, store: Store, run_id: str, per_lead: dict[str, dict] | None = None, *,
                     source: str = "mock-rule", weight: float | None = None,
@@ -281,6 +284,8 @@ class ExperiencePool:
     def summary(self) -> dict[str, Any]:
         by_src = Counter(r.split(":", 1)[0] for r in self.runs_harvested)
         return {"runs": len(self.runs_harvested), "by_source": dict(by_src),
+                "conversation_rules": len(self.conversation_lessons),
+                "conversations_reviewed": self.conversations_reviewed,
                 "state_actions": len(self.stats), "lessons": len(self.lessons),
                 "learned_params": dict(self.learned_params)}
 
@@ -339,6 +344,8 @@ class ExperiencePool:
             "stats": {f"{ck}::{st}": val for (ck, st), val in self.stats.items()},
             "lessons": [asdict(l) for l in self.lessons],
             "price_moves": self.price_moves,
+            "conversation_lessons": self.conversation_lessons,
+            "conversations_reviewed": self.conversations_reviewed,
             "contributions": {k: v for k, v in self.contributions.items() if k.startswith("real:")},
             "learned_params": self.learned_params,
         }
@@ -357,6 +364,8 @@ class ExperiencePool:
             rev_c = int(val[2]) if len(val) > 2 else 0
             pool.stats[(ck, st)] = [float(val[0]), float(val[1]), float(val[2]) if len(val) > 2 else 0.0]
         pool.lessons = [Lesson(**l) for l in data.get("lessons", [])]
+        pool.conversation_lessons = list(data.get("conversation_lessons") or [])
+        pool.conversations_reviewed = int(data.get("conversations_reviewed") or 0)
         pool.contributions = {k: {kk: [float(x) for x in vv] for kk, vv in v.items()}
                               for k, v in (data.get("contributions") or {}).items()}
         pool.price_moves = {k: {m: [float(x) for x in v] for m, v in d.items()}

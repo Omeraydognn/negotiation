@@ -83,6 +83,7 @@ PURPOSE_ORDER = {
     "negotiation_analyst": _AGENT_FIRST,
     "compose": _AGENT_FIRST,
     "strategist": _AGENT_FIRST,
+    "review": _AGENT_FIRST,
     "customer": ("ollama", "codex", "openai"),
     "twin": ("ollama",),  # live twin rehearsals: local 7B ONLY, never spend Codex quota
 }

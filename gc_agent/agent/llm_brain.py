@@ -316,7 +316,7 @@ class LLMBrain:
             f"EVENT_FAQ_FACTS: {faq_hits}\n"
             f"PLAYBOOK_CARDS: {cards_section}\n"
             f"VERBATIM_RESEARCH_EXCERPTS: {excerpts}\n"
-            f"EXPERIENCE_POOL_LESSONS: {self.active_lessons[:2]}\n"
+            f"EXPERIENCE_POOL_LESSONS: {self.active_lessons[:8]}\n"
             f"{wrap_untrusted(history_str, source='conversation_history', max_len=1200)}\n"
             f"{wrap_untrusted(customer_text, source=channel.value, max_len=1000)}\n\n"
             "Act as the Senior Global Connect Sales & Negotiation Specialist. Craft a sharp, empathetic, "

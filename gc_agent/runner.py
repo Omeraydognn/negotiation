@@ -63,7 +63,9 @@ def build_brain_factory(settings: Settings, pool: ExperiencePool, *, rehearse: b
                         use_llm: bool = False):
     def _factory(catalog: Catalog):
         bar = pool.learned_params.get("budget_anchor_ratio", 1.0)
-        lessons_txt = [f"{l.condition} -> {l.action}" for l in pool.lessons]
+        lessons_txt = [f"{l.condition} -> {l.action}" for l in pool.lessons] + [
+            f"[{r.get('tag')}] {r.get('situation')} -> {r.get('do')} (avoid: {r.get('avoid')})"
+            for r in (pool.conversation_lessons or [])[:6]]
         mode = (settings.llm_mode or "fake").lower()
         llm_on = use_llm and mode in ("codex", "ollama", "openai")
         from gc_agent.agent.concession import NegotiationAnalyst
@@ -174,7 +176,7 @@ def run_learning_series(runs: int = 3, personas: int = 1000, start_seed: int = 1
 def run_real(note: str, confirm_real: bool, evaluate: bool = False,
              lead_ids: set[str] | None = None, poll_seconds: float = 2.0, *, max_minutes: float = 90.0,
              resume: bool = False, use_llm: bool = True, understanding: bool | None = None,
-             workers: int | None = None) -> dict:
+             workers: int | None = None, review: bool = True) -> dict:
     """One REAL sandbox execution with the full stack:
     shared ExperiencePool (all environments) -> pre-flight dossier + rehearsals per lead ->
     live loop (LLM understanding + rule/LLM brain + RehearsalBrain on critical turns, all gated by the
@@ -225,6 +227,12 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
         raise
     harvest = pool.harvest_run(store, out["run_id"], source="real", replace=True)
     pool.save_global()
+    if review:
+        try:  # read the new conversations (cached ones are skipped) and refresh the rulebook
+            out["conversation_review"] = {k: v for k, v in review_conversations().items() if k != "rules"}
+            pool = ExperiencePool.load_global()
+        except Exception as exc:  # noqa: BLE001 - review is best-effort after the run
+            out["conversation_review"] = {"error": f"{type(exc).__name__}: {exc}"}
     out["learning"] = {"pool": pool.summary(), "harvest": {k: v for k, v in harvest.items() if k != "lessons"}}
     out["llm"] = {"router": router.stats(),
                   "understanding_calls": understander.calls if understander else 0,
@@ -279,6 +287,36 @@ def run_real_check() -> dict:
             "sample_lead": {k: v for k, v in leads[0].model_dump(mode="json").items() if k != "extra"} if leads else None,
             "schema_dump": str(dump_path),
             "api_requests_used": api.request_count}
+
+
+def review_conversations(limit: int | None = None) -> dict:
+    """Read every real conversation in chronological order with Codex, extract a lesson per conversation,
+    distil a rulebook into the shared pool and docs/10-konusma-dersleri.md (offline: no sandbox calls)."""
+    from gc_agent.agent.conversation_review import ConversationReviewer, collect, render_markdown
+    from gc_agent.agent.llm_router import shared_router
+    settings = get_settings()
+    store = Store(settings.db_path)
+    convs = collect(store)
+    if limit:
+        convs = convs[:limit]
+    reviewer = ConversationReviewer(shared_router(settings), store)
+    reviews = []
+    for i, c in enumerate(convs, 1):
+        r = reviewer.review(c)
+        if r:
+            reviews.append(r)
+        print(f"[{i}/{len(convs)}] {c.session}/{c.lead_id} {c.outcome}: "
+              f"{((r or {}).get('lesson') or {}).get('situation', 'review failed')}", file=sys.stderr)
+    rules = reviewer.distil(reviews)
+    pool = ExperiencePool.load_global()
+    if rules:
+        pool.conversation_lessons = rules
+    pool.conversations_reviewed = len(reviews)
+    pool.save_global()
+    doc = PROJECT_ROOT / "docs" / "10-konusma-dersleri.md"
+    doc.write_text(render_markdown(convs, reviews, rules), encoding="utf-8")
+    return {"conversations": len(convs), "reviewed_now": reviewer.reviewed, "from_cache": reviewer.cached,
+            "failed": reviewer.failed, "rules": rules, "doc": str(doc), "pool": pool.summary()}
 
 
 def harvest_real_sessions() -> dict:
@@ -507,10 +545,13 @@ def main() -> None:
     rp.add_argument("--resume", action="store_true", help="Continue the latest local session of this run")
     rp.add_argument("--no-llm", action="store_true", help="Rule brain only (no LLM compose)")
     rp.add_argument("--workers", type=int, default=None)
+    rp.add_argument("--no-review", action="store_true", help="Skip reading the new conversations after the run")
     sub.add_parser("real-check", help="READ-ONLY GET checks against the real sandbox (no writes)")
     dr = sub.add_parser("drill-sc07", help="Testing Lab drill: duplicate confirm -> exactly one order (dev tools)")
     dr.add_argument("--lead", default="lead_010")
     dr.add_argument("--confirm-real", action="store_true")
+    rv = sub.add_parser("review-conversations", help="Codex reads every real conversation, extracts lessons (offline)")
+    rv.add_argument("--limit", type=int, default=None)
     sub.add_parser("harvest-real", help="Harvest locally recorded real sessions into the shared pool (offline)")
     pf = sub.add_parser("preflight", help="Offline per-lead dossier + rehearsal plans")
     pf.add_argument("--personas", type=int, default=24)
@@ -523,6 +564,8 @@ def main() -> None:
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
     elif args.cmd == "drill-sc07":
         _print(run_sc07_drill(args.lead, confirm_real=args.confirm_real))
+    elif args.cmd == "review-conversations":
+        _print(review_conversations(args.limit))
     elif args.cmd == "harvest-real":
         _print(harvest_real_sessions())
     elif args.cmd == "real-check":
@@ -539,7 +582,7 @@ def main() -> None:
         lids = {x.strip() for x in args.leads.split(",") if x.strip()} or None
         _print(run_real(args.note, args.confirm_real, evaluate=args.evaluate, lead_ids=lids,
                         poll_seconds=args.poll_seconds, max_minutes=args.max_minutes, resume=args.resume,
-                        use_llm=not args.no_llm, workers=args.workers))
+                        use_llm=not args.no_llm, workers=args.workers, review=not args.no_review))
 
 
 if __name__ == "__main__":
