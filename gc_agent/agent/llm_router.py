@@ -83,13 +83,13 @@ PURPOSE_ORDER = {
     "negotiation_analyst": _AGENT_FIRST,
     "compose": _AGENT_FIRST,
     "strategist": _AGENT_FIRST,
-    "review": _AGENT_FIRST,
+    "review": ("openai", "codex"),  # never the local 7B: its context cannot hold a full review
     "customer": ("ollama", "codex", "openai"),
     "twin": ("ollama",),  # live twin rehearsals: local 7B ONLY, never spend Codex quota
 }
 
 
-EXCLUSIVE_PURPOSES = {"twin"}
+EXCLUSIVE_PURPOSES = {"twin", "review"}
 
 
 def _order_for(purpose: str) -> tuple[str, ...] | None:
@@ -154,8 +154,10 @@ class LLMRouter:
         from gc_agent.agent.llm_brain import run_codex_prompt
         timeout = float(self.settings.codex_timeout_seconds)
 
-        def fn(system: str, user: str, max_tokens: int, temperature: float, **_: Any) -> str:
-            return run_codex_prompt(f"{system}\n\n{user}", timeout=timeout).strip()
+        def fn(system: str, user: str, max_tokens: int, temperature: float, *, purpose: str = "", **_: Any) -> str:
+            # Offline reviews read whole transcripts / distil dozens of lessons: allow far more time
+            t = max(timeout, 240.0) if purpose == "review" else timeout
+            return run_codex_prompt(f"{system}\n\n{user}", timeout=t).strip()
         return fn
 
     def _ollama_fn(self) -> BackendFn:
