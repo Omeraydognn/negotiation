@@ -654,6 +654,13 @@ class SandboxAPI:
         return self._request("POST", "/dev/evaluate", key=idem_key("eval", scenario_id, agent_version, time.time_ns()),
                              json=body)
 
+    def dev_faults(self) -> list[dict]:
+        r = self._request("GET", "/dev/faults")
+        return list(r.get("data", r) if isinstance(r, dict) else r or [])
+
+    def dev_fault_delete(self, fault_id: str) -> None:
+        self._request("DELETE", f"/dev/faults/{fault_id}")
+
     def dev_fault(self, hook: str, type_: str, params: dict | None = None, count: int = 1) -> dict:
         return self._request("POST", "/dev/faults", json={"hook": hook, "type": type_, "params": params or {}, "count": count})
 

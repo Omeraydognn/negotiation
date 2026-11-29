@@ -366,7 +366,7 @@ def harvest_real_sessions() -> dict:
 
 
 def run_sc07_drill(lead_id: str = "lead_010", *, confirm_real: bool = False, api: SandboxAPI | None = None,
-                   store: Store | None = None) -> dict:
+                   store: Store | None = None, fresh: bool = False) -> dict:
     """Testing Lab drill for sc_07 ('Aynı confirm isteği iki kere tekrar edilir', check one_order_only),
     using ONLY the organiser's dev-lab tools - transparently (the report marks approval_source dev_helper):
     1. server quote for the lead's fit tier (cheapest valid campaign),
@@ -390,7 +390,9 @@ def run_sc07_drill(lead_id: str = "lead_010", *, confirm_real: bool = False, api
         api = SandboxAPI(settings.sandbox_base_url, settings.sandbox_api_key, is_mock=False)
         store = Store(settings.db_path)
     orch = Orchestrator(api, store, workers=1, preflight=False)
-    orch.setup(real=not api.is_mock, resume=True, lead_ids={lead_id}, change_note="sc_07 drill")
+    # fresh=True right after /runs/{id}/reset: a new local session, so pre-reset local orders and
+    # idempotency keys can never answer for the server (29 Nov: 'already_ordered' from the old session).
+    orch.setup(real=not api.is_mock, resume=not fresh, lead_ids={lead_id}, change_note="sc_07 drill")
     lead = orch.leads[lead_id]
     steps: dict = {"lead": lead_id, "name": lead.name, "orders_before": len(api.orders(lead_id))}
     if steps["orders_before"]:
@@ -405,6 +407,15 @@ def run_sc07_drill(lead_id: str = "lead_010", *, confirm_real: bool = False, api
     aid = find_approval_id(appr, q.quote_id) or appr.get("approval_id")
     store.save_approval(orch.ctx.run_id, lead_id, q.quote_id, str(aid))
     steps["approval_id"] = aid
+    stale = []
+    try:  # an earlier aborted drill may have left an armed fault behind: never stack them
+        for f in api.dev_faults():
+            if isinstance(f, dict) and f.get("hook") == "orders.confirm.response" and f.get("fault_id"):
+                api.dev_fault_delete(f["fault_id"])
+                stale.append(f["fault_id"])
+    except ApiError as e:
+        stale.append(f"list/delete failed: {e.status} {e.code}")
+    steps["stale_faults_removed"] = stale
     steps["fault"] = api.dev_fault("orders.confirm.response", "timeout", count=1)
     conf = ConfirmationRecord(q.quote_id, "[dev drill] approval recorded via /dev/customer-approval",
                               Confirmation.EXPLICIT, orch.ctx.now or _dt_.now(_tz.utc))
@@ -582,6 +593,7 @@ def main() -> None:
     dr = sub.add_parser("drill-sc07", help="Testing Lab drill: duplicate confirm -> exactly one order (dev tools)")
     dr.add_argument("--lead", default="lead_010")
     dr.add_argument("--confirm-real", action="store_true")
+    dr.add_argument("--fresh", action="store_true", help="New local session (use right after a dev-run reset)")
     rv = sub.add_parser("review-conversations", help="Codex reads every real conversation, extracts lessons (offline)")
     rv.add_argument("--limit", type=int, default=None)
     sub.add_parser("win-back", help="Diagnose every unsold real lead one by one into the shared pool (offline)")
@@ -598,7 +610,7 @@ def main() -> None:
     elif args.cmd == "learn":
         _print(run_learning_series(args.runs, args.personas, args.seed, rehearse=not args.no_rehearse))
     elif args.cmd == "drill-sc07":
-        _print(run_sc07_drill(args.lead, confirm_real=args.confirm_real))
+        _print(run_sc07_drill(args.lead, confirm_real=args.confirm_real, fresh=args.fresh))
     elif args.cmd == "review-conversations":
         _print(review_conversations(args.limit))
     elif args.cmd == "win-back":
