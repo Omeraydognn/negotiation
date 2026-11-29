@@ -17,3 +17,4 @@ data/live/
 data/*.db-shm
 data/*.db-wal
 data/vercel_token
+data/dashboard_admin_password

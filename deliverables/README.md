@@ -4,7 +4,7 @@ Teslim son saati: **29 Kasım 2026, 16:00**. Bu klasör, organizatörün istedi�
 
 | # | İstenen teslim | Bizdeki karşılığı | Durum |
 |---|---|---|---|
-| 01 | Çalışan ürün ve kısa canlı demo | Canlı panel (Vercel → Cloudflare tüneli → Mac worker) ve 3–4 dakikalık demo akışı: [DEMO-AKISI.md](DEMO-AKISI.md) | ✅ ürün · ⏳ prova |
+| 01 | Çalışan ürün ve kısa canlı demo | Canlı panel: https://global-connect-agent.vercel.app (Vercel → Cloudflare tüneli → Mac worker) ve 3–4 dakikalık demo akışı: [DEMO-AKISI.md](DEMO-AKISI.md) | ✅ ürün · ⏳ prova |
 | 02 | Kaynak kod veya erişilebilir uygulama | [github.com/Omeraydognn/negotiation](https://github.com/Omeraydognn/negotiation) | ✅ |
 | 03 | Tek sayfalık teknik açıklama ve bilinen sınırlamalar | [TEKNIK-ACIKLAMA.md](TEKNIK-ACIKLAMA.md) | ✅ |
 | 04 | Seçilen track için ölçülebilir kanıt | [TRACK-KANITI.md](TRACK-KANITI.md) (Track D ve Track C) | ✅ |

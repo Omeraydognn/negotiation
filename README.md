@@ -8,6 +8,8 @@ Proje, girisimciler.co **Global Connect — Diaspora AI Sales Challenge** (İsta
 
 **Gerçek sandbox:** 10 açık senaryonun 10'u geçti.
 
+> **Canlı panel:** https://global-connect-agent.vercel.app
+>
 > **Jüri için teslim paketi:** [deliverables/](deliverables/)
 > - [Teknik açıklama ve sınırlamalar](deliverables/TEKNIK-ACIKLAMA.md)
 > - [Track kanıtı](deliverables/TRACK-KANITI.md)
