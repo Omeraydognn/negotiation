@@ -4,8 +4,20 @@
     {
       "name": "dashboard",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-lc", "source ~/.nvm/nvm.sh && cd web && npm run dev -- --port 3010"],
+      "runtimeArgs": [
+        "-lc",
+        "source ~/.nvm/nvm.sh && cd web && npm run dev -- --port 3010"
+      ],
       "port": 3010
+    },
+    {
+      "name": "dashboard-prod",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-lc",
+        "source ~/.nvm/nvm.sh && cd web && npm run start -- --port 3011"
+      ],
+      "port": 3011
     }
   ]
 }

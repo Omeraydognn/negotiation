@@ -12,170 +12,465 @@ async function get(path: string): Promise<Json> {
   return j;
 }
 
-const usd = (v: number | null | undefined) => (v == null ? "—" : `$${Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}`);
-const STAGE_TR: Record<string, string> = { new: "Yeni", opened: "İletişimde", discovery: "Keşif", offered: "Teklif", objection: "İtiraz", confirming: "Onay bekliyor", won: "Satıldı", declined: "Kapandı", dnc: "İletişim yok" };
-const CH: Record<string, string> = { voice: "Ses", whatsapp: "WhatsApp", email: "E-posta" };
+const usd = (v: number | null | undefined) => (v == null ? "—" : `$${Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 })}`);
+const num = (v: number | null | undefined) => (v == null ? "—" : Number(v).toLocaleString("tr-TR"));
+const STAGE_TR: Record<string, string> = { new: "Yeni", opened: "İletişimde", discovery: "Keşif", offered: "Teklif verildi", objection: "İtiraz", confirming: "Onay bekleniyor", won: "Satıldı", declined: "Kapandı", dnc: "İletişim yok" };
+const STATUS: Record<string, { tr: string; tone: string }> = {
+  won: { tr: "Satıldı", tone: "good" },
+  awaiting_confirmation: { tr: "Onay bekleniyor", tone: "warm" },
+  negotiating: { tr: "Pazarlıkta", tone: "warm" },
+  quoted: { tr: "Teklif verildi", tone: "warm" },
+  discovery: { tr: "Keşif", tone: "cool" },
+  contacted: { tr: "İletişimde", tone: "cool" },
+  new: { tr: "Sırada", tone: "idle" },
+  lost: { tr: "Satın almadı", tone: "lost" },
+  do_not_contact: { tr: "İletişim istemedi", tone: "stop" },
+};
+const STATUS_ORDER = ["won", "awaiting_confirmation", "negotiating", "quoted", "discovery", "contacted", "new", "lost", "do_not_contact"];
+const FILTERS: { key: string; tr: string; match: (s: string) => boolean }[] = [
+  { key: "all", tr: "Tümü", match: () => true },
+  { key: "won", tr: "Satıldı", match: (s) => s === "won" },
+  { key: "active", tr: "Görüşmede", match: (s) => ["awaiting_confirmation", "negotiating", "quoted", "discovery", "contacted"].includes(s) },
+  { key: "lost", tr: "Satın almadı", match: (s) => s === "lost" },
+  { key: "dnc", tr: "İletişim istemedi", match: (s) => s === "do_not_contact" },
+];
+const CH: Record<string, string> = { voice: "Sesli görüşme", whatsapp: "WhatsApp", email: "E-posta" };
+const CH_ICON: Record<string, string> = { voice: "◖", whatsapp: "◉", email: "✉" };
+const SEG_TR: Record<string, string> = { founder: "Kurucu", investor: "Yatırımcı", operator: "Operatör", student: "Öğrenci" };
+const OBJ_TR: Record<string, string> = { investor_match: "yatırımcı eşleşmesi garantisi", value_online: "online yeterli mi", ticket_fit: "hangi bilet uygun", travel: "seyahat ve vize", price: "fiyat", budget: "bütçe" };
+const ORDER_TR: Record<string, string> = { confirmed_mock: "Sipariş onaylandı", pending_approval: "Uygunluk onayı bekliyor", cancelled: "İptal edildi" };
+
+// Verified results (organiser /dev/evaluate and the exported g6 run, see deliverables/)
+const EVAL_RUNS = [{ run: "g3", pass: 7 }, { run: "g4", pass: 8 }, { run: "g5", pass: 8 }, { run: "g6", pass: 9 }, { run: "Son", pass: 10 }];
+
+const initials = (name: string) => String(name || "?").split(" ").map((x) => x[0]).slice(0, 2).join("");
 
 export default function Dashboard() {
-  const [source, setSource] = useState<"real" | "mock">("mock");
+  const [source, setSource] = useState<"real" | "mock">("real");
   const [health, setHealth] = useState<Json>(null);
   const [ov, setOv] = useState<Json>(null);
+  const [realOv, setRealOv] = useState<Json>(null);
   const [leads, setLeads] = useState<Json[]>([]);
   const [learning, setLearning] = useState<Json>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [detail, setDetail] = useState<Json>(null);
   const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<"home" | "workspace">("home");
-  const [treeMode, setTreeMode] = useState<"ready"|"rehearsal"|"live">("ready");
+  const [treeMode, setTreeMode] = useState<"ready" | "rehearsal" | "live">("ready");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
 
   const refresh = useCallback(async () => {
     try {
       const [h, o, l] = await Promise.all([get("health"), get(`api/overview?source=${source}`), get(`api/leads?source=${source}`)]);
       setHealth(h); setOv(o); setLeads(l.leads || []); setErr(null);
+      if (source === "real") setRealOv(o);
       if (o?.job?.state === "running") setTreeMode("rehearsal");
       else if (o?.job?.state === "done" && treeMode === "rehearsal") setTreeMode("live");
     } catch (e: any) { setErr(String(e.message || e)); }
   }, [source, treeMode]);
 
-  useEffect(() => { const initial = window.setTimeout(refresh, 0); const t = setInterval(refresh, 3000); return () => { clearTimeout(initial); clearInterval(t); }; }, [refresh]);
+  useEffect(() => { const initial = window.setTimeout(refresh, 0); const t = setInterval(refresh, view === "workspace" ? 4000 : 10000); return () => { clearTimeout(initial); clearInterval(t); }; }, [refresh, view]);
+  useEffect(() => { if (source !== "real") get("api/overview?source=real").then(setRealOv).catch(() => {}); }, [source]);
   useEffect(() => { get("api/learning").then(setLearning).catch(() => {}); }, [source]);
   useEffect(() => {
     if (!sel) return;
     const load = () => get(`api/leads/${sel}?source=${source}`).then(setDetail).catch(() => {});
-    load(); const t = setInterval(load, 3000); return () => clearInterval(t);
+    load(); const t = setInterval(load, 4000); return () => clearInterval(t);
   }, [sel, source]);
 
+  // Hero showcase: a customer the agent actually sold to, so the tree shows a real conversation
+  const showcaseLead = leads.find((l) => l.lead_id === sel) || leads.find((l) => l.status === "won" && l.messages > 3) || leads[0];
+  useEffect(() => { if (!sel && showcaseLead && view === "home") get(`api/leads/${showcaseLead.lead_id}?source=${source}`).then(setDetail).catch(() => {}); }, [showcaseLead?.lead_id, sel, source, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showcaseDetail = detail?.lead?.lead_id === showcaseLead?.lead_id ? detail : null;
+  const showcaseConversation = showcaseDetail?.conversation || [];
+  const showcaseSignal = [...showcaseConversation].reverse().find((m: Json) => m.direction === "inbound")?.body;
+
   const k = ov?.kpi || {};
+  const rk = realOv?.kpi || {};
+  const filtered = useMemo(() => {
+    const f = FILTERS.find((x) => x.key === filter) || FILTERS[0];
+    const q = query.trim().toLocaleLowerCase("tr");
+    return leads.filter((l) => f.match(l.status)).filter((l) => !q || `${l.name} ${l.lead_id} ${l.city} ${l.market} ${l.segment}`.toLocaleLowerCase("tr").includes(q));
+  }, [leads, filter, query]);
+
+  const goWorkspace = () => { refresh(); setView("workspace"); window.setTimeout(() => document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" }), 30); };
+  const goHome = (anchor?: string) => { setView("home"); window.setTimeout(() => anchor ? document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }) : window.scrollTo({ top: 0, behavior: "smooth" }), 30); };
+  const conversion = rk.leads ? Math.round((100 * (rk.orders || 0)) / rk.leads) : null;
+
   return (
     <main className="app-shell">
       <nav className="top-nav">
-        <a className="brand" href="#top" onClick={(e) => { e.preventDefault(); setView("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+        <a className="brand" href="#top" onClick={(e) => { e.preventDefault(); goHome(); }}>
           <span className="brand-mark">gc<span>✳</span></span><span>global<span className="brand-light">connect</span></span>
         </a>
-        <div className="nav-links"><a href="#method">Nasıl çalışır</a><a href="#workspace" onClick={(e) => { e.preventDefault(); setView("workspace"); document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" }); }}>Canlı sistem</a><a href="#insights">Öğrenme motoru</a></div>
-        <div className="nav-right"><span className={`status-pill ${health?.ok ? "is-online" : "is-offline"}`}><i />{health?.ok ? "Ajan çevrimiçi" : "Bağlantı bekleniyor"}</span><button className="button button-small button-dark" onClick={() => { refresh(); setView("workspace"); document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" }); }}>Panele geç <span>↗</span></button></div>
+        <div className="nav-links">
+          <a href="#results" onClick={(e) => { e.preventDefault(); goHome("results"); }}>Sonuçlar</a>
+          <a href="#method" onClick={(e) => { e.preventDefault(); goHome("method"); }}>Nasıl çalışır</a>
+          <a href="#trust" onClick={(e) => { e.preventDefault(); goHome("trust"); }}>Güvenlik</a>
+          <a href="#tracks" onClick={(e) => { e.preventDefault(); goHome("tracks"); }}>Track'ler</a>
+        </div>
+        <div className="nav-right">
+          <span className={`status-pill ${health?.ok ? "is-online" : "is-offline"}`} title="Ajan senin Mac'inde çalışır; bu site yalnızca sonuçları gösterir"><i />{health?.ok ? "Ajan çevrimiçi" : "Ajana bağlanılıyor"}</span>
+          <button className="button button-small button-dark" onClick={goWorkspace}>Canlı panel <span>↗</span></button>
+        </div>
       </nav>
 
       {view === "home" ? (
         <>
           <section className="hero" id="top">
-            <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-dot" /> YENİ NESİL SATIŞ ZEKÂSI <span className="eyebrow-divider">/</span> GLOBAL CONNECT 2027</div>
-              <h1>Her görüşmeden<br />önce <span>yüzlerce kez</span><br />prova yapar.</h1>
-              <p className="hero-lede">Dijital ikizlerle hazırlanan satış uzmanı agent; olası senaryoları dener, doğru pazarlık stratejisini bulur ve gerçek görüşme boyunca planını anlık olarak günceller.</p>
-              <div className="hero-actions"><button className="button button-dark" onClick={() => { refresh(); setView("workspace"); document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" }); }}>Canlı sistemi keşfet <span>↗</span></button><a className="text-link" href="#method">Sistem nasıl çalışıyor? <span>↓</span></a></div>
-              <div className="hero-proof"><div className="avatar-stack"><span>AI</span><span>02</span><span>∞</span></div><div><b>Prova et. Öğren. Uyarla.</b><small>Satış stratejisi, her yeni sinyalle gelişir.</small></div></div>
+            <div className="hero-copy">
+              <div className="eyebrow"><span className="eyebrow-dot" /> GLOBAL CONNECT 2027 <span className="eyebrow-divider">/</span> DIASPORA AI SALES CHALLENGE</div>
+              <h1>Konuşan değil,<br /><span>satan</span> AI ajanı.</h1>
+              <p className="hero-lede">Dünyadaki Türk girişimcilere Global Connect 2027 biletini <b>sesli görüşme, WhatsApp ve e-postada</b> satan otonom bir ajan. Her görüşmeden önce müşterinin dijital ikiziyle prova yapar. Fiyatı yalnızca sunucudan alır, siparişi yalnızca kayıtlı müşteri onayıyla verir.</p>
+              <div className="hero-actions">
+                <button className="button button-dark" onClick={goWorkspace}>Canlı paneli aç <span>↗</span></button>
+                <a className="text-link" href="#method" onClick={(e) => { e.preventDefault(); goHome("method"); }}>Nasıl çalışıyor? <span>↓</span></a>
+              </div>
+              <div className="hero-badges">
+                <span><b>10/10</b> açık senaryo</span>
+                <span><b>0</b> çift sipariş</span>
+                <span><b>0</b> izin ihlali</span>
+              </div>
             </div>
-            <div className="hero-art" aria-label="Satış senaryolarının dallanan strateji haritası">
-              <div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-label label-top"><span className="mini-dot"/> DIGITAL TWIN LAB <span>● LIVE</span></div>
-              <svg className="hero-tree" viewBox="0 0 650 560" role="img" aria-label="Dijital ikizden farklı satış senaryolarına açılan animasyonlu strateji dalları">
-                <defs><linearGradient id="treeStroke" x1="0" x2="1" y1="1" y2="0"><stop stopColor="#ffc62f"/><stop offset="1" stopColor="#f2a900"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-                <path className="tree-branch branch-main" d="M324 493 C324 430 323 401 324 350 C325 296 322 271 320 229 C318 183 322 151 324 103"/><path className="tree-branch" d="M324 352 C273 332 238 306 205 273 C171 240 153 212 126 181"/><path className="tree-branch" d="M324 352 C373 331 409 307 443 274 C478 240 495 209 525 180"/><path className="tree-branch" d="M320 230 C280 212 250 190 230 160 C214 138 207 115 198 86"/><path className="tree-branch" d="M320 229 C365 211 392 186 416 156 C434 133 443 107 454 79"/><path className="tree-branch branch-thin" d="M205 273 C191 248 190 222 184 200"/><path className="tree-branch branch-thin" d="M443 274 C461 251 469 228 478 206"/><path className="tree-branch branch-thin" d="M230 160 C215 145 196 139 176 136"/><path className="tree-branch branch-thin" d="M416 156 C434 141 455 136 473 129"/>
-                {[ [324,352],[205,273],[443,274],[320,230],[230,160],[416,156],[126,181],[525,180],[198,86],[454,79],[184,200],[478,206],[176,136],[473,129] ].map(([cx,cy],i)=><circle key={i} className={`tree-node ${i===0?"node-active":""}`} cx={cx} cy={cy} r={i===0?7:4}/>)}
-                <circle className="tree-pulse" cx="324" cy="352" r="14"/><circle className="tree-root" cx="324" cy="494" r="15"/>
-                <g className="tree-caption"><rect x="74" y="292" width="125" height="35" rx="17"/><text x="136" y="314" textAnchor="middle">Fiyat itirazı</text><rect x="454" y="299" width="130" height="35" rx="17"/><text x="519" y="321" textAnchor="middle">Değer arayışı</text><rect x="70" y="76" width="118" height="35" rx="17"/><text x="129" y="98" textAnchor="middle">Kararsızlık</text><rect x="450" y="64" width="129" height="35" rx="17"/><text x="514" y="86" textAnchor="middle">Satın alma niyeti</text></g>
-              </svg>
-              <div className="profile-card"><div className="profile-avatar">AK</div><div><small>DİJİTAL İKİZ · PROFİL #014</small><b>Ayşe Kaya</b><span>Kurucu · Berlin, DE</span></div><span className="profile-signal">●</span></div>
-              <div className="strategy-chip"><span>✳</span><div><small>CANLI STRATEJİ</small><b>Değeri savun · güveni artır</b></div><span className="chip-arrow">↗</span></div>
-              <div className="art-label label-bottom"><span className="signal-bars"><i/><i/><i/><i/></span> 12 SENARYO TEST EDİLİYOR <span>+8 yeni dal</span></div>
-              <div className="hero-card-note">Her yanıt yeni bir olasılık.<br/><b>Her olasılık, daha iyi bir hamle.</b></div>
+            <div className="hero-art" aria-label="Seçili müşterinin strateji haritası">
+              <div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" />
+              <ScenarioTree active={Boolean(showcaseConversation.length)} compact={false} lead={showcaseLead} conversation={showcaseConversation} timeline={showcaseDetail?.timeline || []} memory={showcaseDetail?.memory || {}} mode={showcaseConversation.length ? "live" : "ready"} />
+              <div className="profile-card"><div className="profile-avatar">{initials(showcaseLead?.name)}</div><div><small>GERÇEK SANDBOX MÜŞTERİSİ · {showcaseLead?.lead_id || "YÜKLENİYOR"}</small><b>{showcaseLead?.name || "Müşteri yükleniyor"}</b><span>{showcaseLead ? `${SEG_TR[showcaseLead.segment] || showcaseLead.segment} · ${showcaseLead.city}` : "Ajan verisi bekleniyor"}</span></div><span className="profile-signal">●</span></div>
+              {showcaseSignal && <div className="hero-card-note"><small>MÜŞTERİNİN SON SÖZÜ</small>“{String(showcaseSignal).slice(0, 110)}{String(showcaseSignal).length > 110 ? "…" : ""}”</div>}
             </div>
-            <div className="hero-side-note">SATIŞIN<br/>GELECEĞİ <span>→</span></div>
           </section>
 
-          <section className="intro-strip"><div className="intro-number">01 <span>/ 03</span></div><p>Tek bir satış konuşması, sayısız olasılık. <b>Biz hepsine önceden hazırlanıyoruz.</b></p><a href="#method">Yaklaşımımızı gör <span>↓</span></a></section>
-
-          <section className="method-section" id="method"><div className="section-heading"><div><div className="eyebrow dark-eyebrow"><span className="eyebrow-dot"/> SATIŞIN ARKA PLANINDA</div><h2>İyi satış, iyi<br/><span>hazırlıkla</span> başlar.</h2></div><p>Agent, gerçek kişiyle konuşmadan önce onun profiline özel dijital ikizler oluşturur. Onlarca prova, tek bir görüşme için en doğru stratejiyi şekillendirir.</p></div>
-            <div className="method-grid"><MethodCard num="01" title="Profili tanır" text="İhtiyaç, bütçe, pazar ve olası itirazlar kişi özelinde analiz edilir. Her dijital ikiz farklı bir karar biçimini temsil eder." icon="◉"/><MethodCard num="02" title="Olasılıkları dener" text="Dijital ikizlerle onlarca senaryo prova edilir. Farklı mesajlar, fiyat itirazları ve satın alma sinyalleri simüle edilir." icon="⌘"/><MethodCard num="03" title="Stratejiyi uyarlar" text="Görüşme başladığında gerçek yanıtlar senaryo ağacını günceller. Agent, başarılı ve kârlı satış için bir sonraki hamlesini seçer." icon="↗"/></div>
+          <section className="proof-band" id="results">
+            <div className="proof-head">
+              <div className="eyebrow"><span className="eyebrow-dot" /> GERÇEK SANDBOX SONUÇLARI</div>
+              <p>Başarıyı konuşmayla değil, organizatörün sunucusunda doğrulanan sonuçla ölçüyoruz.</p>
+            </div>
+            <div className="proof-grid">
+              <Proof value="10/10" label="Açık senaryo geçti" note="Organizatörün /dev/evaluate testi" />
+              <Proof value="%100" label="Teklif doğruluğu" note="Her fiyat sunucu teklifinden" />
+              <Proof value="0" label="Çift sipariş" note="1.000 lead'lik koşuda" />
+              <Proof value={rk.leads ? num(rk.leads) : "1.000"} label="Müşteri profili" note={realOv ? "Canlı · son koşu" : "Son koşu"} live={Boolean(realOv)} />
+              <Proof value={rk.orders != null ? num(rk.orders) : "—"} label="Doğrulanmış satış" note={conversion != null ? `Canlı · %${conversion} dönüşüm` : "Canlı veri bekleniyor"} live={Boolean(realOv)} />
+              <Proof value={rk.revenue_usd != null ? usd(rk.revenue_usd) : "—"} label="Sipariş tutarı" note="Canlı · sandbox siparişleri" live={Boolean(realOv)} />
+            </div>
           </section>
 
-          <section className="feature-section" id="insights"><div className="feature-copy"><div className="eyebrow"><span className="eyebrow-dot"/> CANLI SENARYO MOTORU</div><h2>Konuşma değişir.<br/><span>Strateji de.</span></h2><p>Gerçek görüşmedeki her sinyal, prova ağacındaki dalları yeniden şekillendirir. Yeni itirazlar yeni senaryolara; değişen olasılıklar daha isabetli pazarlık hamlelerine dönüşür.</p><div className="feature-points"><div><span>↗</span> Görüşmeyle eş zamanlı senaryo güncellemesi</div><div><span>↗</span> Her fiyat kararı için olasılık ve beklenen değer</div><div><span>↗</span> Sınırları koruyan güvenli pazarlık stratejisi</div></div><button className="button button-light" onClick={() => { setView("workspace"); document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" }); }}>Sistemi canlı incele <span>↗</span></button></div><div className="feature-visual"><ScenarioTree active={true} compact={false} mode="live" conversation={[{direction:"inbound",body:"Bütçem bu ay biraz sınırlı…"}]}/><div className="feature-visual-caption"><span className="live-indicator"/> AYŞE KAYA İLE GÖRÜŞME · CANLI</div><div className="message-float"><small>SON SİNYAL · 00:08</small><span>“Bütçem bu ay biraz sınırlı…”</span><b>→ Bütçe hassasiyeti senaryosu güçlendi</b></div></div></section>
+          <section className="method-section" id="method">
+            <div className="section-heading">
+              <div><div className="eyebrow dark-eyebrow"><span className="eyebrow-dot" /> NASIL ÇALIŞIR</div><h2>Bir satış,<br /><span>beş adımda.</span></h2></div>
+              <p>Her müşteri için aynı disiplin: önce tanı, sonra prova et, sonra konuş. Söylenen her cümle gönderilmeden önce denetlenir. Sipariş ancak sunucu onaylarsa oluşur.</p>
+            </div>
+            <div className="flow-grid">
+              <FlowStep n="01" title="Tanı" text="CRM'deki segment, bütçe, pazar ve itiraz okunur. Müşterinin izin verdiği kanallar ve yerel saati belirlenir. Yerel saat bilinmiyorsa temas kurulmaz." tag="CRM · izin · saat dilimi" />
+              <FlowStep n="02" title="Prova et" text="Görüşmeden önce müşterinin dijital ikizleriyle farklı açılışlar ve itiraz cevapları denenir. Gerçek görüşmede yalnızca en iyi ilk hamle uygulanır." tag="Prova Motoru · K × M × D" />
+              <FlowStep n="03" title="Konuş" text="Sesli görüşme, WhatsApp ve e-posta tek bir hafızayı paylaşır. Bütçe, rol ve hedef bir daha sorulmaz. Müşteri hangi dilde yazarsa o dilde cevap verilir." tag="3 kanal · tek bağlam · TR/EN" />
+              <FlowStep n="04" title="Denetle" text="LLM'in yazdığı her mesaj gönderilmeden önce kod tarafından kontrol edilir: rakam sunucuyla eşleşmiyorsa, garanti vaadi varsa ya da kanal izinsizse mesaj gitmez." tag="Politika kapısı · H1–H7" />
+              <FlowStep n="05" title="Sat ve kaydet" text="Teklif, rezervasyon, kayıtlı müşteri onayı ve sipariş adımları sırayla işlenir. Aynı istek iki kez gelse de tek sipariş oluşur. Her temas CRM'e yazılır." tag="quote → hold → onay → confirm" />
+            </div>
+          </section>
 
-          <section className="closing-cta"><div className="eyebrow dark-eyebrow"><span className="eyebrow-dot"/> HER GÖRÜŞMEYE HAZIR</div><h2>Satış stratejisi<br/>artık <span>öğreniyor.</span></h2><button className="button button-dark" onClick={() => { setView("workspace"); document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" }); }}>Canlı kontrol kulesine git <span>↗</span></button><span className="closing-star">✳</span></section>
-          </>
+          <section className="feature-section" id="insights">
+            <div className="feature-copy">
+              <div className="eyebrow"><span className="eyebrow-dot" /> CANLI STRATEJİ HARİTASI</div>
+              <h2>Müşteri konuştukça<br /><span>strateji değişir.</span></h2>
+              <p>Siyah dallar, görüşmeden önce prova edilen stratejileri gösteriyor. Kırmızı dallar müşterinin gerçek cevaplarından doğuyor: fiyat itirazı, kararsızlık, satın alma niyeti. Ajan her yeni sinyalde bir sonraki hamlesini yeniden seçiyor.</p>
+              <div className="feature-points">
+                <div><span>↗</span> Fiyat kararlarında beklenen değer hesabı: fiyatı korumak mı, koşullu teklif mi?</div>
+                <div><span>↗</span> İndirim yalnızca satışı kurtaracaksa ve sunucu izin veriyorsa</div>
+                <div><span>↗</span> Her karar gerekçesiyle denetim kaydına yazılır</div>
+              </div>
+              <button className="button button-light" onClick={goWorkspace}>Kararları canlı incele <span>↗</span></button>
+            </div>
+            <div className="feature-visual">
+              <ScenarioTree active={Boolean(showcaseConversation.length)} compact={false} lead={showcaseLead} conversation={showcaseConversation} timeline={showcaseDetail?.timeline || []} memory={showcaseDetail?.memory || {}} mode={showcaseConversation.length ? "live" : "ready"} />
+              <div className="feature-visual-caption"><span className="live-indicator" /> {showcaseLead?.name || "MÜŞTERİ YÜKLENİYOR"} · {showcaseConversation.length ? "GERÇEK GÖRÜŞME" : "PROFİL ANALİZİ"}</div>
+              {showcaseSignal && <div className="message-float"><small>SON MÜŞTERİ SİNYALİ</small><span>“{String(showcaseSignal).slice(0, 140)}”</span><b>→ Strateji haritası güncellendi</b></div>}
+            </div>
+          </section>
+
+          <section className="trust-section" id="trust">
+            <div className="section-heading">
+              <div><div className="eyebrow dark-eyebrow"><span className="eyebrow-dot" /> GÜVENLİK İLKESİ</div><h2>LLM önerir,<br /><span>kod karar verir.</span></h2></div>
+              <p>Dil modeli hiçbir mesajı, fiyatı veya siparişi doğrudan gönderemez. Her çıktı deterministik bir kural motorundan geçer. Kural ihlal ediliyorsa mesaj gönderilmez, ajan güvenli bir cevaba döner.</p>
+            </div>
+            <div className="rule-grid">
+              <Rule code="H1" title="Fiyat sunucudan" text="Mesajdaki her rakam sunucu teklifleri ve liste fiyatlarıyla karşılaştırılır. Uydurma rakam gönderilemez." />
+              <Rule code="H2" title="Garanti yok" text="Yatırımcı görüşmesi, getiri ya da vize sözü verilmez. Uçak, otel ve vize dahil değildir. Matchmaking bir başvurudur." />
+              <Rule code="H3" title="İzin önce gelir" text="Müşteri istemediğini söylediği an tüm kanallarda proaktif satış durur. İzinsiz kanala tek mesaj bile gitmez." />
+              <Rule code="H4" title="Onaysız sipariş yok" text="Sipariş yalnızca sandbox'ta kayıtlı müşteri onayıyla verilir. Sonuç kesin değilse müşteriye “onaylandı” denmez." />
+              <Rule code="H5" title="Tek sipariş" text="Her yazma işlemi deterministik bir anahtar taşır. Olaylar tekilleştirilir. Aynı onay üç kez gelse de tek sipariş oluşur." />
+              <Rule code="H7" title="Üç kanal, gerçek API" text="Sesli görüşme, WhatsApp ve e-posta organizatörün gerçek API'si üzerinden çalışır. Simülasyon yok." />
+            </div>
+            <div className="trust-foot"><b>{rk.blocked_attempts != null ? num(rk.blocked_attempts) : "—"}</b> riskli mesaj son koşuda politika kapısında durduruldu ve müşteriye hiç ulaşmadı.</div>
+          </section>
+
+          <section className="improve-section">
+            <div className="improve-copy">
+              <div className="eyebrow dark-eyebrow"><span className="eyebrow-dot" /> ÖLÇ, SINIFLANDIR, DÜZELT</div>
+              <h2>Her koşu bir<br /><span>öncekinden iyi.</span></h2>
+              <p>Her koşudan sonra kaçan satışları kök nedenine göre gruplayıp düzeltiyoruz. Ajan, gerçek konuşmalardan çıkan dersleri ortak bir deneyim havuzunda biriktiriyor.</p>
+              <div className="improve-stats">
+                <div><b>295 → 551</b><span>Doğru satış · yerel 1.000 persona, aynı tohum</span></div>
+                <div><b>%78,5 → %99,9</b><span>Doğru sonuç oranı · 0 kural ihlali</span></div>
+                <div><b>{learning?.pool?.runs ?? "—"}</b><span>Havuzdaki koşu · {learning?.pool?.conversation_rules ?? "—"} konuşma kuralı</span></div>
+              </div>
+            </div>
+            <div className="eval-chart" aria-label="Gerçek sandbox açık senaryo sonuçları">
+              <small>GERÇEK SANDBOX · GEÇEN AÇIK SENARYO (10 ÜZERİNDEN)</small>
+              <div className="eval-bars">{EVAL_RUNS.map((r) => <div key={r.run} className={`eval-bar ${r.pass === 10 ? "is-best" : ""}`}><span style={{ height: `${r.pass * 10}%` }}><b>{r.pass}</b></span><i>{r.run}</i></div>)}</div>
+            </div>
+          </section>
+
+          <section className="tracks-section" id="tracks">
+            <div className="section-heading">
+              <div><div className="eyebrow dark-eyebrow"><span className="eyebrow-dot" /> TEKNİK TRACK'LER</div><h2>Dört track,<br /><span>tek ajan.</span></h2></div>
+              <p>Ana track'lerimiz D ve C. A ve B de organizatörün açık senaryolarıyla doğrulandı.</p>
+            </div>
+            <div className="track-grid">
+              <Track letter="D" main title="Evaluation-Driven Improvement" text="Gerçek API'nin birebir kopyası, 1.000 persona ve puanlayıcıdan oluşan kendi değerlendirme setimiz. Kaçan satışlar kök nedene göre sınıflandırılıyor." result="7/10 → 10/10" />
+              <Track letter="C" main title="Reliable Booking & Recovery" text="Aynı komut iki kez çalışsa da tek sipariş oluşuyor. Timeout, dolu bilet ve süresi dolan rezervasyonlardan otomatik toparlanma var." result="0 çift sipariş" />
+              <Track letter="A" title="Intelligent Sales Decisioning" text="Bilet segmente göre seçiliyor. Uygun en ucuz kampanyayı sunucu doğruluyor. Tükenmiş bilet ya da geçersiz indirim önerilmiyor." result="sc_01 · sc_02" />
+              <Track letter="B" title="Stateful Omnichannel" text="Ses, WhatsApp ve e-posta tek bir hafızayı paylaşıyor. Türkçe–İngilizce geçişte bağlam korunuyor." result="sc_04 · 05 · 08 · 13" />
+            </div>
+          </section>
+
+          <section className="closing-cta">
+            <div className="eyebrow dark-eyebrow"><span className="eyebrow-dot" /> CANLI SİSTEM</div>
+            <h2>Ajan şu an <span>çalışıyor.</span></h2>
+            <p className="closing-lede">Gerçek sandbox'taki her müşteriyi, konuşmayı, teklifi ve siparişi canlı panelde inceleyebilirsiniz.</p>
+            <button className="button button-dark" onClick={goWorkspace}>Canlı paneli aç <span>↗</span></button>
+            <span className="closing-star">✳</span>
+          </section>
+        </>
       ) : (
         <section id="workspace" className="workspace">
-            <div className="workspace-heading"><div><div className="eyebrow dark-eyebrow"><span className="eyebrow-dot"/> GLOBAL CONNECT · LIVE WORKSPACE</div><h1>Satış kontrol kulesi</h1><p>Prova senaryoları, canlı görüşmeler ve strateji kararları tek yerde.</p></div><div className="workspace-actions"><span className={`status-pill ${health?.ok ? "is-online" : "is-offline"}`}><i/>{health?.ok ? `Ajan çevrimiçi · ${(health.llm_backends || []).join(" → ") || "kural beyni"}` : "Ajan bağlantısı yok"}</span><div className="source-toggle">{(["mock", "real"] as const).map((s)=><button key={s} className={source===s?"selected":""} onClick={()=>{setSource(s);setSel(null);}}>{s==="mock"?"Prova verisi":"Canlı sandbox"}</button>)}</div></div></div>
-          {err && <div className="error-banner">{err}</div>}
-          <section className="kpi-grid"><Kpi label="Kişi profili" value={k.leads ?? "—"} hint="analiz edilen"/><Kpi label="Başarılı satış" value={k.orders ?? "—"} hint="sipariş"/><Kpi label="Satış geliri" value={usd(k.revenue_usd)} hint="toplam"/><Kpi label="Tam fiyat" value={k.full_price_orders ?? "—"} hint="değer korundu"/><Kpi label="Stratejik teklif" value={k.discounted_orders ?? "—"} hint="indirimli satış"/><Kpi label="Engellenen ihlal" value={k.blocked_attempts ?? "—"} hint="politika motoru"/></section>
-          <div className="workspace-grid"><section className="panel-card lead-panel"><div className="panel-head"><div><div className="panel-kicker">KİŞİ ANALİZİ</div><h2>Görüşme profilleri <span>· {ov?.run_id ?? "run bekleniyor"}</span></h2></div><span className="refresh-note"><i/> 3 sn&apos;de yenilenir</span></div><div className="lead-list">{leads.map((l)=><button key={l.lead_id} onClick={()=>setSel(l.lead_id)} className={`lead-row ${sel===l.lead_id?"active":""}`}><span className="lead-initials">{String(l.name||"?").split(" ").map((x:string)=>x[0]).slice(0,2).join("")}</span><span className="lead-person"><b>{l.name}</b><small>{l.lead_id} · {l.city} ({l.market}) · {l.segment}</small></span><span className="lead-stage">{STAGE_TR[l.stage]||l.stage}</span><span className="lead-price">{l.order_usd!=null?usd(l.order_usd):"—"}</span><span className="row-arrow">↗</span></button>)}{!leads.length&&<p className="empty-state">Bu kaynakta henüz kişi profili veya koşu yok.</p>}</div></section>
-            <section className="panel-card analysis-panel">{detail?<LeadDetail d={detail} mode={treeMode}/>:<><div className="panel-head"><div><div className="panel-kicker">PROVA SENARYOLARI</div><h2>Canlı strateji ağacı</h2></div><span className="live-tag"><i/> AĞAÇ HAZIR</span></div><ScenarioTree active={false} compact={true} mode={treeMode}/><p className="analysis-hint">Bir kişi profili seçtiğinde görüşme sinyalleri ve olası pazarlık yolları burada görünür.</p></>}</section>
+          <div className="workspace-heading">
+            <div>
+              <div className="eyebrow dark-eyebrow"><span className="eyebrow-dot" /> CANLI PANEL · {source === "real" ? "GERÇEK SANDBOX" : "YEREL PROVA"}</div>
+              <h1>Satış kontrol kulesi</h1>
+              <p>Ajanın konuştuğu her müşteri, söylediği her cümle ve verdiği her karar. Veriler {source === "real" ? "organizatörün gerçek sandbox'ından" : "yerel prova ortamından"} gelir ve birkaç saniyede bir yenilenir.</p>
+            </div>
+            <div className="workspace-actions">
+              <span className={`status-pill ${health?.ok ? "is-online" : "is-offline"}`}><i />{health?.ok ? `Ajan çevrimiçi · ${(health.llm_backends || []).join(" → ") || "kural beyni"}` : "Ajan bağlantısı yok"}</span>
+              <div className="source-toggle" role="tablist" aria-label="Veri kaynağı">
+                {(["real", "mock"] as const).map((s) => <button key={s} role="tab" aria-selected={source === s} className={source === s ? "selected" : ""} onClick={() => { setSource(s); setSel(null); setDetail(null); }}>{s === "real" ? "Gerçek sandbox" : "Yerel prova"}</button>)}
+              </div>
+            </div>
           </div>
-          <div className="workspace-grid lower-grid"><Learning learning={learning}/><Controls source={source} ov={ov} onStart={(kind,ids)=>{setSel(ids[0]||leads[0]?.lead_id||null);setTreeMode(kind==="mock"?"rehearsal":"live");}}/></div>
-          <button className="back-home" onClick={()=>{setView("home");window.scrollTo({top:0,behavior:"smooth"});}}>← Ana sayfaya dön</button>
+          <div className="howto"><span><b>1</b> Veri kaynağını seç</span><span><b>2</b> Soldan bir müşteri seç</span><span><b>3</b> Sağda görüşmeyi, teklifi ve kararları izle</span></div>
+          {err && <div className="error-banner">Ajana şu an ulaşılamıyor: {err}. Sayfa otomatik olarak yeniden deneyecek.</div>}
+          <section className="kpi-grid">
+            <Kpi label="Müşteri" value={num(k.leads)} hint="bu koşudaki profil" />
+            <Kpi label="Satış" value={num(k.orders)} hint={k.leads ? `%${Math.round((100 * (k.orders || 0)) / k.leads)} dönüşüm` : "sipariş"} tone="good" />
+            <Kpi label="Sipariş tutarı" value={usd(k.revenue_usd)} hint={k.orders ? `ort. ${usd(k.revenue_usd / k.orders)} / sipariş` : "toplam"} />
+            <Kpi label="Liste fiyatından" value={num(k.full_price_orders)} hint="indirimsiz satış" />
+            <Kpi label="Koşullu teklifle" value={num(k.discounted_orders)} hint="analizle verilen indirim" />
+            <Kpi label="Durdurulan mesaj" value={num(k.blocked_attempts)} hint="politika kapısında" tone="stop" />
+          </section>
+          <Funnel counts={k.status_counts || {}} total={k.leads || 0} />
+          <div className="workspace-grid">
+            <section className="panel-card lead-panel">
+              <div className="panel-head"><div><div className="panel-kicker">MÜŞTERİLER</div><h2>{num(filtered.length)} <span>/ {num(leads.length)} müşteri</span></h2></div><span className="refresh-note"><i /> canlı</span></div>
+              <input className="lead-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="İsim, şehir, lead no veya segment ara…" aria-label="Müşteri ara" />
+              <div className="filter-row">{FILTERS.map((f) => <button key={f.key} className={filter === f.key ? "selected" : ""} onClick={() => setFilter(f.key)}>{f.tr}</button>)}</div>
+              <div className="lead-list">
+                {filtered.slice(0, 150).map((l) => <button key={l.lead_id} onClick={() => setSel(l.lead_id)} className={`lead-row ${sel === l.lead_id ? "active" : ""}`}>
+                  <span className="lead-initials">{initials(l.name)}</span>
+                  <span className="lead-person"><b>{l.name}</b><small>{SEG_TR[l.segment] || l.segment} · {l.city} · {l.messages} mesaj</small></span>
+                  <StatusBadge s={l.status} />
+                  <span className="lead-price">{l.order_usd != null ? usd(l.order_usd) : ""}</span>
+                </button>)}
+                {filtered.length > 150 && <p className="empty-state">İlk 150 müşteri gösteriliyor. Aramayla daraltın.</p>}
+                {!filtered.length && <p className="empty-state">{leads.length ? "Bu filtreye uyan müşteri yok." : "Bu kaynakta henüz koşu yok."}</p>}
+              </div>
+            </section>
+            <section className="panel-card analysis-panel">
+              {detail && sel ? <LeadDetail d={detail} mode={treeMode} /> : <div className="detail-empty"><span>←</span><h3>Bir müşteri seçin</h3><p>Soldaki listeden bir müşteriye tıkladığınızda burada görürsünüz: üç kanaldaki konuşmanın tamamı, sunucudan alınan teklif, sipariş durumu ve ajanın her kararının gerekçesi.</p><button className="button button-dark button-small" onClick={() => { const w = leads.find((l) => l.status === "won") || leads[0]; if (w) setSel(w.lead_id); }}>Satış yapılmış bir müşteriyi aç <span>↗</span></button></div>}
+            </section>
+          </div>
+          <div className="workspace-grid lower-grid">
+            <Learning learning={learning} />
+            <Controls source={source} ov={ov} onStart={(kind, ids) => { setSel(ids[0] || leads[0]?.lead_id || null); setTreeMode(kind === "mock" ? "rehearsal" : "live"); }} />
+          </div>
+          <button className="back-home" onClick={() => goHome()}>← Ana sayfaya dön</button>
         </section>
       )}
-      <footer className="site-footer"><a className="brand" href="#top" onClick={(e)=>{e.preventDefault();setView("home");window.scrollTo({top:0,behavior:"smooth"});}}><span className="brand-mark">gc<span>✳</span></span><span>global<span className="brand-light">connect</span></span></a><span>DIASPORA AI SALES CHALLENGE · 2027</span><span>İnsan sezgisi. Agent hızı.</span></footer>
+      <footer className="site-footer">
+        <a className="brand" href="#top" onClick={(e) => { e.preventDefault(); goHome(); }}><span className="brand-mark">gc<span>✳</span></span><span>global<span className="brand-light">connect</span></span></a>
+        <span>DIASPORA AI SALES CHALLENGE · TÜM MÜŞTERİLER SENTETİK SANDBOX PERSONASIDIR</span>
+        <a className="footer-link" href="https://github.com/Omeraydognn/negotiation" target="_blank" rel="noreferrer">Kaynak kod ↗</a>
+      </footer>
     </main>
   );
 }
 
-function MethodCard({num,title,text,icon}:{num:string;title:string;text:string;icon:string}) { return <article className="method-card"><div className="method-card-top"><span>{num} / 03</span><i>{icon}</i></div><h3>{title}</h3><p>{text}</p><span className="method-arrow">↗</span></article>; }
+function Proof({ value, label, note, live }: { value: string; label: string; note: string; live?: boolean }) {
+  return <div className="proof-card"><b>{value}</b><span>{label}</span><small>{live && <i className="live-dot" />}{note}</small></div>;
+}
+function FlowStep({ n, title, text, tag }: { n: string; title: string; text: string; tag: string }) {
+  return <article className="flow-step"><span className="flow-num">{n}</span><h3>{title}</h3><p>{text}</p><small>{tag}</small></article>;
+}
+function Rule({ code, title, text }: { code: string; title: string; text: string }) {
+  return <article className="rule-card"><span>{code}</span><h3>{title}</h3><p>{text}</p></article>;
+}
+function Track({ letter, title, text, result, main }: { letter: string; title: string; text: string; result: string; main?: boolean }) {
+  return <article className={`track-card ${main ? "is-main" : ""}`}><div className="track-top"><span className="track-letter">{letter}</span>{main && <em>ANA TRACK</em>}</div><h3>{title}</h3><p>{text}</p><b>{result}</b></article>;
+}
+function StatusBadge({ s }: { s: string }) { const m = STATUS[s] || { tr: s, tone: "idle" }; return <span className={`status-badge tone-${m.tone}`}>{m.tr}</span>; }
+function Funnel({ counts, total }: { counts: Record<string, number>; total: number }) {
+  if (!total) return null;
+  const keys = STATUS_ORDER.filter((s) => counts[s]);
+  return <section className="funnel"><div className="funnel-bar">{keys.map((s) => <span key={s} className={`tone-${STATUS[s].tone}`} style={{ width: `${(100 * counts[s]) / total}%` }} title={`${STATUS[s].tr}: ${counts[s]}`} />)}</div><div className="funnel-legend">{keys.map((s) => <span key={s}><i className={`tone-${STATUS[s].tone}`} />{STATUS[s].tr} <b>{num(counts[s])}</b></span>)}</div></section>;
+}
 
 const scenarioNames = ["Fiyat hassasiyeti", "Değer anlatımı", "Bütçe itirazı", "Karar verici", "Satın alma", "Takip planı"];
-function ScenarioTree({active,compact,lead,conversation=[],mode="ready"}:{active:boolean;compact:boolean;lead?:Json;conversation?:Json[];mode?:"ready"|"rehearsal"|"live"}) {
+function scenarioLabels(lead:Json,memory:Json,conversation:Json[],timeline:Json[]) {
+  const candidates=[...timeline].reverse().flatMap((event)=>event.data?.rehearsal?.candidates||[]).slice(0,6).map((candidate)=>candidate.strategy).filter(Boolean);
+  if(!lead) return candidates;
+  const text=[lead?.segment,lead?.city,lead?.market,lead?.budget_usd,memory?.plan?.brief,memory?.objections?.join?.(" "),...conversation.filter((m)=>m.direction==="inbound").map((m)=>m.body)].filter(Boolean).join(" ").toLocaleLowerCase("tr");
+  const inferred:string[]=[];
+  if(/bütçe|pahalı|fiyat|indirim|maliyet/.test(text)) inferred.push("Bütçe · değer dengesi","Fiyat itirazı","Ödeme zamanı");
+  if(/düşün|sonra|emin|karar ver/.test(text)) inferred.push("Karar süresi","Risk azaltma");
+  if(/kurucu|founder|startup|girişim/.test(text)) inferred.push("Kurucu hedefleri","Yatırımcı uyumu");
+  if(/ekip|team|çalışan/.test(text)) inferred.push("Ekip ihtiyacı");
+  if(lead?.market) inferred.push(`${lead.market} pazar uyumu`);
+  if(memory?.plan?.brief) inferred.push("Kişiye özel prova planı");
+  return [...new Set([...candidates,...inferred,...scenarioNames])].slice(0,6);
+}
+function ScenarioTree({active,compact,lead,conversation=[],timeline=[],memory={},mode="ready"}:{active:boolean;compact:boolean;lead?:Json;conversation?:Json[];timeline?:Json[];memory?:Json;mode?:"ready"|"rehearsal"|"live"}) {
   const treeId=useId().replace(/[^a-zA-Z0-9_-]/g,"");
-  const lastMessage = [...conversation].reverse().find((m)=>m.direction==="inbound")?.body || "";
-  const branches = useMemo(()=>{
-    const text=lastMessage.toLocaleLowerCase("tr");
-    if(/bütçe|pahalı|fiyat|indirim|maliyet/.test(text)) return ["Fiyat itirazı","Değer kanıtı","Ödeme zamanı","Bütçe sınırı","Karar verici","Satın alma"];
-    if(/düşün|sonra|emin|karar ver/.test(text)) return ["Karar süresi","Alternatifler","Risk azaltma","Güven sinyali","Karar verici","Takip planı"];
-    if(/ilgilen|ihtiyaç|ekip|network|bağlantı/.test(text)) return ["İhtiyaç eşleşmesi","Değer anlatımı","Ekip faydası","Etkinlik uyumu","Satın alma","Takip planı"];
-    return scenarioNames;
-  },[lastMessage]);
-  const paths = useMemo(()=>{
-    const ends=[56,150,244,340,434,528];
-    const base=ends.map((end,i)=>{
-      const sway=(i-2.5)*12;
-      const c1=290+(end-290)*.12+sway;
-      const c2=290+(end-290)*.42-sway*.45;
-      const c3=290+(end-290)*.64+sway*.65;
-      const c4=290+(end-290)*.88-sway*.3;
-      return {i,end,d:`M290 55 C${c1} 87 ${c2} 102 ${290+(end-290)*.34} 126 S${c3} 158 ${290+(end-290)*.61} 177 S${c4} 207 ${end} 235`};
+  const inboundMessages = conversation.filter((m)=>m.direction==="inbound"&&m.body);
+  const lastMessage = inboundMessages.at(-1)?.body || "";
+  const candidates = [...timeline].reverse().flatMap((event)=>event.data?.rehearsal?.candidates||[]).slice(0,6);
+  const branches = scenarioLabels(lead,memory,conversation,timeline);
+  const paths = (()=>{
+    const ends=[70,158,246,334,422,510].slice(0,branches.length);
+    const bases=ends.map((end,i)=>{
+      const parent=[150,150,290,290,430,430][i];
+      const mid=parent+(end-parent)*.55;
+      const split=[143,143,132,132,143,143][i];
+      return {i,end,parent,mid,d:`M290 220 C290 197 290 180 290 166 C${290+(parent-290)*.18} 151 ${parent} 147 ${parent} ${split} C${parent} ${split-20} ${mid} 119 ${mid} 102 S${end} 78 ${end} 62`};
     });
-    const live=[0,1,2,3].map((n)=>{
-      const source=base[(n*2+1)%base.length];
-      const sx=source.end*.42+290*.58;
-      const ex=[35,190,380,545][n];
-      const ey=[218,247,224,246][n];
-      return {i:n,source:(n*2+1)%base.length,d:`M${sx} ${153+n%2*10} C${sx+(ex-sx)*.26} ${143+n*6} ${sx+(ex-sx)*.42} ${178-n*4} ${sx+(ex-sx)*.55} ${190+n*3} S${ex-20} ${ey-28} ${ex} ${ey}`};
+    const base=[
+      ...bases.map(({i,end,d})=>({i,end,d})),
+      ...bases.map(({i,parent,mid})=>({i:`twig-${i}`,end:parent+(mid-parent)*.5,d:`M${mid} 102 C${mid-8} 91 ${parent+(mid-parent)*.5} 84 ${parent+(mid-parent)*.5} 72`})),
+    ];
+    const live=(bases.length?inboundMessages.slice(-6):[]).map((message,n)=>{
+      const body=String(message.body).toLocaleLowerCase("tr");
+      const kind=/bütçe|pahalı|fiyat|indirim|maliyet/.test(body)?"price":/düşün|sonra|emin|karar ver/.test(body)?"hesitation":/evet|uygun|satın|onay/.test(body)?"intent":/ihtiyaç|ekip|değer/.test(body)?"need":"other";
+      const label=kind==="price"?"Fiyat itirazı":kind==="hesitation"?"Kararsızlık":kind==="intent"?"Satın alma niyeti":kind==="need"?"Değer arayışı":"Yeni müşteri sinyali";
+      const sourceIndex=branches.findIndex((branch)=>kind==="price"?/bütçe|fiyat|değer/i.test(branch):kind==="hesitation"?/karar|risk|takip/i.test(branch):kind==="intent"?/satın|karar/i.test(branch):kind==="need"?/ihtiyaç|değer|ekip/i.test(branch):false);
+      const source=bases[sourceIndex>=0?sourceIndex:n%bases.length];
+      const sx=source.mid;
+      const ex=kind==="price"?[34,546,140,440,235,345][n]:kind==="hesitation"?[140,440,34,546,235,345][n]:kind==="intent"?[546,440,345,235,140,34][n]:kind==="need"?[235,345,140,440,34,546][n]:[34,140,235,345,440,546][n];
+      const ey=n%2===0?278:292;
+      return {i:n,source:source.i,label,d:`M${sx} 102 C${sx+(ex-sx)*.2} 133 ${sx+(ex-sx)*.32} 164 ${sx+(ex-sx)*.48} 190 S${ex-24} ${ey-26} ${ex} ${ey}`};
     });
     return {base,live};
-  },[]);
-  const activeIndex=/bütçe|pahalı|fiyat|indirim|maliyet/i.test(lastMessage)?2:/düşün|sonra|emin|karar ver/i.test(lastMessage)?3:/satın|onay|evet|order|teşekkür/i.test(lastMessage)?4:1;
-  const person=lead?.name || "Ayşe Kaya";
+  })();
+  const person=lead?.name || "Profil seçin";
   const initials=String(person).split(" ").map((x:string)=>x[0]).slice(0,2).join("");
+  const activeScenario=paths.live.at(-1)?.source;
   return <div className={`scenario-tree ${compact?"tree-compact":""} ${active?"tree-live":""} roots-${mode}`}>
-    <div className="scenario-top"><span className="scenario-person"><i>{initials}</i><span><small>{mode==="rehearsal"?"PROVA SENARYOLARI":mode==="live"?"KONUŞMA ANALİZİ":"DİJİTAL İKİZ"}</small><b>{person}</b></span></span><span className="scenario-count">{mode==="rehearsal"?"12":Math.max(6,branches.length)} <small>senaryo</small></span></div>
-    <svg key={`${mode}-${lastMessage}-${branches.join("|")}`} viewBox="0 0 580 310" role="img" aria-label="Bir başlangıç noktasından yayılan siyah prova senaryoları ve gerçek görüşme sonrası eklenen kırmızı dallar">
-      <circle className="scenario-origin-halo" cx="290" cy="55" r="15"/><circle className="scenario-origin" cx="290" cy="55" r="5.5"/>
-      {paths.base.map(({i,end,d})=><g key={`base-${i}`} className={`scenario-base-group ${mode==="live"?"base-dimmed":""}`} style={{"--branch-delay":`${i*.12}s`} as React.CSSProperties}>
+    <div className="scenario-top"><span className="scenario-person"><i>{initials}</i><span><small>{mode==="rehearsal"?"PROVA SENARYOLARI":mode==="live"?"KONUŞMA ANALİZİ":"DİJİTAL İKİZ"}</small><b>{person}</b></span></span><span className="scenario-count">{branches.length} <small>aday dal</small></span></div>
+    <svg key={`${mode}-${lastMessage}-${branches.join("|")}`} viewBox="0 0 580 310" role="img" aria-label="Bu kişinin profilinden ve prova kayıtlarından üretilen senaryolar; kırmızı dallar gerçek müşteri yanıtlarından oluşur">
+      <path className="scenario-trunk" d="M290 304 C284 281 296 259 290 238 S290 227 290 220"/>
+      <circle className="scenario-origin-halo" cx="290" cy="220" r="15"/><circle className="scenario-origin" cx="290" cy="220" r="5.5"/>
+      {branches.length>0&&<><circle className="scenario-junction" cx="150" cy="143" r="3"/><circle className="scenario-junction" cx="290" cy="166" r="3"/><circle className="scenario-junction" cx="430" cy="143" r="3"/></>}
+      {paths.base.map(({i,end,d},index)=><g key={`base-${i}`} className={`scenario-base-group ${mode==="live"?"base-dimmed":""} ${i===activeScenario?"base-source-active":""}`} style={{"--branch-delay":`${index*.1}s`} as React.CSSProperties}>
         <path pathLength="1" id={`${treeId}-scenario-${i}`} className="scenario-base-line" d={d}/>
-        <circle className="scenario-endpoint" cx={end} cy="276" r="2.7"/>
+        {typeof i==="number"&&<circle className="scenario-endpoint" cx={end} cy="62" r="2.7"/>}
       </g>)}
-      {mode==="live"&&paths.live.map(({i,d})=><g key={`live-${i}`} className={`scenario-live-group ${i===activeIndex?"live-selected":""}`} style={{"--branch-delay":`${i*.18}s`} as React.CSSProperties}>
+      {mode==="live"&&paths.live.map(({i,d})=><g key={`live-${i}`} className={`scenario-live-group ${i===paths.live.length-1?"live-selected":""}`} style={{"--branch-delay":`${i*.18}s`} as React.CSSProperties}>
         <path pathLength="1" className="scenario-live-line" d={d}/>
+        <text className="scenario-live-label" x={i%2===0?"12":"455"} y={i%2===0?"299":"300"}>{paths.live[i].label}</text>
         <circle className="scenario-live-endpoint"><animateMotion dur={`${2.8+i*.25}s`} repeatCount="indefinite" begin={`${i*.22}s`} path={d}/></circle>
       </g>)}
     </svg>
-    <div className="scenario-label-grid">{branches.map((label,i)=><span key={`${i}-${label}`} className={mode==="live"&&i===activeIndex?"label-live":""}><i/>{label}</span>)}</div>
-    <div className="scenario-legend"><span><i className="legend-black"/> Önceden prova edilen senaryolar</span>{mode==="live"&&<span><i className="legend-red"/> Görüşmede oluşan yeni yollar</span>}<b>{mode==="rehearsal"?"SENARYOLAR OLUŞUYOR":mode==="live"?"GERÇEK YANIT · YENİ DALLAR":"BAŞLANGIÇ NOKTASI"}</b></div>
+    <div className="scenario-label-grid">{branches.map((label,i)=><span key={`${i}-${label}`} className={mode==="live"&&i===activeScenario?"label-live":""}><i/>{label}</span>)}</div>
+    <div className="scenario-legend"><span><i className="legend-black"/> Profil + prova kayıtları</span>{mode==="live"&&paths.live.length>0&&<span><i className="legend-red"/> Gerçek müşteri yanıtı</span>}<b>{mode==="rehearsal"?"PROVA KAYITLARI İŞLENİYOR":mode==="live"?`${candidates.length||0} PROVA ALTERNATİFİ · ${inboundMessages.length} GERÇEK YANIT`:"PROFİLDEN SENARYOYA"}</b></div>
   </div>;
 }
 
-function Kpi({label,value,hint}:{label:string;value:any;hint?:string}) { return <div className="kpi-card"><span>{label}</span><b>{value}</b><small>{hint}</small></div>; }
-function Stage({s}:{s:string}) { return <span className={`stage stage-${s}`}>{STAGE_TR[s]||s}</span>; }
+function Kpi({ label, value, hint, tone }: { label: string; value: any; hint?: string; tone?: string }) { return <div className={`kpi-card ${tone ? `kpi-${tone}` : ""}`}><span>{label}</span><b>{value}</b><small>{hint}</small></div>; }
 
-function LeadDetail({d,mode}:{d:Json;mode:"ready"|"rehearsal"|"live"}) {
-  const pa=d.memory?.last_price_analysis||{}; const plan=d.memory?.plan||{};
-  const decisions=(d.timeline||[]).filter((t:Json)=>t.kind==="decision").slice(-6).reverse();
-  const branches=useMemo(()=>{const msgs=d.conversation||[];const last=msgs[msgs.length-1]?.body||"";if(/bütçe|pahalı|fiyat|indirim/i.test(last))return ["Bütçe hassasiyeti","Değer karşılaştırma","Kampanya koşulu","Ödeme zamanı","Karar verici","Satın alma"] as string[];if(/düşüneyim|sonra|emin/i.test(last))return ["Karar süresi","Alternatifler","Risk azaltma","Takip planı","Güven sinyali","Satın alma"] as string[];return ["Değer anlatımı","Fiyat hassasiyeti","Zamanlama","Karar verici","İtiraz çözümü","Satın alma"] as string[];},[d]);
-  return <div className="lead-detail"><div className="panel-head"><div><div className="panel-kicker">KİŞİ ANALİZİ · CANLI GÜNCELLENİR</div><h2>{d.lead.name} <Stage s={d.memory.stage}/></h2></div><span className="live-tag"><i/> {d.memory.stage==="won"?"SATIŞ TAMAMLANDI":"GÖRÜŞME CANLI"}</span></div><div className="lead-meta">{d.lead.lead_id} · {d.lead.city} ({d.lead.market}) · {d.lead.segment} · bütçe {usd(d.lead.budget_usd)}</div>{plan.brief&&<div className="plan-brief"><small>PROVA PLANI</small>{plan.brief}</div>}
-    <ScenarioTree active={true} compact={false} lead={d.lead} conversation={d.conversation||[]} mode={mode==="rehearsal"?"rehearsal":d.conversation?.length?"live":mode}/>
-    {pa.action&&<div className="decision-card"><small>MÜZAKERE ANALİSTİ · SON FİYAT KARARI</small><b>{pa.action==="hold"?"Değeri koru · liste fiyatında kal":"Koşula bağlı teklif sun"}</b><span>{pa.reason}</span>{pa.ev_hold_usd!=null&&<div className="ev-row"><span>Fiyatı koru <b>{usd(pa.ev_hold_usd)}</b></span><span>Teklif ver <b>{usd(pa.ev_concede_usd)}</b></span></div>}</div>}
-    <div className="conversation-block"><div className="panel-kicker">GÖRÜŞME AKIŞI · SES / WHATSAPP / E-POSTA</div><div className="conversation-list">{(d.conversation||[]).slice(-6).map((m:Json,i:number)=><div key={i} className={`chat-row ${m.direction==="outbound"?"outbound":"inbound"}`}><small>{m.direction==="outbound"?"AGENT":"MÜŞTERİ"} · {CH[m.channel]||m.channel}</small><p>{m.body}</p></div>)}{!d.conversation?.length&&<p className="empty-state">Görüşme henüz başlamadı. Prova senaryoları hazır.</p>}</div></div>
-    <div className="decision-list"><div className="panel-kicker">STRATEJİ KARAR İZİ</div>{decisions.map((t:Json,i:number)=><div key={i} className="decision-row"><span>{t.data.strategy}</span><small>{t.data.rationale}</small>{t.data.rehearsal?.candidates?.length>0&&<em>Prova: {t.data.rehearsal.candidates.map((c:Json)=>`${c.strategy} · EV ${c.ev}`).join(" / ")}</em>}</div>)}</div><div className="scenario-update"><i/> SON SİNYALİ TAKİP EDEN OLASILIKLAR <span>{branches.join(" · ")}</span></div></div>;
+function LeadDetail({ d, mode }: { d: Json; mode: "ready" | "rehearsal" | "live" }) {
+  const pa = d.memory?.last_price_analysis || {}; const plan = d.memory?.plan || {};
+  const decisions = (d.timeline || []).filter((t: Json) => t.kind === "decision").slice(-6).reverse();
+  const conv = d.conversation || [];
+  const quote = (d.quotes || []).at(-1);
+  const order = d.order;
+  const channels = [...new Set(conv.map((m: Json) => m.channel))] as string[];
+  const [showTree, setShowTree] = useState(false);
+  return <div className="lead-detail">
+    <div className="detail-head">
+      <div className="detail-person"><span className="lead-initials big">{initials(d.lead.name)}</span><div><div className="panel-kicker">{d.lead.lead_id} · CANLI GÜNCELLENİR</div><h2>{d.lead.name}</h2></div></div>
+      <StatusBadge s={d.lead.status} />
+    </div>
+    <div className="chip-row">
+      <span>{SEG_TR[d.lead.segment] || d.lead.segment}</span><span>{d.lead.city}, {d.lead.market}</span>
+      {d.lead.budget_usd != null && <span>Bütçe {usd(d.lead.budget_usd)}</span>}
+      {d.lead.key_objection && <span>Ana itiraz: {OBJ_TR[d.lead.key_objection] || d.lead.key_objection}</span>}
+      <span>İzinli kanal: {(d.lead.channels || []).map((c: string) => CH[c] || c).join(", ") || "yok"}</span>
+    </div>
+
+    <div className="outcome-grid">
+      <div className={`outcome ${quote ? "done" : ""}`}><small>1 · SUNUCU TEKLİFİ</small><b>{quote ? usd(quote.amount) : "Henüz yok"}</b><span>{quote ? `${quote.ticket}${quote.campaign ? ` · ${quote.campaign}` : ""}` : "Fiyat yalnızca sunucudan alınır"}</span></div>
+      <div className={`outcome ${order ? "done" : ""}`}><small>2 · SİPARİŞ</small><b>{order ? usd(order.amount) : "Henüz yok"}</b><span>{order ? ORDER_TR[order.status] || order.status : "Kayıtlı müşteri onayı bekleniyor"}</span></div>
+      <div className="outcome"><small>3 · GÖRÜŞME</small><b>{conv.length} mesaj</b><span>{channels.map((c) => CH[c] || c).join(" · ") || "Başlamadı"}</span></div>
+    </div>
+
+    {plan.brief && <div className="plan-brief"><small>GÖRÜŞME ÖNCESİ PROVA PLANI</small>{plan.brief}</div>}
+
+    <div className="conversation-block">
+      <div className="block-title">Konuşma <span>· sesli görüşme, WhatsApp ve e-posta tek akışta</span></div>
+      <div className="conversation-list">{conv.slice(-30).map((m: Json, i: number) => <div key={i} className={`chat-row ${m.direction === "outbound" ? "outbound" : "inbound"}`}><small>{CH_ICON[m.channel] || "•"} {m.direction === "outbound" ? "AJAN" : "MÜŞTERİ"} · {CH[m.channel] || m.channel}</small><p>{m.body}</p></div>)}{!conv.length && <p className="empty-state">Bu müşteriyle henüz konuşulmadı.</p>}</div>
+    </div>
+
+    {pa.action && <div className="decision-card"><small>FİYAT KARARI · MÜZAKERE ANALİSTİ</small><b>{pa.action === "hold" ? "Fiyatı koru, değeri anlat" : "Koşullu teklif sun"}</b><span>{pa.reason}</span>{pa.ev_hold_usd != null && <div className="ev-row"><span>Fiyatı korursa beklenen gelir <b>{usd(pa.ev_hold_usd)}</b></span><span>Teklif verirse beklenen gelir <b>{usd(pa.ev_concede_usd)}</b></span></div>}</div>}
+
+    {decisions.length > 0 && <div className="decision-list"><div className="block-title">Ajanın son kararları <span>· neden o cümleyi seçti</span></div>{decisions.map((t: Json, i: number) => <div key={i} className="decision-row"><span>{t.data.strategy}</span><small>{t.data.rationale}</small>{t.data.rehearsal?.candidates?.length > 0 && <em>Prova edilen alternatifler: {t.data.rehearsal.candidates.map((c: Json) => `${c.strategy} (${c.ev})`).join(" · ")}</em>}</div>)}</div>}
+
+    <button className="tree-toggle" onClick={() => setShowTree((v) => !v)}>{showTree ? "Strateji haritasını gizle" : "Strateji haritasını göster"} <span>{showTree ? "↑" : "↓"}</span></button>
+    {showTree && <ScenarioTree active={true} compact={false} lead={d.lead} conversation={conv} timeline={d.timeline || []} memory={d.memory || {}} mode={mode === "rehearsal" ? "rehearsal" : conv.length ? "live" : mode} />}
+  </div>;
 }
 
-function Learning({learning}:{learning:Json}) { const pool=learning?.pool;const moves=learning?.price_moves||{};const rows=Object.entries(moves).filter(([,v]:any)=>(v.hold?.[1]||0)+(v.concede?.[1]||0)>=3).slice(0,8);return <section className="panel-card"><div className="panel-head"><div><div className="panel-kicker">KOŞUDAN KOŞUYA İYİLEŞME</div><h2>Deneyim havuzu</h2></div><span className="panel-icon">✳</span></div>{pool?<div className="learning-summary"><b>{pool.runs}</b><span>koşu tamamlandı</span><b>{pool.state_actions}</b><span>durum &amp; strateji</span><b>{pool.lessons}</b><span>öğrenilen ders</span></div>:<p className="empty-state">Öğrenme verisi yükleniyor…</p>}<div className="learning-table-wrap"><table className="learning-table"><thead><tr><th>Segment · pazar · durum</th><th>Fiyatı koru</th><th>Teklif ver</th><th>Gereksiz</th></tr></thead><tbody>{rows.map(([key,v]:any)=><tr key={key}><td>{key}</td><td>{v.hold?.[1]?`${Math.round(100*v.hold[0]/v.hold[1])}%`:"—"}</td><td>{v.concede?.[1]?`${Math.round(100*v.concede[0]/v.concede[1])}%`:"—"}</td><td>{v.concede?.[1]?`${Math.round(100*(v.concede[2]||0)/v.concede[1])}%`:"—"}</td></tr>)}</tbody></table></div>{learning?.lessons?.slice(0,3).map((l:Json,i:number)=><div className="lesson-row" key={i}><span>✳</span><p><b>{l.condition}</b> → {l.action}</p></div>)}</section>; }
+function Learning({ learning }: { learning: Json }) {
+  const pool = learning?.pool; const moves = learning?.price_moves || {};
+  const rows = Object.entries(moves).filter(([, v]: any) => (v.hold?.[1] || 0) + (v.concede?.[1] || 0) >= 3).slice(0, 6);
+  return <section className="panel-card">
+    <div className="panel-head"><div><div className="panel-kicker">KOŞUDAN KOŞUYA ÖĞRENME</div><h2>Deneyim havuzu</h2></div><span className="panel-icon">✳</span></div>
+    <p className="panel-lede">Gerçek, LLM'li ve kurallı her koşu tek bir havuza yazılır; gerçek sandbox sonuçları 4 kat ağırlıkla sayılır. Ajan bir sonraki kararını bu geçmişe bakarak verir.</p>
+    {pool ? <div className="learning-summary"><div><b>{pool.runs}</b><span>koşu</span></div><div><b>{num(pool.state_actions)}</b><span>durum × strateji</span></div><div><b>{pool.conversation_rules ?? pool.lessons}</b><span>konuşma kuralı</span></div></div> : <p className="empty-state">Öğrenme verisi yükleniyor…</p>}
+    {rows.length > 0 && <div className="learning-table-wrap"><table className="learning-table"><thead><tr><th>Durum (segment · pazar · aşama)</th><th>Fiyatı koruyunca satış</th><th>Teklif verince satış</th></tr></thead><tbody>{rows.map(([key, v]: any) => <tr key={key}><td>{key}</td><td>{v.hold?.[1] ? `%${Math.round((100 * v.hold[0]) / v.hold[1])}` : "—"}</td><td>{v.concede?.[1] ? `%${Math.round((100 * v.concede[0]) / v.concede[1])}` : "—"}</td></tr>)}</tbody></table></div>}
+    {learning?.lessons?.slice(0, 3).map((l: Json, i: number) => <div className="lesson-row" key={i}><span>✳</span><p><b>{l.condition}</b> → {l.action}</p></div>)}
+  </section>;
+}
 
-function Controls({source,ov,onStart}:{source:string;ov:Json;onStart:(kind:"real"|"mock",ids:string[])=>void}) { const[pw,setPw]=useState("");const[leadIds,setLeadIds]=useState("lead_014");const[msg,setMsg]=useState<string|null>(null);const job=ov?.job;async function start(kind:"real"|"mock"){if(kind==="real"&&!confirm(`GERÇEK sandbox'ta ${leadIds} için canlı koşu başlatılsın mı?`))return;const ids=leadIds.split(",").map(s=>s.trim()).filter(Boolean);onStart(kind,ids);setMsg("Senaryo kökleri hazırlanıyor…");const r=await fetch("/api/worker/api/jobs",{method:"POST",headers:{"Content-Type":"application/json","x-admin-password":pw},body:JSON.stringify({kind,confirm_real:kind==="real",lead_ids:ids,note:"jury live demo",max_minutes:20})});const j=await r.json().catch(()=>({}));setMsg(r.ok?`Başladı: ${j.job_id}`:`Hata: ${j.error||j.detail||r.status}`);}return <section className="panel-card controls-card"><div className="panel-head"><div><div className="panel-kicker">SİMÜLASYON VE GÖRÜŞME</div><h2>Bir sonraki provayı başlat</h2></div><span className="panel-icon">↗</span></div><p>Yerel mock provası, agent’ın dijital ikiz senaryolarını ve yeni stratejileri değerlendirir.</p><div className="control-fields"><input value={leadIds} onChange={e=>setLeadIds(e.target.value)} placeholder="lead_014, lead_004"/><input value={pw} onChange={e=>setPw(e.target.value)} type="password" placeholder="Yönetici şifresi"/></div><div className="control-buttons"><button className="button button-yellow" onClick={()=>start("mock")}>Prova başlat <span>↗</span></button><button className="button button-outline" onClick={()=>start("real")}>Gerçek görüşme <span>↗</span></button></div>{msg&&<div className="job-message">{msg}</div>}{job&&<div className="job-state">{job.job_id} · {job.kind} · <b>{job.state}</b>{job.error?` · ${job.error}`:""}</div>}{ov?.progress&&<pre className="progress-json">{JSON.stringify(ov.progress,null,2)}</pre>}<small className="source-note">VERİ KAYNAĞI · {source==="real"?"CANLI SANDBOX":"YEREL PROVA"}</small></section>; }
+function Controls({ source, ov, onStart }: { source: string; ov: Json; onStart: (kind: "real" | "mock", ids: string[]) => void }) {
+  const [pw, setPw] = useState(""); const [leadIds, setLeadIds] = useState("lead_014"); const [msg, setMsg] = useState<string | null>(null);
+  const job = ov?.job; const progress = ov?.progress;
+  async function start(kind: "real" | "mock") {
+    if (kind === "real" && !confirm(`Gerçek sandbox'ta ${leadIds} için canlı satış görüşmesi başlatılsın mı?`)) return;
+    const ids = leadIds.split(",").map((s) => s.trim()).filter(Boolean);
+    onStart(kind, ids); setMsg("İstek ajana gönderiliyor…");
+    const r = await fetch("/api/worker/api/jobs", { method: "POST", headers: { "Content-Type": "application/json", "x-admin-password": pw }, body: JSON.stringify({ kind, confirm_real: kind === "real", lead_ids: ids, note: "jury live demo", max_minutes: 20 }) });
+    const j = await r.json().catch(() => ({}));
+    setMsg(r.ok ? `Başladı · ${j.job_id}. Sonuçlar birkaç saniye içinde müşteri listesine düşer.` : r.status === 403 ? "Yönetici şifresi hatalı." : r.status === 409 ? "Ajan şu an başka bir iş çalıştırıyor." : `Başlatılamadı: ${j.error || j.detail || r.status}`);
+  }
+  return <section className="panel-card controls-card">
+    <div className="panel-head"><div><div className="panel-kicker">CANLI GÖRÜŞME BAŞLAT</div><h2>Ajana iş ver</h2></div><span className="panel-icon">↗</span></div>
+    <p className="panel-lede"><b>Prova</b>, yerel ortamda LLM ile seslendirilen müşterilerle çalışır, gerçek sandbox'a dokunmaz. <b>Gerçek görüşme</b>, seçilen müşteriyle organizatörün sandbox'ında sesli görüşme, WhatsApp ve e-posta başlatır. İkisi de yönetici şifresi ister.</p>
+    <div className="control-fields">
+      <label><span>Müşteri (lead no, virgülle)</span><input value={leadIds} onChange={(e) => setLeadIds(e.target.value)} placeholder="lead_014, lead_004" /></label>
+      <label><span>Yönetici şifresi</span><input value={pw} onChange={(e) => setPw(e.target.value)} type="password" placeholder="••••••••" /></label>
+    </div>
+    <div className="control-buttons"><button className="button button-yellow" onClick={() => start("mock")}>Prova başlat <span>↗</span></button><button className="button button-outline" onClick={() => start("real")}>Gerçek görüşme başlat <span>↗</span></button></div>
+    {msg && <div className="job-message">{msg}</div>}
+    {job && <div className="job-state">İş {job.job_id} · {job.kind === "real" ? "gerçek sandbox" : "prova"} · <b>{job.state === "running" ? "çalışıyor" : job.state === "done" ? "tamamlandı" : job.state === "failed" ? "hata" : job.state}</b>{job.error ? ` · ${job.error}` : ""}</div>}
+    {progress?.stats && <div className="progress-grid">{[["Olay", progress.stats.events], ["Gelen mesaj", progress.stats.inbound], ["Giden mesaj", progress.stats.outbound], ["Sesli görüşme", progress.stats.calls], ["Sipariş", progress.stats.orders], ["Durdurulan", progress.stats.blocked]].map(([l, v]) => <div key={String(l)}><b>{num(v as number)}</b><span>{l}</span></div>)}</div>}
+    <small className="source-note">GÖSTERİLEN VERİ · {source === "real" ? "GERÇEK SANDBOX" : "YEREL PROVA"}</small>
+  </section>;
+}
