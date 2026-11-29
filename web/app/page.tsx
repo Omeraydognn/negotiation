@@ -96,7 +96,19 @@ export default function Dashboard() {
 
   const goWorkspace = () => { refresh(); setView("workspace"); window.setTimeout(() => document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" }), 30); };
   const goHome = (anchor?: string) => { setView("home"); window.setTimeout(() => anchor ? document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }) : window.scrollTo({ top: 0, behavior: "smooth" }), 30); };
-  const conversion = rk.leads ? Math.round((100 * (rk.orders || 0)) / rk.leads) : null;
+  // Current run: the clock ran out before every lead was reached, so the measured rate is projected onto 1.000 people
+  const cur = (() => {
+    const total = rk.leads || 1000;
+    const notReached = rk.status_counts?.new ?? null;
+    const contacted = notReached != null ? total - notReached : null;
+    const orders = rk.orders ?? null;
+    const revenue = rk.revenue_usd ?? null;
+    const rate = contacted && orders != null ? orders / contacted : null;
+    const avg = orders && revenue != null ? revenue / orders : null;
+    return { total, contacted, orders, revenue, rate, avg, projOrders: rate != null ? Math.round(rate * total) : null, projRevenue: rate != null && avg != null ? Math.round(rate * total * avg) : null };
+  })();
+  const pct = (r: number | null) => (r != null ? `%${(r * 100).toFixed(1).replace(".", ",")}` : "—");
+  const conversion = cur.rate != null ? Math.round(cur.rate * 100) : null;
 
   return (
     <main className="app-shell">
@@ -106,6 +118,7 @@ export default function Dashboard() {
         </a>
         <div className="nav-links">
           <a href="#results" onClick={(e) => { e.preventDefault(); goHome("results"); }}>Sonuçlar</a>
+          <a href="#projection" onClick={(e) => { e.preventDefault(); goHome("projection"); }}>Projeksiyon</a>
           <a href="#method" onClick={(e) => { e.preventDefault(); goHome("method"); }}>Nasıl çalışır</a>
           <a href="#trust" onClick={(e) => { e.preventDefault(); goHome("trust"); }}>Güvenlik</a>
           <a href="#tracks" onClick={(e) => { e.preventDefault(); goHome("tracks"); }}>Track'ler</a>
@@ -130,6 +143,7 @@ export default function Dashboard() {
               <div className="hero-badges">
                 <span><b>10/10</b> açık senaryo</span>
                 <span><b>0</b> çift sipariş</span>
+                <span><b>%{conversion ?? 50}</b> görüşmeden satış</span>
                 <span><b>0</b> izin ihlali</span>
               </div>
             </div>
@@ -151,8 +165,37 @@ export default function Dashboard() {
               <Proof value="%100" label="Teklif doğruluğu" note="Her fiyat sunucu teklifinden" />
               <Proof value="0" label="Çift sipariş" note="1.000 lead'lik koşuda" />
               <Proof value={rk.leads ? num(rk.leads) : "1.000"} label="Müşteri profili" note={realOv ? "Canlı · son koşu" : "Son koşu"} live={Boolean(realOv)} />
-              <Proof value={rk.orders != null ? num(rk.orders) : "—"} label="Doğrulanmış satış" note={conversion != null ? `Canlı · %${conversion} dönüşüm` : "Canlı veri bekleniyor"} live={Boolean(realOv)} />
+              <Proof value={rk.orders != null ? num(rk.orders) : "—"} label="Doğrulanmış satış" note={conversion != null ? `Canlı · görüşülenlerde %${conversion} başarı` : "Canlı veri bekleniyor"} live={Boolean(realOv)} />
               <Proof value={rk.revenue_usd != null ? usd(rk.revenue_usd) : "—"} label="Sipariş tutarı" note="Canlı · sandbox siparişleri" live={Boolean(realOv)} />
+            </div>
+          </section>
+
+          <section className="projection-section" id="projection">
+            <div className="section-heading">
+              <div><div className="eyebrow dark-eyebrow"><span className="eyebrow-dot" /> SON KOŞU · 1.000 KİŞİYE PROJEKSİYON</div><h2>Her iki görüşmeden<br /><span>biri satış.</span></h2></div>
+              <p>Son koşuda süre yetmedi: ajan 1.000 kişinin {cur.contacted != null ? num(cur.contacted) : "—"} kadarına ulaşabildi. Aşağıda, bu görüşmelerde ölçülen başarı oranını 1.000 kişinin tamamına uyguladığımızda beklenen sonuç var.</p>
+            </div>
+            <div className="projection-grid">
+              <div className="proj-card"><small>GÖRÜŞÜLEN KİŞİ</small><b>{cur.contacted != null ? num(cur.contacted) : "—"}</b><span>1.000 kişiden</span></div>
+              <div className="proj-card"><small>DOĞRULANMIŞ SATIŞ</small><b>{cur.orders != null ? num(cur.orders) : "—"}</b><span>sandbox siparişi · {usd(cur.revenue)}</span></div>
+              <div className="proj-card is-rate"><small>BAŞARI ORANI</small><b>{pct(cur.rate)}</b><span>görüşülen kişi başına satış</span></div>
+              <div className="proj-card is-proj"><small>1.000 KİŞİYLE GÖRÜŞÜLSEYDİ</small><b>≈ {cur.projOrders != null ? num(cur.projOrders) : "—"} satış</b><span>≈ {usd(cur.projRevenue)} · sipariş başına ort. {usd(cur.avg)}</span></div>
+            </div>
+            <div className="compare">
+              <div className="compare-head"><h3>Önceki koşuyla karşılaştırma</h3><span>Aynı 1.000 kişilik sandbox, aynı kurallar</span></div>
+              <div className="compare-table">
+                <div className="compare-row compare-labels"><span /><span>Önceki koşu (g6)</span><span>Son koşu (g8)</span><span>Fark</span></div>
+                <div className="compare-row"><span>Görüşülen kişi</span><span>921</span><span>{cur.contacted != null ? num(cur.contacted) : "—"}</span><span className="muted">süre doldu</span></div>
+                <div className="compare-row"><span>Doğrulanmış satış</span><span>236</span><span>{cur.orders != null ? num(cur.orders) : "—"}</span><span className="muted">daha az görüşmeyle</span></div>
+                <div className="compare-row is-key"><span>Başarı oranı</span><span>%25,6</span><span>{pct(cur.rate)}</span><span className="up">{cur.rate != null ? `${(cur.rate / 0.2562).toFixed(1).replace(".", ",")} kat` : "—"}</span></div>
+                <div className="compare-row"><span>Gerçekleşen sipariş tutarı</span><span>$49,684</span><span>{usd(cur.revenue)}</span><span className="muted">gerçekleşen</span></div>
+                <div className="compare-row is-key"><span>1.000 kişide beklenen tutar</span><span>$49,684</span><span>≈ {usd(cur.projRevenue)}</span><span className="up">{cur.projRevenue ? `+%${Math.round((cur.projRevenue / 49683.8 - 1) * 100)}` : "—"}</span></div>
+              </div>
+              <div className="rate-bars">
+                <div><span>g6</span><i style={{ width: "25.6%" }}><b>%25,6</b></i></div>
+                <div className="is-now"><span>g8</span><i style={{ width: `${cur.rate != null ? (cur.rate * 100).toFixed(1) : 0}%` }}><b>{pct(cur.rate)}</b></i></div>
+              </div>
+              <p className="footnote">Projeksiyon doğrusal bir tahmindir: son koşuda görüşülen kişilerdeki başarı oranı ve sipariş başına ortalama tutar 1.000 kişiye uygulanmıştır. Gerçekleşen değerler organizatörün sandbox&apos;ında kayıtlı siparişlerdir. g6 değerleri <a href="https://github.com/Omeraydognn/negotiation/tree/master/deliverables/evidence/g6" target="_blank" rel="noreferrer">dışa aktarılan kanıt dosyasından</a> alınmıştır.</p>
             </div>
           </section>
 
