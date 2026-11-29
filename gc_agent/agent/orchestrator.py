@@ -266,6 +266,7 @@ class Orchestrator:
             try:
                 self.ctx.now = self.api.run_clock() or datetime.now(timezone.utc)
                 if time.time() >= next_proactive:
+                    self._refresh_inventory()
                     self._proactive_pass()
                     next_proactive = time.time() + proactive_every_s
                 cursor, poll_ms = self._drain_events(cursor)
@@ -704,6 +705,20 @@ class Orchestrator:
         mem.stage = "dnc" if not lead.consent.allowed_channels() else "declined"
         mem.next_contact_at = None
 
+    def _refresh_inventory(self) -> None:
+        """Live seat availability from the run state, so sold-out tiers are never offered (real runs)."""
+        try:
+            st = self.api.run_state(self.server_run_id)
+        except ApiError:
+            return
+        for a in (st.get("availability") or []) if isinstance(st, dict) else []:
+            tid = a.get("tier_id")
+            if tid in self.catalog.tickets:
+                avail = a.get("available")
+                self.catalog.tickets[tid]["available"] = avail
+                self.catalog.tickets[tid]["sold_out"] = (a.get("state") == "sold_out") or (
+                    isinstance(avail, (int, float)) and avail <= 0)
+
     def _post_voice_gap(self) -> timedelta:
         """Post-call WhatsApp follow-up (sc_13). 2 h of campaign time; on a real-time sandbox clock a few
         real minutes so the hand-off actually happens inside the run."""
@@ -759,6 +774,26 @@ class Orchestrator:
         lang = detect_turn_language(lead, mem, obs)
         text: str | None = None
         crm_note: str | None = None
+
+        # Inventory first: never offer / re-offer / ask to confirm a tier that is sold out (real run g6:
+        # 23 customers said "evet, almak istiyorum" to a sold-out Community Pass). Honest waitlist + CRM task.
+        if d.kind in ("offer", "offer_existing", "confirm_ask"):
+            act = self._active_quote(mem)
+            tier = d.ticket or (act.ticket_code if act else None) or mem.recommended_ticket
+            if tier and self.catalog.tickets.get(tier, {}).get("sold_out"):
+                name = self.catalog.tickets[tier]["name"]
+                first = lead.name.split()[0] if lead.name else ""
+                hello = {"tr": f"Merhaba {first}, " if proactive else "", "en": f"Hi {first}, " if proactive else ""}[lang]
+                d = Decision("say", "sold_out_waitlist", f"{tier} sold out: honest waitlist, no other-segment push (sc_06)",
+                             text={"tr": f"{hello}profilinize uygun {name} için kontenjan şu an dolu. Yer açılırsa size "
+                                         "hemen haber vermemi ister misiniz?",
+                                   "en": f"{hello}the {name} that fits your profile is currently sold out. Would you like "
+                                         "me to let you know as soon as a seat opens up?"}[lang],
+                             end_conversation=True, next_stage="declined")
+                mem.active_quote_id = None
+                mem.strategies[-1] = d.strategy
+                self.gw.log_activity(lead, "follow_up_task",
+                                     f"Waitlist: {name} sold out; notify the customer if seats open up")
 
         if d.meta.get("human_handoff"):
             self.gw.request_human_handoff(lead, f"Customer requested human follow-up on {channel.value}")

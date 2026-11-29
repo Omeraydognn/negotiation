@@ -451,3 +451,28 @@ def test_timezone_resolved_from_city_country_and_unknown_local_time_is_never_con
     from gc_agent.gateway import RunContext
     ctx = RunContext(run_id="r", store=None, api=None, now=datetime(2026, 11, 29, 8, 30, tzinfo=tz.utc))
     assert ctx.local_hour(lead) == 0  # 00:30 in Seattle -> outside 10-19, never contacted
+
+
+def test_sold_out_tier_is_never_offered_waitlist_and_follow_up_task_instead(tmp_path):
+    app = create_app(persona_count=24, seed=1)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_so", http=http, sleep=lambda _: None, is_mock=True)
+    store = Store(tmp_path / "so.db")
+    orch = Orchestrator(api, store, preflight=False)
+    rid = orch.setup(lead_ids={"lead_003"})
+    lead = orch.leads["lead_003"]  # operator -> Community Pass
+    orch.catalog.tickets["pass_community"]["sold_out"] = True
+    from datetime import timedelta as _td
+    while not (10 <= (orch.ctx.local_hour(lead) or 0) < 19):  # Boston daytime for a proactive message
+        orch.ctx.now = orch.ctx.now + _td(hours=1)
+    from gc_agent.agent.brain import Decision
+    from gc_agent.agent.memory import LeadMemory
+    mem = LeadMemory.of(lead)
+    d = Decision("offer", "recommend_fit_ticket", "x", ticket="pass_community",
+                 compose=lambda q: f"Size Community Pass öneririm: {q.amount:.2f} USD")
+    orch._execute(lead, mem, d, Channel.WHATSAPP, None, proactive=True)
+    out = [m.body for m in store.conversation(rid, "lead_003") if m.direction == "outbound"]
+    assert out and "kontenjan şu an dolu" in out[-1] and "USD" not in out[-1]
+    assert not store.quotes_for(rid, "lead_003")  # no quote for a sold-out tier
+    acts = [e for e in api.timeline("lead_003") if e["kind"] == "activity"]
+    assert any("Waitlist" in str(a) for a in acts)
