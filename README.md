@@ -34,3 +34,29 @@ cp .env.example .env   # anahtarları buraya yaz, repoya girmez
 - Gerçek kişi ve gerçek veri yok; sadece sandbox personaları.
 - API anahtarları sadece `.env` içinde.
 - Her değişiklikten sonra `pytest` yeşil olmalı. Gerçek sandbox koşusu sadece koşu kapısından geçen versiyonla başlatılır (docs/04).
+
+## Canlı yayın: Mac (ajan + Codex) + Cloudflare Tunnel + Vercel paneli
+
+```
+Vercel (web/, Next.js)  --HTTPS + Bearer token-->  trycloudflare tüneli  -->  Mac: gc_agent.server (FastAPI :8787)
+   tarayıcı yalnızca /api/worker/* proxy'sini görür                          ajan + Codex CLI + Ollama + SQLite + deneyim havuzu
+```
+
+1. **Mac'te canlı yığını başlat** (ajan API'si, tünel ve uyku engelleyici):
+   ```bash
+   scripts/live.sh
+   ```
+   Betik tünel adresini yazar (`data/live/tunnel_url`). Token `data/worker_token` dosyasındadır; git'e girmez.
+2. **Vercel projesi:** root directory `web`. Environment Variables:
+   - `WORKER_URL` = tünel adresi (ör. `https://xxxx.trycloudflare.com`)
+   - `WORKER_TOKEN` = `data/worker_token` içeriği
+   - `DASHBOARD_ADMIN_PASSWORD` = canlı koşu başlatma şifresi
+3. **Deploy:** `cd web && npx vercel --prod`, ya da GitHub reposunu Vercel'e bağla.
+4. Hızlı tünel adresi `scripts/live.sh` her yeniden başladığında değişir. Değişince Vercel'deki `WORKER_URL`'i güncelleyip yeniden deploy et.
+   Kalıcı adres için Cloudflare hesabıyla named tunnel kurulabilir.
+
+Güvenlik:
+- Token yalnızca Vercel sunucu tarafında durur.
+- Proxy yalnızca izinli GET yollarını geçirir.
+- Gerçek koşu başlatmak yönetici şifresi + `confirm_real` ister.
+- Worker'da `/docs` kapalıdır.
