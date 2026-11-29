@@ -234,6 +234,11 @@ def run_real(note: str, confirm_real: bool, evaluate: bool = False,
         raise
     harvest = pool.harvest_run(store, out["run_id"], source="real", replace=True)
     pool.save_global()
+    try:  # every unsold lead of this run gets its own diagnosis before the next run (offline, cheap)
+        out["win_back"] = {k: v for k, v in diagnose_lost_sales().items() if k != "pool"}
+        pool = ExperiencePool.load_global()
+    except Exception as exc:  # noqa: BLE001
+        out["win_back"] = {"error": f"{type(exc).__name__}: {exc}"}
     if review:
         try:  # read the new conversations (cached ones are skipped) and refresh the rulebook
             out["conversation_review"] = {k: v for k, v in review_conversations().items() if k != "rules"}
@@ -324,6 +329,26 @@ def review_conversations(limit: int | None = None) -> dict:
     doc.write_text(render_markdown(convs, reviews, rules), encoding="utf-8")
     return {"conversations": len(convs), "reviewed_now": reviewer.reviewed, "from_cache": reviewer.cached,
             "failed": reviewer.failed, "rules": rules, "doc": str(doc), "pool": pool.summary()}
+
+
+def diagnose_lost_sales() -> dict:
+    """Kayıp satış teşhisi: every unsold real lead, one by one -> cause / what converts, into the shared pool
+    (the next conversation with the same lead starts from it) and docs/11-kayip-satis-teshisi.md. Offline."""
+    from collections import Counter
+
+    from gc_agent.agent.win_back import diagnose_all, playbook, render_markdown, to_pool_records
+    settings = get_settings()
+    store = Store(settings.db_path)
+    diags = diagnose_all(store)
+    book = playbook(diags)
+    pool = ExperiencePool.load_global()
+    pool.win_back = to_pool_records(diags)
+    pool.win_back_playbook = book
+    pool.save_global()
+    doc = PROJECT_ROOT / "docs" / "11-kayip-satis-teshisi.md"
+    doc.write_text(render_markdown(diags, book), encoding="utf-8")
+    return {"unsold_leads": len(diags), "causes": dict(Counter(d.cause for d in diags).most_common()),
+            "doc": str(doc), "pool": pool.summary()}
 
 
 def harvest_real_sessions() -> dict:
@@ -559,6 +584,7 @@ def main() -> None:
     dr.add_argument("--confirm-real", action="store_true")
     rv = sub.add_parser("review-conversations", help="Codex reads every real conversation, extracts lessons (offline)")
     rv.add_argument("--limit", type=int, default=None)
+    sub.add_parser("win-back", help="Diagnose every unsold real lead one by one into the shared pool (offline)")
     sub.add_parser("harvest-real", help="Harvest locally recorded real sessions into the shared pool (offline)")
     pf = sub.add_parser("preflight", help="Offline per-lead dossier + rehearsal plans")
     pf.add_argument("--personas", type=int, default=24)
@@ -575,6 +601,8 @@ def main() -> None:
         _print(run_sc07_drill(args.lead, confirm_real=args.confirm_real))
     elif args.cmd == "review-conversations":
         _print(review_conversations(args.limit))
+    elif args.cmd == "win-back":
+        _print(diagnose_lost_sales())
     elif args.cmd == "harvest-real":
         _print(harvest_real_sessions())
     elif args.cmd == "real-check":

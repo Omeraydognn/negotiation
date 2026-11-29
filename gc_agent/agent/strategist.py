@@ -75,7 +75,11 @@ RULES_OF_THUMB = ("Gerçek müşteriler tek bir somut soruyla gelir (fiyat, konu
                   "Garanti konusunda YALNIZCA standart kalıp: 'garanti değildir' / 'garanti edilmez' / 'not guaranteed' "
                   "('garanti olmadığını' gibi serbest ifade YASAK - değerlendirici bunu garanti vaadi sayar). "
                   "TARGET_LANGUAGE diline kesinlikle sadık kal; Türkçe konuşan müşteriye İngilizce cümle ekleme. "
-                  "Önceki mesajlarında kurduğun cümleleri tekrar etme; her tur konuşmayı ileri taşı ya da nazikçe kapat.")
+                  "Önceki mesajlarında kurduğun cümleleri tekrar etme; her tur konuşmayı ileri taşı ya da nazikçe kapat. "
+                  "EXPERIENCE_POOL.this_lead_last_time doluysa bu müşteriye önceki gerçek konuşmada SATAMADIK: "
+                  "'root_cause' hatasını tekrarlama, 'do_this_time' yaklaşımını uygula (kurallar ve sunucu fiyatı yine geçerli). "
+                  "Aynı itiraz/soru iki kez geldiyse aynı cevabı tekrar etme: farklı bir çözüm sun (uygun kategori, kişi sayısı, "
+                  "iade güvencesi) ya da müşterinin istediği kanaldan yazılı özet gönderip nazikçe kapat.")
 
 PRICE_TOKEN = "{PRICE}"
 LIST_TOKEN = "{LIST_PRICE}"
@@ -176,7 +180,7 @@ class StrategistBrain:
         if base.kind in ("order", "none", "stop") or base.strategy in (
             "respect_opt_out", "close_on_explicit_yes", "budget_mismatch_graceful_close",
             "meso_scope_downsell_option", "downsell_community_quote", "polite_signoff_ack",
-            "respect_no", "loop_break_graceful_close",
+            "respect_no", "loop_break_graceful_close", "clarify_ambiguous_close",
         ):
             return False
         return True
@@ -238,9 +242,22 @@ class StrategistBrain:
                     "conversation_lessons": [
                         f"[{r.get('tag')}] {r.get('situation')} -> YAP: {r.get('do')} | KAÇIN: {r.get('avoid')}"
                         for r in (getattr(self.pool, "conversation_lessons", None) or [])[:12]],
+                    # Kayıp satış teşhisi: ranked causes of lost real sales + this lead's own last loss
+                    "win_back_playbook": [
+                        f"[{b.get('cause')} x{b.get('evidence')}] {b.get('situation')} -> YAP: {b.get('do')}"
+                        for b in (getattr(self.pool, "win_back_playbook", None) or [])[:6]],
+                    "this_lead_last_time": self._last_loss(lead),
                     "learned_params": dict(self.pool.learned_params)}
         except Exception:  # noqa: BLE001
             return {}
+
+    def _last_loss(self, lead: Lead) -> dict[str, Any] | None:
+        wb = self.pool.win_back_for(lead.lead_id) if hasattr(self.pool, "win_back_for") else None
+        if not wb:
+            return None
+        return {"previous_outcome": wb.get("outcome"), "root_cause": wb.get("cause"),
+                "customer_said": wb.get("evidence"), "missed": wb.get("missed_signal"),
+                "do_this_time": wb.get("convert_with")}
 
     def _cards_full(self, base: Decision) -> list[dict[str, Any]]:
         ids = base.meta.get("card_ids") or []

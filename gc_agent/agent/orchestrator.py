@@ -43,7 +43,10 @@ CHANNEL_REQUEST = re.compile(
     r"(e-?posta|e-?mail|mail|whatsapp|wp)\w*\s*(ile|üzerinden|['’]?(dan|den|tan|ten)|olarak)?[^.?!]{0,48}"
     r"(gönder\w*|yaz\w*|ilet\w*|paylaş\w*|at\w*|yolla\w*|alabilir|send\w*|write\w*|share\w*)|"
     r"(gönder\w*|yaz\w*|ilet\w*|paylaş\w*|send\w*|write\w*|share\w*)[^.?!]{0,36}(e-?posta|e-?mail|mail|whatsapp|wp\b)|"
-    r"\b(yazılı\s+olarak\s+(gönder\w*|ilet\w*|alabilir)|in\s+writing\s+(by\s+e-?mail|on\s+whatsapp))",
+    r"\b(yazılı\s+olarak\s+(gönder\w*|ilet\w*|alabilir)|in\s+writing\s+(by\s+e-?mail|on\s+whatsapp))|"
+    # g6: "I would appreciate the details on WhatsApp", "Could you email me the details?" were missed (no verb)
+    r"\b(details?|summary|info\w*|ayrıntı\w*|detay\w*|özet\w*)\b[^.?!]{0,30}\b(on|via|by|over|through|ile|üzerinden)\s+"
+    r"(whatsapp|e-?mail|e-?posta)|\be-?mail\s+(me|it|them|that|this|the\s+details)\b",
     re.IGNORECASE,
 )
 VOICE_PLATFORM_ERRORS = {"PERSONA_NOT_FOUND", "SIMULATION_NOT_FOUND", "SCENARIO_NOT_FOUND"}
@@ -987,12 +990,16 @@ class Orchestrator:
                     "together. Shall I answer your top question now, or send a summary on WhatsApp?")
 
         # 2) Price / discount / budget asked right on pickup -> fetch official server quote & answer directly!
+        # ("Herhangi bir indirim ya da kampanya için uygun muyum?" was answered with a goal question in g6: lead_211)
+        price_ask = (obs.asks_price or obs.asks_discount or obs.asks_campaign or obs.stated_budget_usd is not None
+                     or any(t.name in ("price", "discount") for t in topics))
         q = self._active_quote(mem)
-        if (obs.asks_price or obs.asks_discount or obs.asks_campaign or obs.stated_budget_usd is not None) and q is None:
+        if price_ask and q is None:
             tier = select_tier(lead, mem, self.catalog)
             mem.recommended_ticket = tier
             rule_b = getattr(self.brain, "base", getattr(self.brain, "rule", self.brain))
-            pmode = "best_campaign" if obs.asks_campaign else (
+            pmode = "best_campaign" if (obs.asks_campaign or obs.asks_discount
+                                        or any(t.name == "discount" for t in topics)) else (
                 rule_b._pmode(lead, mem, tier) if hasattr(rule_b, "_pmode") else "list_first"
             )
             q = self.gw.get_smart_quote(lead, tier, mem.quantity, pricing_mode=pmode)
@@ -1009,7 +1016,7 @@ class Orchestrator:
             ch_ack = (f" İstediğiniz ayrıntıları hemen {w_tr} üzerinden yazılı olarak da iletiyorum."
                       if lang == "tr" else f" I'll also send the full details in writing via {w_en} right away.")
 
-        if q is not None and (obs.asks_price or obs.asks_discount or obs.asks_campaign or obs.stated_budget_usd is not None):
+        if q is not None and price_ask:
             t = self.catalog.tickets[q.ticket_code]
             appr = (" Uygunluk onayına tabidir." if lang == "tr" else " Subject to eligibility review.") \
                 if t.get("requires_approval") else ""

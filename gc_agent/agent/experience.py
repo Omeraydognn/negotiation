@@ -89,6 +89,10 @@ class ExperiencePool:
         # Rulebook distilled from READING every real conversation (conversation_review.py)
         self.conversation_lessons: list[dict[str, Any]] = []
         self.conversations_reviewed: int = 0  # per real session (re-harvest after resume)
+        # Kayıp satış teşhisi (win_back.py): per unsold real lead -> cause / missed signal / what converts,
+        # plus the cause-ranked playbook. The next conversation with the same lead starts from this.
+        self.win_back: dict[str, dict[str, Any]] = {}
+        self.win_back_playbook: list[dict[str, Any]] = []
 
     def harvest_run(self, store: Store, run_id: str, per_lead: dict[str, dict] | None = None, *,
                     source: str = "mock-rule", weight: float | None = None,
@@ -286,6 +290,7 @@ class ExperiencePool:
         return {"runs": len(self.runs_harvested), "by_source": dict(by_src),
                 "conversation_rules": len(self.conversation_lessons),
                 "conversations_reviewed": self.conversations_reviewed,
+                "win_back_leads": len(self.win_back),
                 "state_actions": len(self.stats), "lessons": len(self.lessons),
                 "learned_params": dict(self.learned_params)}
 
@@ -334,6 +339,10 @@ class ExperiencePool:
                               "unnecessary_share": round(cr / ct, 3)}
         return out
 
+    def win_back_for(self, lead_id: str) -> dict[str, Any] | None:
+        """What went wrong the last time we talked to this lead on the real sandbox (None if sold/new)."""
+        return self.win_back.get(lead_id)
+
     def prior_for_rehearsal(self, lead: Lead, mem: LeadMemory, obs: Any, strategy: str) -> float:
         ckey = make_context_key(lead.segment, lead.market or lead.region, mem.stage, getattr(obs, "objection", None))
         return self.mean_value(ckey, strategy)
@@ -346,6 +355,8 @@ class ExperiencePool:
             "price_moves": self.price_moves,
             "conversation_lessons": self.conversation_lessons,
             "conversations_reviewed": self.conversations_reviewed,
+            "win_back": self.win_back,
+            "win_back_playbook": self.win_back_playbook,
             "contributions": {k: v for k, v in self.contributions.items() if k.startswith("real:")},
             "learned_params": self.learned_params,
         }
@@ -366,6 +377,8 @@ class ExperiencePool:
         pool.lessons = [Lesson(**l) for l in data.get("lessons", [])]
         pool.conversation_lessons = list(data.get("conversation_lessons") or [])
         pool.conversations_reviewed = int(data.get("conversations_reviewed") or 0)
+        pool.win_back = dict(data.get("win_back") or {})
+        pool.win_back_playbook = list(data.get("win_back_playbook") or [])
         pool.contributions = {k: {kk: [float(x) for x in vv] for kk, vv in v.items()}
                               for k, v in (data.get("contributions") or {}).items()}
         pool.price_moves = {k: {m: [float(x) for x in v] for m, v in d.items()}

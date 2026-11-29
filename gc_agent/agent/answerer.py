@@ -151,6 +151,15 @@ def _differentiation(cat: Catalog, q: Quote | None, lang: str) -> str:
             "roundtables.")
 
 
+def _invoice(cat: Catalog, q: Quote | None, lang: str) -> str:
+    # The organiser publishes no invoicing policy: answer honestly, promise nothing, hand off to the team.
+    if lang == "tr":
+        return ("Şirket adına fatura talebinizi not aldım ve organizasyon ekibine iletiyorum; fatura bilgilerinin nasıl "
+                "alınacağını ekip size yazılı olarak teyit edecek.")
+    return ("I've noted your request for a company invoice and I'm passing it to the organizing team; they will confirm "
+            "in writing how the invoice details are collected.")
+
+
 def _discount(cat: Catalog, q: Quote | None, lang: str) -> str:
     if q is None:
         return ""
@@ -200,6 +209,8 @@ TOPICS: list[Topic] = [
                             r"katılımcı\s+profil\w*|kimler\s+katıl|kimler\s+gel|my\s+(sector|industry|field)|relevant\s+for\s+me|"
                             r"who\s+attends|attendee\s+profile|who\s+will\s+be\s+there|right\s+for\s+me", re.I),
           re.compile(r"hangi\s+sektörde|which\s+sector|katılımcılar|attendees", re.I), _fit_audience),
+    Topic("invoice", re.compile(r"fatura|invoice|receipt|makbuz|vat\b|kdv", re.I),
+          re.compile(r"fatura|invoice", re.I), _invoice),
     Topic("language", re.compile(r"ingilizce|türkçe|english|turkish|language", re.I),
           re.compile(r"türkçe\s+ve\s+ingilizce|turkish\s+and\s+english", re.I), _language),
     Topic("whatsapp", re.compile(r"whatsapp|wp\b", re.I),

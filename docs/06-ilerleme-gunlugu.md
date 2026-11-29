@@ -131,3 +131,15 @@ g6 konuşma incelemesinden çıkıp düzeltilenler (bir sonraki koşu için):
 - Hariç tutulanlar standart garanti kalıbıyla yazılıyor.
 
 sc_07 kalan tek senaryo: personası satın almıyor. `drill-sc07` ile 100 puan kanıtlandı.
+
+### Faz 7 — Kayıp satış teşhisi: satılamayan her gerçek müşteri tek tek (29 Kasım öğlen)
+
+`python -m gc_agent.runner win-back` (çevrimdışı, sandbox çağrısı yok) son gerçek oturumdaki satılamayan **686 lead'in her birini** konuşma kaydı + audit iziyle inceler. Her lead için kök neden, kanıt cümlesi, kaçırılan sinyal ve "satışa çevirecek olan" çıkarılır. Sonuç ortak deneyim havuzuna (`win_back`, `win_back_playbook`) ve [docs/11](11-kayip-satis-teshisi.md) dosyasına yazılır. Her gerçek koşu sonunda otomatik çalışır. Aynı lead'le bir sonraki konuşmada stratejist `this_lead_last_time` alanını görür: önceki hatayı tekrarlamaz, `do_this_time` yaklaşımını uygular.
+
+Teşhisten çıkıp koda geçen düzeltmeler:
+- **sc_07 (lead_010):** Onay sorusundan hemen sonra gelen "Thanks, I'm all set on this" / "başka sorum yok" cevabı üç koşu üst üste ret sayılmıştı. Artık tek seferlik ikili netleştirme soruluyor ("Siparişi şimdi oluşturayım mı, yoksa beklemek mi istersiniz?"). Sipariş yine yalnızca kesin evetle oluşur (H4). Net retlerde ("won't buy", "hayır") soru sorulmaz.
+- **Kanal talebi kaçırılıyordu:** "I would appreciate the details on WhatsApp", "Could you email me the details?" gibi fiilsiz talepler algılanmıyordu, yazılı özet hiç gitmiyordu (59 lead).
+- **Açılışta indirim sorusu:** "Herhangi bir indirim ya da kampanya için uygun muyum?" sorusu cevaplanmadan hedef sorusuna geçiliyordu. Artık sunucu quote'uyla cevaplanıyor.
+- **Fatura sorusu:** "Şirket faturası" sorusunun cevabı yoktu; müşteri iki kez sordu. Artık dürüst bir cevap veriliyor ve talep organizasyon ekibine iletiliyor; vaat yok.
+
+En sık kök nedenler: cevapsız soru 329, cevap beklenen 82, kanal talebi 59, opt-out 56, stok bitti 52, bütçe 50. Bir kısmı g6 sırasında yapılan commit'lerle (stok farkındalığı, `{PRICE}` filtresi, bütçe kapanışı) zaten düzelmişti.

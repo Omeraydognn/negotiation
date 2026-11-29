@@ -267,6 +267,10 @@ NO_MORE_QUESTIONS = (r"başka\s+(bir\s+)?soru(m)?\s+yok|sorum\s+kalmadı|sorum\s
 POLITE_SIGNOFF = (r"şimdilik\s+başka\s+sorum\s+yok|benim\s+için\s+bu\s+konu\s+tamam|all\s+set(\s+on\s+this)?|"
                   r"kalın\s+sağlıcakla|zaman\s+ayırdığınız\s+için\s+sağ\s+olun|iyi\s+günler|teşekkürler,?\s+görüşürüz|"
                   r"take\s+care|have\s+a\s+good\s+day")
+AMBIGUOUS_CLOSE = (r"\ball\s+set\b|i'?m\s+good\s+(with|on)\s+(this|that)|şimdilik\s+başka\s+sorum\s+yok|"
+                   r"başka\s+sorum\s+(yok|kalmadı)|benim\s+için\s+(bu\s+konu\s+)?tamam|that'?s\s+all\s+i\s+needed")
+CLEAR_NEGATIVE = (r"\b(won'?t|will\s+not|not\s+(buy|interested|for\s+me)|no\s+thanks|pass\s+for\s+now|hayır|"
+                  r"istemiyorum|almayacağım|vazgeç\w*|ilgilenmiyorum|karar\s+vermeyeceğim)\b")
 UNANSWERED_COMPLAINT = (r"not\s+getting\s+(any\s+)?answers|didn'?t\s+answer|no\s+answers?|my\s+questions|"
                         r"cevap\s+alam|sorularım|yanıt\s+alam|cevap\s+vermiyorsunuz|soruma\s+cevap")
 
@@ -742,6 +746,27 @@ class RuleBrain:
                             "post-offer hesitation is uncertainty, not a discount ask: diagnose & hold price (sz-05, do-01, ii-01)",
                             pricing_mode=("best_campaign" if active.campaign_code else "list_first"),
                             compose=lambda _q: text, next_stage="objection")
+
+        # 6x. Ambiguous close RIGHT AFTER our explicit confirmation question ("Thanks, I'm all set on this",
+        # "başka sorum yok"): in English "all set" can mean "ready" as well as "no thanks". Real g4/g5/g6 lead_010
+        # (sc_07) was closed as a 'no' three runs in a row. Ask ONE short binary clarification; an order still
+        # needs an explicit yes (H4). Never asked twice; clear negatives ("won't buy", "hayır") skip this.
+        if active is not None and mem.stage == "confirming" and mem.asked_confirmation_for == active.quote_id \
+                and re.search(AMBIGUOUS_CLOSE, obs.text or "", re.IGNORECASE) \
+                and not re.search(CLEAR_NEGATIVE, obs.text or "", re.IGNORECASE) \
+                and obs.confirmation != Confirmation.EXPLICIT and not obs.objection \
+                and "clarify_ambiguous_close" not in mem.strategies:
+            t_name = self.cat.tickets[active.ticket_code]["name"]
+            text = {
+                "tr": f"Teşekkürler! Yanlış anlamamak için tek bir şey soracağım: {t_name} için {active.amount:.2f} USD "
+                      "tutarındaki siparişinizi şimdi oluşturayım mı, yoksa şimdilik beklemek mi istersiniz? "
+                      "İki cevap da tamamen uygun.",
+                "en": f"Thank you! Just so I don't misread you: shall I place your {t_name} order at "
+                      f"{active.amount:.2f} USD now, or would you rather hold off for now? Either answer is completely fine.",
+            }[lang]
+            return Decision("confirm_ask", "clarify_ambiguous_close",
+                            "ambiguous 'all set' right after a confirmation question: one binary clarification (H4, sc_07)",
+                            compose=lambda _q: text, next_stage="confirming")
 
         # 6y. Polite sign-off ("Sağ olun, şimdilik başka sorum yok", "benim için bu konu tamam", "all set"):
         # NEVER misread a polite goodbye as a buying window (`g6` lead_010)! Close warmly without pressure.
