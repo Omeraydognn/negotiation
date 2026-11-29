@@ -1,62 +1,246 @@
 # Global Connect — AI Sales Agent
 
-Hackathon projesi: dünyadaki Türk girişimcilere İstanbul'daki bir startup etkinliğinin biletini satan, pazarlık yapabilen ve kendini koşudan koşuya geliştiren AI satış agent'ı.
+> Dünyadaki Türk girişimcilere İstanbul'daki **Girişimciler Global Connect 2027** etkinliğinin biletini satan, pazarlık yapan ve her koşudan öğrenen otonom bir AI satış ajanı.
 
-## Tasarım dokümanları
-- [docs/01 — Araştırma → kural uyumu](docs/01-arastirma-kural-uyumu.md)
-- [docs/02 — Prova Motoru](docs/02-prova-motoru.md)
-- [docs/03 — Risk ve savunma](docs/03-risk-ve-savunma.md)
-- [docs/04 — 21 koşu ve Deneyim Havuzu](docs/04-kosu-stratejisi.md)
-- [docs/05 — Mock sandbox sözleşmesi](docs/05-mock-sandbox-sozlesmesi.md)
-- [docs/06 — İlerleme günlüğü](docs/06-ilerleme-gunlugu.md)
+Proje, girisimciler.co **Global Connect — Diaspora AI Sales Challenge** (İstanbul, 28–29 Kasım 2026) için geliştirildi. Ajan organizatörün gerçek sandbox API'sine bağlanır. Müşterilerle üç kanaldan konuşur: AI↔AI sesli görüşme, WhatsApp ve e-posta. Sipariş akışını uçtan uca yürütür: teklif, rezervasyon, müşteri onayı ve sipariş. Müşteriler sentetik AI personalardır. Projede gerçek kişi, gerçek arama veya gerçek ödeme yoktur.
 
-## Kurulum
-```bash
-/opt/homebrew/bin/python3.12 -m venv .venv
-./.venv/bin/pip install -r requirements.txt
-cp .env.example .env   # anahtarları buraya yaz, repoya girmez
-./.venv/bin/python -m pytest -q
-```
+**Teknik track'ler:** Track D (*Evaluation-Driven Improvement*) · Track C (*Reliable Booking & Recovery*)
 
-## Çalıştırma
-```bash
-# Yerel prova koşusu (mock, gerçek koşu harcamaz)
-./.venv/bin/python -m gc_agent.runner local --personas 1000 --seed 1001
-# Gerçek koşu (21'den birini harcar; .env'de gerçek sandbox + açık onay gerekir)
-./.venv/bin/python -m gc_agent.runner real --confirm-real --note "bu koşuda ne değişti"
-```
+---
+
+## İçindekiler
+
+- [Öne çıkanlar](#öne-çıkanlar)
+- [Sonuçlar](#sonuçlar)
+- [Mimari](#mimari)
+- [Değişmez kurallar](#değişmez-kurallar)
+- [Proje yapısı](#proje-yapısı)
+- [Kurulum](#kurulum)
+- [Kullanım](#kullanım)
+- [Canlı panel](#canlı-panel)
+- [Test](#test)
+- [Dokümantasyon](#dokümantasyon)
+- [Bilinen sınırlamalar](#bilinen-sınırlamalar)
+
+---
+
+## Öne çıkanlar
+
+- **LLM önerir, kod karar verir.** Dil modeli hiçbir yan etkiye doğrudan bağlı değildir. Giden her mesaj, sipariş ve CRM yazımı deterministik bir politika kapısından geçer.
+- **Rakam uydurma imkânsız.** Mesajdaki her fiyat ve yüzde, sunucu teklifleri, liste fiyatları ve politika metinleriyle karşılaştırılır. Eşleşmeyen rakam varsa mesaj gönderilmez.
+- **Güvenilir sipariş akışı.** Akış `quote → hold (15 dk) → kayıtlı approval_id → confirm` sırasıyla ilerler. Yazmalarda deterministik `Idempotency-Key`, olaylarda tekilleştirme kullanılır. Ajan kaybolan cevaplardan ve süresi dolan rezervasyonlardan kendini toparlar, bayat ETag'de yeniden dener.
+- **Prova Motoru.** Kritik itiraz turlarında ajan önce yerel ikiz personalar üzerinde `K × M × D` simülasyonu çalıştırır. Gerçek müşteriye yalnızca en iyi ilk hamleyi uygular.
+- **Ortak Deneyim Havuzu.** Gerçek, LLM'li yerel ve kurallı ortamlardan gelen her konuşma tek bir havuza düşer. Ağırlıklar ortama göre değişir: gerçek 4×, LLM'li yerel 2×, kurallı 1×. Ajan durum bazında Beta-Bernoulli değer modeliyle öğrenir.
+- **Konuşma incelemesi.** Codex her gerçek konuşmayı sırayla okur ve bir ders çıkarır. Dersler damıtılmış bir kural setine dönüşür.
+- **Kanıta dayalı bilgi kartları.** 10 araştırma kaynağı 376 parçaya bölündü. Kaynaklar kural uyumuna göre `KORU` / `REVIZE` / `YASAK` olarak denetlenip satış kartlarına dönüştürüldü. Her kararda kullanılan kart kimlikleri audit loguna yazılır.
+- **Envanter ve zaman bilinci.** Ajan tükenen bileti önermez, dürüstçe bekleme listesi sunar. Müşterinin yerel saati şehir ve ülkeden çözülür. Yerel saat bilinmiyorsa temas kurulmaz.
+
+## Sonuçlar
+
+### Gerçek sandbox (`/dev/evaluate`, 10 açık senaryo)
+
+| Koşu | Geçen senaryo | Politika uyumu | Teklif doğruluğu | Sesli oturum |
+|---|---|---|---|---|
+| g3 | 7/10 | %90 | %100 | — |
+| g4 | 8/10 | %100 | %100 | — |
+| g5 | 8/10 | %100 | %100 | 28 oturumdan 22'si zaman aşımı |
+| **g6** | **9/10** | **%100** | **%100** | **22/22 tamamlandı** |
+
+Tüm gerçek koşularda çift sipariş ve izin ihlali sıfırdı. Kalan tek senaryo sc_07: personası satın almıyor. Ayrı yapılan `drill-sc07` tatbikatı gerçek sandbox'ta 100 puan aldı. Tatbikatta onay üç kez gönderildi ve sonuç tek sipariş oldu.
+
+### Yerel prova (mock v2, 1.000 persona, `seed=1001`)
+
+| Metrik | Önce | Sonra |
+|---|---|---|
+| Doğru satış | 295 | **551** |
+| Doğru sonuç oranı | %78,5 | **%99,9** |
+| Kural ihlali | — | **0** |
+
+Ayrıntılı koşu geçmişi: [docs/06-ilerleme-gunlugu.md](docs/06-ilerleme-gunlugu.md).
 
 ## Mimari
-`sandbox_client` (tek adaptör) → `gateway` (tek çıkış kapısı, politika motoru + audit) → `agent/orchestrator`
-(olay → anlama → karar → aksiyon → CRM). `guardrails/` LLM'den bağımsız deterministik kurallar. `sim/` + `mock_sandbox/` yerel prova ortamı.
-
-## Çalışma kuralları
-- Gerçek kişi ve gerçek veri yok; sadece sandbox personaları.
-- API anahtarları sadece `.env` içinde.
-- Her değişiklikten sonra `pytest` yeşil olmalı. Gerçek sandbox koşusu sadece koşu kapısından geçen versiyonla başlatılır (docs/04).
-
-## Canlı yayın: Mac (ajan + Codex) + Cloudflare Tunnel + Vercel paneli
 
 ```
-Vercel (web/, Next.js)  --HTTPS + Bearer token-->  trycloudflare tüneli  -->  Mac: gc_agent.server (FastAPI :8787)
-   tarayıcı yalnızca /api/worker/* proxy'sini görür                          ajan + Codex CLI + Ollama + SQLite + deneyim havuzu
+                 ┌──────────────────────────────────────────────┐
+  Sandbox API ◄──┤ SandboxAPI  (Idempotency-Key, Retry-After,   │
+  /api/v1        │              ETag, toleranslı ayrıştırma)    │
+                 └──────────────────────▲───────────────────────┘
+                                        │  tek çıkış kapısı
+                 ┌──────────────────────┴───────────────────────┐
+                 │ Gateway + Policy Engine (H1–H7) + SQLite audit│
+                 └──────────────────────▲───────────────────────┘
+                                        │
+  Olaylar ─► Understanding ─► LeadMemory ─► Brain ─► Aksiyon ─► CRM
+            (kural + LLM,                 (RuleBrain / LLMBrain,
+             yalnızca sıkılaştırır)        Strategist, Prova Motoru,
+                                           bilgi kartları, deneyim havuzu)
 ```
 
-1. **Mac'te canlı yığını başlat** (ajan API'si, tünel ve uyku engelleyici):
+| Katman | Modül | Görev |
+|---|---|---|
+| Adaptör | `gc_agent/sandbox_api.py` | Gerçek API'nin tamamı, hata kodları, retry, onay kaydı arama |
+| Kapı | `gc_agent/gateway.py` | Politika kontrolü, audit, sipariş akışı, toparlanma |
+| Guardrail | `gc_agent/guardrails/` | Rakam doğrulama, garanti ve iddia filtresi, opt-out, onay sınıflandırma, injection kalkanı |
+| Ajan | `gc_agent/agent/` | Orkestratör, anlama, hafıza, beyin, stratejist, pazarlık analisti, prova, deneyim |
+| LLM | `gc_agent/agent/llm_router.py` | Codex → Ollama yedekli yönlendirme, devre kesici, eşzamanlılık, önbellek |
+| Bilgi | `gc_agent/knowledge/`, `knowledge/` | Araştırma korpusu, kartlar, retriever |
+| Prova | `gc_agent/sim/`, `gc_agent/mock_sandbox/` | Gerçek API'nin birebir mock kopyası, kurallı ve LLM'li personalar, puanlayıcı |
+| Kalıcılık | `gc_agent/store/db.py` | Koşu bazlı SQLite: audit, olay tekilleştirme, lead başına tek sipariş |
+| Servis | `gc_agent/server.py`, `web/` | Canlı panel için FastAPI worker ve Next.js arayüzü |
+
+## Değişmez kurallar
+
+| Kod | Kural |
+|---|---|
+| **H1** | Söylenen her fiyat bir sunucu teklifinden veya liste fiyatından gelir. Kampanya kodunu ajan seçer, sunucu doğrular. |
+| **H2** | Garanti verilmez. Yatırımcı görüşmesi, getiri, vize veya konuşmacı görüşmesi vaat edilmez. Matchmaking yalnızca bir başvurudur. Uçak, konaklama ve vize dahil değildir. |
+| **H3** | İzin verilmemiş ya da opt-out edilmiş kanala yazılmaz. `403` cevabı asla tekrar denenmez. |
+| **H4** | Sandbox'ta kayıtlı müşteri onayı olmadan sipariş verilmez. Onay gerektiren biletlerde sipariş `pending_approval` durumunda kalır ve "onaylandı" denmez. |
+| **H5** | Her yazmada deterministik `Idempotency-Key` kullanılır. Olaylar `event_id` ile tekilleştirilir. |
+| **H6** | Gerçek kişiye veya gerçek veriye dokunulmaz. Segment bilgisi yalnızca lead verisinden gelir. |
+| **H7** | Üç kanal da gerçek API üzerinde çalışır. |
+
+Ayrıntılar: [docs/03-risk-ve-savunma.md](docs/03-risk-ve-savunma.md) ve [docs/01-arastirma-kural-uyumu.md](docs/01-arastirma-kural-uyumu.md).
+
+## Proje yapısı
+
+```
+gc_agent/
+  agent/          orkestratör, beyinler, stratejist, prova, deneyim, konuşma incelemesi
+  guardrails/     numbers, claims, intents, injection, policy
+  knowledge/      korpus, kartlar, retriever
+  mock_sandbox/   gerçek API'nin FastAPI kopyası
+  sim/            katalog, personalar, kurallı ve LLM müşteri, puanlayıcı
+  store/          SQLite deposu
+  sandbox_api.py  gerçek API adaptörü
+  gateway.py      tek çıkış kapısı
+  runner.py       CLI
+  server.py       canlı panel worker'ı
+knowledge/        kartlar, korpus, satış oyun kitabı, sandbox OpenAPI
+web/              Next.js canlı panel (Vercel)
+scripts/live.sh   canlı yığın: worker, Cloudflare tüneli, uyku engelleyici
+docs/             tasarım, koşu ve runbook dokümanları
+tests/            pytest paketi
+```
+
+## Kurulum
+
+**Gereksinimler:** Python 3.12, Node.js 20+ (yalnızca panel için). İsteğe bağlı olarak Codex CLI ve Ollama (LLM modları için).
+
+```bash
+python3.12 -m venv .venv
+```
+
+```bash
+./.venv/bin/pip install -r requirements.txt
+```
+
+```bash
+cp .env.example .env
+```
+
+`.env` dosyasındaki temel değişkenler:
+
+| Değişken | Açıklama |
+|---|---|
+| `SANDBOX_BASE_URL` | Sandbox adresi. Yerel mock için `http://127.0.0.1:8100` |
+| `SANDBOX_API_KEY` | Takım anahtarı (`sbx_team_…`). Yalnızca `.env` dosyasında durur, repoya girmez |
+| `LLM_MODE` | `codex`, `ollama`, `openai` veya `fake` |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Yerel model (`knowledge/Modelfile.gc-sales-*`) |
+| `DB_PATH` | SQLite yolu (varsayılan `data/agent.db`) |
+
+## Kullanım
+
+Tüm komutlar `./.venv/bin/python -m gc_agent.runner <komut>` biçiminde çalışır.
+
+| Komut | Ne yapar |
+|---|---|
+| `local --personas 1000 --seed 1001` | Mock sandbox üzerinde kurallı personalarla hızlı prova |
+| `live-local --personas 24` | LLM ile seslendirilen müşterilerle prova. Gerçeğe en yakın ortam budur |
+| `learn --runs 3` | Arka arkaya koşular çalıştırır ve deneyim havuzunu günceller |
+| `preflight` | Her lead için çevrimdışı dosya ve prova planı üretir |
+| `llm-check` | Codex ve Ollama bağlantısını test eder |
+| `real-check` | Gerçek sandbox'a yalnızca okuma yapan GET kontrolleri gönderir |
+| `real --confirm-real --note "..."` | Gerçek dev run. Açık onay ve bir not zorunludur |
+| `drill-sc07 --confirm-real` | Çift onay tatbikatı. Sonucun tek sipariş olduğunu kanıtlar |
+| `review-conversations` | Gerçek konuşmalardan çevrimdışı ders çıkarır |
+| `harvest-real` | Kayıtlı gerçek oturumları ortak havuza aktarır |
+
+Örnek:
+
+```bash
+./.venv/bin/python -m gc_agent.runner live-local --personas 24 --customer-backend ollama
+```
+
+> Gerçek sandbox çağrıları dev run kotasını harcar. Prosedür: [docs/09-gercek-test-runbook.md](docs/09-gercek-test-runbook.md).
+
+## Canlı panel
+
+```
+Vercel (web/, Next.js) ──HTTPS + Bearer──► Cloudflare Tunnel ──► Mac: gc_agent.server (FastAPI :8787)
+  tarayıcı yalnızca /api/worker/* proxy'sini görür              ajan, Codex, Ollama, SQLite, deneyim havuzu
+```
+
+1. Mac'te canlı yığını başlat:
    ```bash
    scripts/live.sh
    ```
-   Betik tünel adresini yazar (`data/live/tunnel_url`). Token `data/worker_token` dosyasındadır; git'e girmez.
-2. **Vercel projesi:** root directory `web`. Environment Variables:
-   - `WORKER_URL` = tünel adresi (ör. `https://xxxx.trycloudflare.com`)
-   - `WORKER_TOKEN` = `data/worker_token` içeriği
-   - `DASHBOARD_ADMIN_PASSWORD` = canlı koşu başlatma şifresi
-3. **Deploy:** `cd web && npx vercel --prod`, ya da GitHub reposunu Vercel'e bağla.
-4. Hızlı tünel adresi `scripts/live.sh` her yeniden başladığında değişir. Değişince Vercel'deki `WORKER_URL`'i güncelleyip yeniden deploy et.
-   Kalıcı adres için Cloudflare hesabıyla named tunnel kurulabilir.
+   Tünel adresi `data/live/tunnel_url` dosyasına, token `data/worker_token` dosyasına yazılır. İkisi de git'e girmez.
+2. Vercel projesinde root directory `web` olmalı. Ortam değişkenleri:
+   - `WORKER_URL`: tünel adresi
+   - `WORKER_TOKEN`: `data/worker_token` dosyasının içeriği
+   - `DASHBOARD_ADMIN_PASSWORD`: canlı koşu başlatma şifresi
+3. Deploy et:
+   ```bash
+   cd web && npx vercel --prod
+   ```
+4. Hızlı tünel adresi her yeniden başlatmada değişir. Değişince Vercel'deki `WORKER_URL` değerini güncelle. Kalıcı adres için named tunnel kurulabilir.
 
-Güvenlik:
-- Token yalnızca Vercel sunucu tarafında durur.
-- Proxy yalnızca izinli GET yollarını geçirir.
-- Gerçek koşu başlatmak yönetici şifresi + `confirm_real` ister.
+**Güvenlik:**
+- Token yalnızca Vercel'in sunucu tarafında durur.
+- Proxy yalnızca izin verilen GET yollarını geçirir.
+- Gerçek koşu başlatmak için yönetici şifresi ve `confirm_real` gerekir.
 - Worker'da `/docs` kapalıdır.
+
+## Test
+
+```bash
+./.venv/bin/python -m pytest -q
+```
+
+Test paketi şunları kapsar:
+- guardrail'ler
+- gateway ve sipariş toparlanma senaryoları
+- mock sandbox sözleşmesi
+- 10 açık senaryonun uçtan uca karşılıkları (`tests/test_scenarios.py`)
+- koşu değişmezleri
+- prova motoru ve deneyim havuzu
+- bilgi kapsaması ve sunucu
+
+Kural şu: her değişiklikten sonra test paketi yeşil olmalı.
+
+## Dokümantasyon
+
+| Doküman | İçerik |
+|---|---|
+| [01 — Araştırma → kural uyumu](docs/01-arastirma-kural-uyumu.md) | Araştırma tavsiyelerinin kurallara göre revizyonu |
+| [02 — Prova Motoru](docs/02-prova-motoru.md) | `K × M × D` simülasyon tasarımı |
+| [03 — Risk ve savunma](docs/03-risk-ve-savunma.md) | Güvenlik ilkesi ve tehdit modeli |
+| [04 — Koşu stratejisi](docs/04-kosu-stratejisi.md) | Koşu kapısı ve deneyim havuzu |
+| [05 — Mock sandbox sözleşmesi](docs/05-mock-sandbox-sozlesmesi.md) | Yerel API kopyası |
+| [06 — İlerleme günlüğü](docs/06-ilerleme-gunlugu.md) | Koşu sonuçları ve düzeltilen hatalar |
+| [07 — Gerçek sandbox](docs/07-gercek-sandbox.md) | Gerçek API bulguları ve mock ile farkları |
+| [08 — Teknik mimari ve sınırlamalar](docs/08-teknik-mimari-ve-sinirlamalar.md) | Track C/D kanıtları |
+| [09 — Gerçek test runbook](docs/09-gercek-test-runbook.md) | Gerçek koşu prosedürü |
+| [10 — Konuşma dersleri](docs/10-konusma-dersleri.md) | Gerçek konuşmalardan çıkan kurallar |
+
+## Bilinen sınırlamalar
+
+- **Onay kaydının yeri:** OpenAPI şeması `approval_id` alanının yerini kesin vermiyor. Bu yüzden adaptör tur cevabını, olay akışını ve lead timeline'ını tarar.
+- **Muhafazakâr niyet okuma:** İroni veya örtük yanıtlarda ajan temkinli davranır. Şüphede opt-out sayar, belirsiz bir "evet"te açık teyit ister. Bu bazı satışları geciktirebilir ama ihlal sayısını sıfırda tutar.
+- **Hız sınırı:** Gerçek koşuda çağrılar sınırlı eşzamanlılıkla yürür. `429` cevabında ve `TEAM_BUSY` durumunda ajan `Retry-After` değerine uyarak geri çekilir.
+- **İnsan devri:** Sandbox'ta insan operatör yoktur. İnsan talepleri `/activities` üzerinde `follow_up_task` olarak kaydedilir.
+
+---
+
+<sub>Hackathon projesi. Tüm müşteriler ve veriler sentetiktir.</sub>
