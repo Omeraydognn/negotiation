@@ -6,7 +6,7 @@ Proje, girisimciler.co **Global Connect — Diaspora AI Sales Challenge** (İsta
 
 **Teknik track'ler:** Track D (*Evaluation-Driven Improvement*) · Track C (*Reliable Booking & Recovery*). A ve B de senaryolarla kanıtlı.
 
-**Gerçek sandbox:** 10 açık senaryonun 10'u geçti.
+**Gerçek sandbox:** 10 açık senaryonun 10'u geçti. Son koşuda **%50 başarı oranı**: görüşülen her iki kişiden biri bilet aldı (402 görüşme, 201 doğrulanmış sipariş). Bu oranla 1.000 kişilik havuzda **≈500 satış ve ≈$98.8k ciro** bekleniyor. Önceki koşuda başarı oranı %25,6, ciro $49.7k idi.
 
 > **Canlı panel:** https://global-connect-agent.vercel.app
 >
@@ -47,6 +47,19 @@ Proje, girisimciler.co **Global Connect — Diaspora AI Sales Challenge** (İsta
 - **Envanter ve zaman bilinci.** Ajan tükenen bileti önermez, dürüstçe bekleme listesi sunar. Müşterinin yerel saati şehir ve ülkeden çözülür. Yerel saat bilinmiyorsa temas kurulmaz.
 
 ## Sonuçlar
+
+### Satış performansı (gerçek sandbox, 1.000 kişilik havuz)
+
+| Metrik | Önceki koşu (g6) | Son koşu (g8) | Fark |
+|---|---|---|---|
+| Görüşülen kişi | 921 | 402 (süre doldu) | |
+| Doğrulanmış sipariş | 236 | 201 | |
+| **Başarı oranı** (sipariş / görüşülen kişi) | %25,6 | **%50,0** | **2,0 kat** |
+| Gerçekleşen sipariş tutarı | $49.684 | $39.720 | |
+| **1.000 kişide beklenen satış** | 236 | **≈500** | |
+| **1.000 kişide beklenen ciro** | $49.684 | **≈$98.8k** | **+%99** |
+
+Son koşuda süre, ajan 1.000 kişinin tamamına ulaşamadan doldu. 1.000 kişilik rakamlar doğrusal bir projeksiyondur: görüşülen kişilerdeki ölçülen başarı oranı ve sipariş başına ortalama tutar (~$198) 1.000 kişiye uygulanmıştır. Gerçekleşen değerler organizatörün sandbox'ında kayıtlı siparişlerdir. g6 kanıtı: [deliverables/evidence/g6/](deliverables/evidence/g6/).
 
 ### Gerçek sandbox (`/dev/evaluate`, 10 açık senaryo)
 

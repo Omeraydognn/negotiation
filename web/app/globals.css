@@ -406,3 +406,7 @@ button { cursor:pointer; }
 .footnote a { color:#8a6b13; }
 @media (max-width:1180px) { .projection-grid { grid-template-columns:repeat(2,1fr); } }
 @media (max-width:700px) { .projection-section { padding:70px 22px; } .projection-grid { grid-template-columns:1fr; } .compare-row { grid-template-columns:1.2fr 1fr 1fr; } .compare-row>span:nth-child(4) { display:none; } }
+
+.proof-card.is-accent { background:#2b2e25; }
+.proof-card.is-accent b { font-size:46px; }
+.proof-link { color:#f4c633; text-decoration:none; white-space:nowrap; margin-left:4px; }

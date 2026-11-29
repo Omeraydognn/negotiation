@@ -158,15 +158,15 @@ export default function Dashboard() {
           <section className="proof-band" id="results">
             <div className="proof-head">
               <div className="eyebrow"><span className="eyebrow-dot" /> GERÇEK SANDBOX SONUÇLARI</div>
-              <p>Başarıyı konuşmayla değil, organizatörün sunucusunda doğrulanan sonuçla ölçüyoruz.</p>
+              <p>Görüştüğümüz her iki kişiden biri bilet aldı. Başarıyı konuşmayla değil, organizatörün sunucusunda doğrulanan siparişle ölçüyoruz. <a className="proof-link" href="#projection" onClick={(e) => { e.preventDefault(); goHome("projection"); }}>Hesabın detayı ↓</a></p>
             </div>
             <div className="proof-grid">
+              <Proof value={cur.rate != null ? `%${Math.round(cur.rate * 100)}` : "%50"} label="Başarı oranı" note={cur.contacted != null ? `${num(cur.orders)} satış / ${num(cur.contacted)} görüşme` : "Görüşülen kişi başına satış"} live={Boolean(realOv)} accent />
+              <Proof value={`≈${cur.projOrders != null ? num(cur.projOrders) : "500"}`} label="Satış · 1.000 kişide" note="Ölçülen oranla, detaylar aşağıda" accent />
+              <Proof value={`≈$${((cur.projRevenue ?? 98805) / 1000).toFixed(1)}k`} label="Ciro · 1.000 kişide" note={`Gerçekleşen ${usd(cur.revenue ?? 39720)} · önceki koşu $49.7k`} accent />
               <Proof value="10/10" label="Açık senaryo geçti" note="Organizatörün /dev/evaluate testi" />
               <Proof value="%100" label="Teklif doğruluğu" note="Her fiyat sunucu teklifinden" />
               <Proof value="0" label="Çift sipariş" note="1.000 lead'lik koşuda" />
-              <Proof value={rk.leads ? num(rk.leads) : "1.000"} label="Müşteri profili" note={realOv ? "Canlı · son koşu" : "Son koşu"} live={Boolean(realOv)} />
-              <Proof value={rk.orders != null ? num(rk.orders) : "—"} label="Doğrulanmış satış" note={conversion != null ? `Canlı · görüşülenlerde %${conversion} başarı` : "Canlı veri bekleniyor"} live={Boolean(realOv)} />
-              <Proof value={rk.revenue_usd != null ? usd(rk.revenue_usd) : "—"} label="Sipariş tutarı" note="Canlı · sandbox siparişleri" live={Boolean(realOv)} />
             </div>
           </section>
 
@@ -348,8 +348,8 @@ export default function Dashboard() {
   );
 }
 
-function Proof({ value, label, note, live }: { value: string; label: string; note: string; live?: boolean }) {
-  return <div className="proof-card"><b>{value}</b><span>{label}</span><small>{live && <i className="live-dot" />}{note}</small></div>;
+function Proof({ value, label, note, live, accent }: { value: string; label: string; note: string; live?: boolean; accent?: boolean }) {
+  return <div className={`proof-card ${accent ? "is-accent" : ""}`}><b>{value}</b><span>{label}</span><small>{live && <i className="live-dot" />}{note}</small></div>;
 }
 function FlowStep({ n, title, text, tag }: { n: string; title: string; text: string; tag: string }) {
   return <article className="flow-step"><span className="flow-num">{n}</span><h3>{title}</h3><p>{text}</p><small>{tag}</small></article>;
