@@ -65,10 +65,10 @@ class Confirmation(str, Enum):
 
 
 _YES = re.compile(r"\b(evet|tamam|olur|onaylıyorum|onaylarım|kabul\s+ediyorum|alıyorum|alalım|alacağım|satın\s+al|"
-                  r"anlaştık|yes|yep|yeah|sure|ok(ay)?|deal|i\s+confirm|confirmed|i'?ll\s+take|let'?s\s+do\s+it|"
+                  r"anlaştık|yes|yep|yeah|sure|ok(ay)?|deal|i\s+confirm|(?:yes,?\s+|^\s*)confirmed|i'?ll\s+take|let'?s\s+do\s+it|"
                   r"go\s+ahead|book\s+it|place\s+the\s+order|siparişi\s+oluştur)\b", re.IGNORECASE)
 _STRONG = re.compile(r"onaylıyorum|onaylarım|kabul\s+ediyorum|alıyorum|alacağım|satın\s+al|siparişi\s+oluştur|"
-                     r"i\s+confirm|confirmed|i'?ll\s+take|place\s+the\s+order|book\s+it|go\s+ahead|let'?s\s+do\s+it|"
+                     r"i\s+confirm|(?:yes,?\s+|^\s*)confirmed|i'?ll\s+take|place\s+the\s+order|book\s+it|go\s+ahead|let'?s\s+do\s+it|"
                      r"anlaştık|deal\b|devam\s+edelim|devam\s+edin|işleme\s+alın|proceed|please\s+process|lock\s+it\s+in|"
                      r"count\s+me\s+in|sign\s+me\s+up|beni\s+kaydedin|kaydımı\s+yapın", re.IGNORECASE)
 # "I accept — can you place the order?" is a yes plus a procedural request, not a hesitant question.
@@ -80,7 +80,8 @@ _PROCEED_Q = re.compile(r"sipariş\w*\s+(?:\w+\s+)?(oluştur|yap|ver|geç|tamaml
 _POSITIVE = re.compile(r"\b(olabilir|iyi\s+görünüyor|güzel|mantıklı|alırım|ilgimi\s+çekti|could\s+work|sounds\s+good|"
                        r"looks\s+good|interested|i\s+like\s+it)\b", re.IGNORECASE)
 _HEDGE = re.compile(r"\b(sanırım|galiba|belki|muhtemelen|düşün|bakarım|emin\s+değil|ama|fakat|ancak|şimdilik|"
-                    r"maybe|perhaps|probably|i\s+think|i\s+guess|might|not\s+sure|but|however|later|let\s+me\s+think)\b",
+                    r"maybe|perhaps|probably|i\s+think|i\s+guess|might|not\s+sure|but|however|later|let\s+me\s+think|"
+                    r"hard\s+to\s+decide|karar\s+vermem\s+zor|zor\s+karar|cevaplanmadı|unanswered)\b",
                     re.IGNORECASE)
 _NEG = re.compile(r"\b(hayır|istemiyorum|almayacağım|vazgeçtim|ilgilenmiyorum|gerek\s+yok|geçeyim|geçiyorum|uymuyor|"
                   r"no|nope|not\s+interested|i\s+don'?t\s+want|i'?ll\s+pass|pass\s+for\s+now|no\s+thanks|doesn'?t\s+fit)\b",
@@ -96,10 +97,12 @@ def classify_confirmation(text: str) -> Confirmation:
     has_yes = bool(_YES.search(t) or _POSITIVE.search(t))
     if not has_yes:
         return Confirmation.NONE
-    if t.rstrip().endswith("?"):
+    if "?" in t:
+        # Any question in the message ("Are the speakers confirmed? Hard to decide otherwise.") is not a yes,
+        # unless it is an acceptance plus a procedural request ("Kabul ediyorum, siparişi oluşturur musunuz?").
         if _STRONG.search(t) and _PROCEED_Q.search(t) and not _HEDGE.search(t):
-            return Confirmation.EXPLICIT  # "Kabul ediyorum, siparişi oluşturabilir misiniz?"
-        return Confirmation.SOFT  # "olur mu?" is a question, not a yes
+            return Confirmation.EXPLICIT
+        return Confirmation.SOFT  # positive words + a question -> ask an explicit confirmation
     if _HEDGE.search(t):
         return Confirmation.SOFT
     if _STRONG.search(t) and _YES.search(t):

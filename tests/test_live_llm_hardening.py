@@ -279,3 +279,11 @@ def test_calibrated_customer_leaves_when_question_ignored():
         assert c2.state.question_answered and c2.state.decided != "no"
     finally:
         SimulatedCustomer.default_question_rate = 0.0
+
+
+def test_question_with_confirmed_word_is_never_an_explicit_yes():
+    for t in ("Are the speakers confirmed? Hard to decide otherwise.",
+              "My question is still unanswered: Are the speakers confirmed?",
+              "Konuşmacılar kesinleşti mi? Belli değilse karar vermem zor."):
+        assert classify_confirmation(t) != Confirmation.EXPLICIT
+    assert classify_confirmation("Yes, confirmed.") == Confirmation.EXPLICIT

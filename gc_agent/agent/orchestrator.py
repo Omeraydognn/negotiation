@@ -804,6 +804,12 @@ class Orchestrator:
                     text = d.compose(q) if d.compose else d.text
                 if d.kind == "confirm_ask":
                     mem.asked_confirmation_for = q.quote_id
+                    if obs is not None and text:
+                        from gc_agent.agent.answerer import _fit, answers_for
+                        extra = answers_for(obs.text, text, self.catalog, q, lang)
+                        if extra:
+                            lead_in = "Sorunuzu net yanıtlayayım: " if lang == "tr" else "To answer your question directly: "
+                            text = _fit(lead_in + " ".join(extra), text, channel, lang)
         else:
             text = d.text
 
