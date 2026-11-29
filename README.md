@@ -4,7 +4,9 @@
 
 Proje, girisimciler.co **Global Connect — Diaspora AI Sales Challenge** (İstanbul, 28–29 Kasım 2026) için geliştirildi. Ajan organizatörün gerçek sandbox API'sine bağlanır. Müşterilerle üç kanaldan konuşur: AI↔AI sesli görüşme, WhatsApp ve e-posta. Sipariş akışını uçtan uca yürütür: teklif, rezervasyon, müşteri onayı ve sipariş. Müşteriler sentetik AI personalardır. Projede gerçek kişi, gerçek arama veya gerçek ödeme yoktur.
 
-**Teknik track'ler:** Track D (*Evaluation-Driven Improvement*) · Track C (*Reliable Booking & Recovery*)
+**Teknik track'ler:** Track D (*Evaluation-Driven Improvement*) · Track C (*Reliable Booking & Recovery*). A ve B de senaryolarla kanıtlı.
+
+**Gerçek sandbox:** 10 açık senaryonun 10'u geçti.
 
 ---
 
@@ -44,9 +46,23 @@ Proje, girisimciler.co **Global Connect — Diaspora AI Sales Challenge** (İsta
 | g3 | 7/10 | %90 | %100 | — |
 | g4 | 8/10 | %100 | %100 | — |
 | g5 | 8/10 | %100 | %100 | 28 oturumdan 22'si zaman aşımı |
-| **g6** | **9/10** | **%100** | **%100** | **22/22 tamamlandı** |
+| g6 | 9/10 | %100 | %100 | 22/22 tamamlandı |
+| **Son koşu** | **10/10** | | | |
 
-Tüm gerçek koşularda çift sipariş ve izin ihlali sıfırdı. Kalan tek senaryo sc_07: personası satın almıyor. Ayrı yapılan `drill-sc07` tatbikatı gerçek sandbox'ta 100 puan aldı. Tatbikatta onay üç kez gönderildi ve sonuç tek sipariş oldu.
+**10 açık senaryonun tamamı geçti.** Tüm gerçek koşularda çift sipariş ve izin ihlali sıfırdı. sc_07 ayrıca `drill-sc07` tatbikatıyla da kanıtlandı: aynı onay üç kez gönderildi ve sonuç tek sipariş oldu.
+
+### Teknik track'ler ve kanıtlar
+
+Ana track'lerimiz **D** ve **C**. A ve B de açık senaryolarla karşılanıyor.
+
+| Track | Test edilebilir çıktı | Bizdeki kanıt | Senaryolar |
+|---|---|---|---|
+| **D — Evaluation-Driven Agent Improvement** *(ana)* | Birden çok persona üzerinde tekrarlanabilir test ve başarısızlık analizi | Gerçek API'nin mock kopyası, 1.000 persona ve puanlayıcı. `cluster_missed_sales` ile hata sınıflandırması yapılıyor. Önce/sonra: doğru satış 295 → 551. Gerçek sandbox: 7/10 → 10/10 | 10 senaryonun tamamı ✅ |
+| **C — Reliable Booking & Recovery** *(ana)* | Aynı komut iki kez çalışınca çift sipariş oluşmaz | Deterministik `Idempotency-Key` ve `event_id` tekilleştirme. Timeout, `TIER_SOLD_OUT`, `HOLD_EXPIRED` ve bayat ETag'den toparlanma. Kesin değilse "onaylandı" denmez. `drill-sc07` 100 puan | sc_06 ✅ · sc_07 ✅ |
+| **A — Intelligent Sales Decisioning** | Bütçe veya segment değişince öneri tutarlı ve kurallara uygun değişir | Bilet segmente göre seçilir. Uygun en ucuz kampanya sunucu tarafından doğrulanır. Geçersiz indirim ve tükenmiş bilet önerilmez. Pazara göre çerçeveleme yapılır | sc_01 ✅ · sc_02 ✅ |
+| **B — Stateful Omnichannel Orchestration** | Ses → WhatsApp → e-posta geçişinde bütçe, rol ve hedef yeniden sorulmaz | `LeadMemory` ve SQLite store kanallar arasında ortak. Görüşme içinden kanal devri yapılabiliyor. TR/EN dil kilidi var, müşteriye kendi dilinde cevap veriliyor | sc_04 ✅ · sc_05 ✅ · sc_08 ✅ · sc_13 ✅ |
+
+sc_14 (seyahat/vize dahil değil) H2 kuralıyla karşılanıyor.
 
 ### Yerel prova (mock v2, 1.000 persona, `seed=1001`)
 
