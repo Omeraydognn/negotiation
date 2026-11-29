@@ -1,36 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# web — canlı panel (Next.js, Vercel)
 
-## Getting Started
+Canlı adres: **https://global-connect-agent.vercel.app**
 
-First, run the development server:
+Bu klasör yalnızca frontend'dir. Ajan, LLM'ler ve veritabanı Mac'te çalışan worker'dadır (`gc_agent/server.py`). Panel her veriyi oradan okur.
+
+| Dosya | Görev |
+|---|---|
+| `app/page.tsx` | Panel: KPI'lar, lead listesi ve lead detayı (konuşma, teklif, sipariş, karar zaman çizelgesi), strateji ağacı, öğrenme motoru, iş başlatma |
+| `app/api/worker/[...path]/route.ts` | Sunucu tarafı proxy. İzin listesindeki GET yollarını worker'a iletir. Tek POST yolu `api/jobs`'tur ve yönetici şifresi ister. Token tarayıcıya hiç inmez |
+| `vercel.json` | Next.js preset ve `fra1` bölgesi |
+
+## Ortam değişkenleri (Vercel, production)
+
+| Değişken | Kaynak |
+|---|---|
+| `WORKER_URL` | Cloudflare tünel adresi. Mac'teki gözetmen (`scripts/live_supervisor.py`) bunu kendisi günceller ve yeniden deploy eder |
+| `WORKER_TOKEN` | Mac'teki `data/worker_token` dosyası |
+| `DASHBOARD_ADMIN_PASSWORD` | Mac'teki `data/dashboard_admin_password` dosyası |
+
+İlk kurulum: kök dizinde `vercel login`, ardından `scripts/vercel_setup.sh`.
+
+## Yerelde çalıştırma
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+WORKER_URL=http://127.0.0.1:8787 WORKER_TOKEN=$(cat ../data/worker_token) npm run dev
+```

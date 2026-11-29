@@ -17,7 +17,7 @@ Bu belgedeki her iddia bir test, bir koşu kaydı veya bir dışa aktarım dosya
 | Kurallı ve LLM'li müşteriler | `gc_agent/sim/customer.py`, `llm_customer.py` | İtiraz, bütçe, dil karışımı, injection denemesi |
 | Puanlayıcı | `gc_agent/sim/scorer.py` | Doğru bilet, tek sipariş, opt-out ihlali, teyitsiz rakam, garanti veya seyahat iddiası |
 | Açık senaryo testleri | `tests/test_scenarios.py` | 10 açık senaryonun yerel karşılıkları |
-| Test paketi | `tests/` | 260 test, hepsi yeşil |
+| Test paketi | `tests/` | 261 test, hepsi yeşil |
 
 ### 1.2 Hata sınıflandırması
 

@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
-RESEARCH_DIR = PROJECT_ROOT / "Pazarlık ve Satışta Ustalaşma  Kanıta Dayalı Kapsamlı Araştırma"
+RESEARCH_DIR = PROJECT_ROOT / "research" / "Pazarlık ve Satışta Ustalaşma  Kanıta Dayalı Kapsamlı Araştırma"
 RESEARCH_REPORT = RESEARCH_DIR / "pazarlik-ve-satis-arastirmasi.md"
 
 # Self-imposed safety budget of real runs (the organiser limit is unconfirmed; the site shows

@@ -1,6 +1,6 @@
 # Araştırma → Hackathon Kuralları Uyum Revizyonu
 
-Kaynak: `Pazarlık ve Satışta Ustalaşma  Kanıta Dayalı Kapsamlı Araştırma/pazarlik-ve-satis-arastirmasi.md`
+Kaynak: `research/Pazarlık ve Satışta Ustalaşma  Kanıta Dayalı Kapsamlı Araştırma/pazarlik-ve-satis-arastirmasi.md`
 Amaç: Rapordaki her tavsiyeyi agent'a öğretmeden önce Global Connect kurallarına göre süzmek.
 Durumlar: **KORU** (olduğu gibi), **REVİZE** (kurala uydurulmuş hâliyle), **YASAK** (agent asla yapmaz).
 

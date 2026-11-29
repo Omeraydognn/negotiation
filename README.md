@@ -13,6 +13,7 @@ Proje, girisimciler.co **Global Connect — Diaspora AI Sales Challenge** (İsta
 > **Jüri için teslim paketi:** [deliverables/](deliverables/)
 > - [Teknik açıklama ve sınırlamalar](deliverables/TEKNIK-ACIKLAMA.md)
 > - [Track kanıtı](deliverables/TRACK-KANITI.md)
+> - [Puanlama kriterleri → kanıt](deliverables/KRITER-ESLEME.md)
 > - [Demo akışı](deliverables/DEMO-AKISI.md)
 > - [Lead, olay ve sipariş kayıtları](deliverables/evidence/g6/)
 
@@ -141,10 +142,13 @@ gc_agent/
   runner.py       CLI
   server.py       canlı panel worker'ı
 knowledge/        kartlar, korpus, satış oyun kitabı, sandbox OpenAPI
-web/              Next.js canlı panel (Vercel)
-scripts/live.sh   canlı yığın: worker, Cloudflare tüneli, uyku engelleyici
-docs/             tasarım, koşu ve runbook dokümanları
-tests/            pytest paketi
+research/         ham araştırma kaynakları (korpus bunlardan üretilir)
+web/              Next.js canlı panel (Vercel, yalnızca frontend)
+scripts/          canlı yığın gözetmeni, Vercel kurulumu, kanıt dışa aktarıcı
+docs/             tasarım, koşu ve runbook dokümanları (docs/arsiv/ tarihsel)
+deliverables/     jüri teslim paketi ve koşu kanıtları
+tests/            pytest paketi (261 test)
+AGENTS.md         repoyu inceleyen ajanlar için okuma rehberi
 ```
 
 ## Kurulum
@@ -276,12 +280,14 @@ Kural şu: her değişiklikten sonra test paketi yeşil olmalı.
 | [02 — Prova Motoru](docs/02-prova-motoru.md) | `K × M × D` simülasyon tasarımı |
 | [03 — Risk ve savunma](docs/03-risk-ve-savunma.md) | Güvenlik ilkesi ve tehdit modeli |
 | [04 — Koşu stratejisi](docs/04-kosu-stratejisi.md) | Koşu kapısı ve deneyim havuzu |
-| [05 — Mock sandbox sözleşmesi](docs/05-mock-sandbox-sozlesmesi.md) | Yerel API kopyası |
 | [06 — İlerleme günlüğü](docs/06-ilerleme-gunlugu.md) | Koşu sonuçları ve düzeltilen hatalar |
 | [07 — Gerçek sandbox](docs/07-gercek-sandbox.md) | Gerçek API bulguları ve mock ile farkları |
 | [08 — Teknik mimari ve sınırlamalar](docs/08-teknik-mimari-ve-sinirlamalar.md) | Track C/D kanıtları |
 | [09 — Gerçek test runbook](docs/09-gercek-test-runbook.md) | Gerçek koşu prosedürü |
+| [09 — Sandbox site denetimi](docs/09-sandbox-site-denetimi.md) | Organizatör sitesinin sayfa sayfa incelemesi |
 | [10 — Konuşma dersleri](docs/10-konusma-dersleri.md) | Gerçek konuşmalardan çıkan kurallar |
+| [11 — Kayıp satış teşhisi](docs/11-kayip-satis-teshisi.md) | Satılamayan her gerçek müşterinin kök neden analizi |
+| [Arşiv](docs/arsiv/) | Erken aşama belgeleri (güncel değil) |
 
 ## Bilinen sınırlamalar
 
