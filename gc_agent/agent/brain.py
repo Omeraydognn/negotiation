@@ -251,6 +251,7 @@ UNANSWERED_COMPLAINT = (r"not\s+getting\s+(any\s+)?answers|didn'?t\s+answer|no\s
 STRATEGY_SITUATIONS = {
     "answer_first_open": ["opening", "offer", "value"],
     "recover_answer_directly": ["objection", "offer", "value"],
+    "ask_which_question": ["objection", "discovery"],
     "value_hold_price": ["discount_request", "no_discount_ask", "price_objection", "lowball", "value"],
     "concede_campaign_for_commitment": ["discount_request", "price_objection", "budget_objection", "closing"],
     "preempt_known_objection": ["opening", "offer", "value"],
@@ -383,11 +384,12 @@ class RuleBrain:
     # ------------------------------------------------------- proactive
     def decide_proactive(self, lead: Lead, mem: LeadMemory, sim_day: int, active: Quote | None,
                          channel: Channel | None = None) -> Decision:
-        d = self._decide_proactive_inner(lead, mem, sim_day, active)
+        d = self._decide_proactive_inner(lead, mem, sim_day, active, channel)
         extra = ["silence"] if mem.unanswered > 0 else None
         return self._attach_cards(d, channel=channel, extra_situations=extra, buyer_style=mem.buyer_style)
 
-    def _decide_proactive_inner(self, lead: Lead, mem: LeadMemory, sim_day: int, active: Quote | None) -> Decision:
+    def _decide_proactive_inner(self, lead: Lead, mem: LeadMemory, sim_day: int, active: Quote | None,
+                                channel: Channel | None = None) -> Decision:
         lang = detect_turn_language(lead, mem, None)
         n = mem.proactive_contacts
         first = lead.name.split()[0]
@@ -419,6 +421,20 @@ class RuleBrain:
                 "en": f"Hi {first}, sharing your {t_name} ({active.amount:.2f} USD) quote from our earlier conversation. "
                       f"{ref} Would you like to proceed, or is there any question I can clarify?",
             }[lang]
+            if channel == Channel.EMAIL:
+                # The customer asked for the details in writing: send the full, verified picture (docs/10 rule 8).
+                tk = self.cat.tickets[active.ticket_code]
+                inc = ", ".join(tk.get("includes", []))
+                exc = ", ".join(tk.get("excludes", []))
+                details = {
+                    "tr": f"\n\nDetaylar - {t_name}: {inc}. Dahil değil: {exc}. Etkinlik 15–16 Mayıs 2027, İstanbul "
+                          "(mekân daha sonra duyurulacak). Uçak, konaklama ve vize bilete dahil değildir; matchmaking "
+                          "bir başvurudur ve birebir görüşme garanti değildir.",
+                    "en": f"\n\nDetails - {t_name}: {inc}. Not included: {exc}. The event is on 15–16 May 2027 in "
+                          "Istanbul (venue to be announced). Flights, hotel and visa are not included; matchmaking is an "
+                          "application and one-to-one meetings are not guaranteed.",
+                }[lang]
+                text = text + details
             return Decision("say", "followup_context_preserved",
                             "continue across channels with remembered quote & context (sc_04, sc_13)", text=text)
 
@@ -652,6 +668,19 @@ class RuleBrain:
 
         # 8a. A first "no" that carries a complaint ("I'm not getting answers to my questions") is not a
         # final no: answer directly ONCE (offer + scope + price), keep the exit door open (LAER, §6.8).
+        if re.search(UNANSWERED_COMPLAINT, obs.text or "", re.IGNORECASE) and not obs.opt_out.detected \
+                and "ask_which_question" not in mem.strategies:
+            from gc_agent.agent.answerer import asked_topics
+            if not asked_topics(obs.text or ""):
+                # They say questions went unanswered but don't repeat which: ask, never re-pitch.
+                text = {
+                    "tr": "Haklısınız, kusura bakmayın; sorunuzu kaçırmış olabilirim. Hangi konuyu hemen netleştireyim: "
+                          "fiyat, program ve konuşmacılar, iade koşulları, yatırımcı eşleşmesi ya da bilet kapsamı?",
+                    "en": "You're right, I'm sorry - I may have missed your question. Which one shall I answer right away: "
+                          "price, programme and speakers, refund terms, investor matchmaking or what the pass includes?",
+                }[lang]
+                return Decision("say", "ask_which_question", "complaint without the question: ask which (docs/10)",
+                                text=text, next_stage=mem.stage if mem.stage != "declined" else "objection")
         if obs.confirmation == Confirmation.NEGATIVE and re.search(UNANSWERED_COMPLAINT, obs.text or "", re.IGNORECASE) \
                 and "recover_answer_directly" not in mem.strategies and not obs.opt_out.detected:
             tier = select_tier(lead, mem, self.cat)

@@ -6,6 +6,7 @@ Runs against both the local Mock Sandbox v2 (`api.is_mock=True`, advancing simul
 """
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 from dataclasses import dataclass, field
@@ -36,6 +37,9 @@ STAGE_TO_STATUS = {
 }
 MAX_VOICE_TURNS = 14
 MAX_OUTBOUND_PER_LEAD = 25  # R-24 hard anti-spam ceiling
+CHANNEL_REQUEST = re.compile(
+    r"(e-?posta|e-?mail|mail|whatsapp|wp)\w*\s*(ile|üzerinden|'?(dan|den|tan|ten))?[^.?!]{0,40}"
+    r"(gönder|yaz|ilet|paylaş|send|write|share)|(send|write)[^.?!]{0,30}(e-?mail|whatsapp)", re.IGNORECASE)
 VOICE_PLATFORM_ERRORS = {"PERSONA_NOT_FOUND", "SIMULATION_NOT_FOUND", "SCENARIO_NOT_FOUND"}
 LOOP_EXEMPT = {"close_on_explicit_yes", "respect_opt_out", "confirm_explicitly"}  # both capped at 2 in brain
 
@@ -449,6 +453,14 @@ class Orchestrator:
         mem.turns += 1
         mem.channel = channel.value
         mem.recent_turns = (mem.recent_turns + [f"[{channel.value}|customer] {text[:240]}"])[-6:]
+        # Customer asks for the details on a specific channel -> follow up THERE, promptly (docs/10 rule 8)
+        req = CHANNEL_REQUEST.search(text or "")
+        if req:
+            want = Channel.EMAIL if re.search(r"e-?posta|mail", req.group(0), re.I) else Channel.WHATSAPP
+            if want != channel and lead.consent.allows(want):
+                mem.preferred_followup = want.value
+                if self.ctx.now:
+                    mem.next_contact_at = (self.ctx.now + self._post_voice_gap()).isoformat()
         if self.understander is not None:
             obs = self.understander.observe(text, channel, mem.recent_turns[:-1])
         else:
@@ -871,7 +883,8 @@ class Orchestrator:
         if call_id:
             self.gw.end_call(lead, call_id, disposition=disp,
                              summary=f"Call finished at stage={mem.stage}, goals={mem.goals}")
-        if mem.stage not in ("won", "declined", "dnc") and lead.consent.allows(Channel.WHATSAPP):
+        if mem.stage not in ("won", "declined", "dnc") and not mem.preferred_followup \
+                and lead.consent.allows(Channel.WHATSAPP):
             mem.preferred_followup = Channel.WHATSAPP.value
         mem.save_into(lead)
         self.store.upsert_lead(self.ctx.run_id, lead)
