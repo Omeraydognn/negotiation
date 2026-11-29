@@ -119,7 +119,8 @@ class StrategistBrain:
 
         candidates = self._candidates(lead, mem, obs, sim_day, active, base, preview, lang)
         twin_results = []
-        if self.twin is not None and len(candidates) >= 1:
+        voice = obs.channel.value == "voice"
+        if self.twin is not None and len(candidates) >= 1 and not voice:
             try:
                 twin_results = [r.as_dict() for r in self.twin.rehearse(lead, mem, obs.channel, candidates)]
                 self.stats["twin_runs"] += 1
@@ -130,7 +131,8 @@ class StrategistBrain:
         prompt = self._prompt(lead, mem, obs, base, preview, candidates, twin_results, allowed, lang, tier, pmode)
         try:
             raw, backend = self.router.complete(STRATEGIST_TASK, prompt, max_tokens=500, temperature=0.2,
-                                                purpose="strategist", json_mode=True, cache=False)
+                                                purpose=("strategist_voice" if voice else "strategist"),
+                                                json_mode=True, cache=False)
             plan = parse_json_object(raw)
         except Exception as exc:  # noqa: BLE001
             return self._fallback(base, f"strategist_unavailable:{type(exc).__name__}")

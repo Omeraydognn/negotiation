@@ -70,8 +70,8 @@ def _travel(cat: Catalog, q: Quote | None, lang: str) -> str:
 
 
 def _where_when(cat: Catalog, q: Quote | None, lang: str) -> str:
-    return ("Etkinlik 15–16 Mayıs 2027'de İstanbul'da; mekân daha sonra duyurulacak." if lang == "tr"
-            else "The event is on 15–16 May 2027 in Istanbul; the venue will be announced later.")
+    return ("Tarihler kesin: etkinlik 15–16 Mayıs 2027'de İstanbul'da; mekân daha sonra duyurulacak." if lang == "tr"
+            else "The dates are fixed: 15–16 May 2027 in Istanbul; the venue will be announced later.")
 
 
 def _program(cat: Catalog, q: Quote | None, lang: str) -> str:
@@ -124,13 +124,16 @@ TOPICS: list[Topic] = [
     Topic("speakers", re.compile(r"konuşmacı|speaker", re.I),
           re.compile(r"konuşmacı[^.]{0,60}(kesinleşmedi|garanti\s+edilmez)|speaker[^.]{0,60}(not\s+confirmed|not\s+guaranteed)", re.I),
           _speakers),
-    Topic("guarantee", re.compile(r"garanti|kesin\s+(mi|olarak)|guarantee|guaranteed|assured", re.I),
+    Topic("guarantee", re.compile(r"garanti|guarantee|guaranteed|assured|kesin\s+(bir\s+)?(görüşme|yatırımcı|eşleşme)", re.I),
           re.compile(r"garanti\s+değil|garanti\s+edilmez|not\s+guaranteed", re.I), _guarantee),
-    Topic("travel", re.compile(r"uçak|otel|konaklama|vize|flight|hotel|accommodation|visa", re.I),
+    Topic("travel", re.compile(r"uçak|otel|konaklama|vize|seyahat|yolculu|flight|hotel|accommodation|visa|travel|trip\b|"
+                               r"airfare|journey", re.I),
           re.compile(r"dahil\s+değil|not\s+included", re.I), _travel),
-    Topic("where_when", re.compile(r"nerede|mekan|mekân|ne\s+zaman|tarih|venue|where|when|date", re.I),
+    Topic("where_when", re.compile(r"nerede|mekan|mekân|ne\s+zaman|tarih|venue|where\s+is|when\s+is|dates?\b", re.I),
           re.compile(r"mayıs|may\s+2027|15–16|15-16", re.I), _where_when),
-    Topic("program", re.compile(r"program|ajanda|gündem|oturum|agenda|schedule|sessions?", re.I),
+    Topic("program", re.compile(r"etkinlik\s+program|program(ı)?\s+(nasıl|nedir|ne\b|tam|hakkında)|ajanda|gündem|"
+                                r"hangi\s+oturum|oturumlar|agenda|what'?s\s+planned|programme|which\s+sessions|"
+                                r"sessions?\s+(are|is)", re.I),
           re.compile(r"main\s+stage|founder\s+sessions|showcase|roundtable", re.I), _program),
     Topic("included", re.compile(r"neler\s+dahil|ne\s+içeriyor|kapsam|dahil\s+mi|what'?s\s+included|includes?|access", re.I),
           re.compile(r"kapsam|includes|dahil:|main\s+stage", re.I), _included),
@@ -145,7 +148,7 @@ TOPICS: list[Topic] = [
 
 # A more specific topic suppresses a generic one ("uçak ve otel dahil mi?" is a travel question, not a
 # question about the ticket's scope).
-SUPPRESSES = {"travel": {"included"}, "guarantee": {"included"}, "eligibility": {"included"}}
+SUPPRESSES = {"travel": {"included", "price"}, "guarantee": {"included"}, "eligibility": {"included"}}
 
 
 def asked_topics(text: str) -> list[Topic]:

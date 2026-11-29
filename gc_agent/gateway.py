@@ -185,7 +185,8 @@ class Gateway:
         return SendResult(True, verdict)
 
     # -------------------------------------------------------------- voice
-    def start_call(self, lead: Lead, opening: str, *, scenario_id: str | None = None) -> SendResult:
+    def start_call(self, lead: Lead, opening: str, *, scenario_id: str | None = None,
+                   adapt: Any = None) -> SendResult:
         verdict = self._precheck(lead, Channel.VOICE, opening, proactive=True)
         if not verdict.allowed:
             return SendResult(False, verdict)
@@ -212,6 +213,17 @@ class Gateway:
                 self.revoke_consent(lead, list(opt.channels), f"voice greeting opt-out: {opt.reason}")
                 self.end_call(lead, sim_id, disposition="not_interested", summary="Customer opted out on pickup")
                 return SendResult(False, verdict, greeting=greeting, call_id=sim_id, call_open=False, error="opted_out")
+
+        # Real customers often open WITH their question ("Merhaba, dinliyorum. ... tarihler kesin mi?"):
+        # record it and let the orchestrator answer it inside the opening turn (real sim transcript, 29 Nov).
+        if greeting and adapt is not None:
+            self.record_inbound(lead, Channel.VOICE, greeting, started)
+            try:
+                adapted = adapt(greeting)
+            except Exception:  # noqa: BLE001 - never lose the call over an adaptation bug
+                adapted = None
+            if adapted and adapted != opening and self._precheck(lead, Channel.VOICE, adapted, proactive=True).allowed:
+                opening = adapted
 
         # Send the agent's opening turn now that the session is connected
         try:

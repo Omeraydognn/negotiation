@@ -287,3 +287,37 @@ def test_question_with_confirmed_word_is_never_an_explicit_yes():
               "Konuşmacılar kesinleşti mi? Belli değilse karar vermem zor."):
         assert classify_confirmation(t) != Confirmation.EXPLICIT
     assert classify_confirmation("Yes, confirmed.") == Confirmation.EXPLICIT
+
+
+def test_voice_opening_answers_the_question_in_the_pickup_greeting(tmp_path):
+    app = create_app(persona_count=24, seed=1)
+    http = TestClient(app, base_url="http://testserver/api/v1")
+    api = SandboxAPI("http://testserver/api/v1", "sbx_team_g", http=http, sleep=lambda _: None, is_mock=True)
+    orch = Orchestrator(api, Store(tmp_path / "g.db"), preflight=False)
+    orch.setup(lead_ids={"lead_007"})
+    lead = orch.leads["lead_007"]
+    opening = "Merhaba Mina, ben AI satış asistanıyım. Size Investor Pass öneririm. Sizin için uygun mu?"
+    out = orch._adapt_opening(lead, "Merhaba, dinliyorum. O tarihlerde başka bir programım olabilir; tarihler kesin mi?",
+                              opening)
+    assert out.startswith("Hemen yanıtlayayım: Tarihler kesin") and "Investor Pass" in out and len(out) <= 450
+    assert orch._adapt_opening(lead, "Alo, buyurun.", opening) == opening
+
+
+def test_voice_purpose_is_codex_only_and_busy_never_trips_breaker():
+    import threading
+    from gc_agent.agent.llm_router import LLMRouter
+    gate = threading.Event()
+
+    def slow(system, user, max_tokens, temperature, *, purpose="", json_mode=False):
+        gate.wait(10)
+        return "ok"
+
+    r = LLMRouter(backends=[("codex", slow, 1), ("ollama:x", lambda *a, **k: "local", 1)])
+    t = threading.Thread(target=lambda: r.complete("s", "u1", purpose="strategist", cache=False))
+    t.start()
+    import time as _t
+    _t.sleep(0.1)
+    with pytest.raises(RuntimeError):  # codex slot taken > queue budget; no 7B fallback on a live call
+        r.complete("s", "u2", purpose="strategist_voice", cache=False)
+    gate.set(); t.join()
+    assert r._breakers["codex"].available()

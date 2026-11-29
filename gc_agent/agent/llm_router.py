@@ -83,13 +83,21 @@ PURPOSE_ORDER = {
     "negotiation_analyst": _AGENT_FIRST,
     "compose": _AGENT_FIRST,
     "strategist": _AGENT_FIRST,
+    "strategist_voice": ("openai", "codex"),  # live call: no slow local fallback
     "review": ("openai", "codex"),  # never the local 7B: its context cannot hold a full review
     "customer": ("ollama", "codex", "openai"),
     "twin": ("ollama",),  # live twin rehearsals: local 7B ONLY, never spend Codex quota
 }
 
 
-EXCLUSIVE_PURPOSES = {"twin", "review"}
+class BackendBusy(RuntimeError):
+    """All slots of a backend are taken longer than the purpose allows (e.g. a live voice turn)."""
+
+
+EXCLUSIVE_PURPOSES = {"twin", "review", "strategist_voice"}
+# Live voice sessions time out after ~60 s (real sandbox): bound both the queue wait and the call itself.
+PURPOSE_TIMEOUT_S = {"strategist_voice": 22.0}
+PURPOSE_QUEUE_WAIT_S = {"strategist_voice": 4.0}
 
 
 def _order_for(purpose: str) -> tuple[str, ...] | None:
@@ -156,7 +164,7 @@ class LLMRouter:
 
         def fn(system: str, user: str, max_tokens: int, temperature: float, *, purpose: str = "", **_: Any) -> str:
             # Offline reviews read whole transcripts / distil dozens of lessons: allow far more time
-            t = max(timeout, 240.0) if purpose == "review" else timeout
+            t = max(timeout, 240.0) if purpose == "review" else PURPOSE_TIMEOUT_S.get(purpose, timeout)
             return run_codex_prompt(f"{system}\n\n{user}", timeout=t).strip()
         return fn
 
@@ -230,18 +238,27 @@ class LLMRouter:
                 continue
             t0 = time.time()
             try:
-                with sem:
+                wait = PURPOSE_QUEUE_WAIT_S.get(purpose)
+                if wait is not None and not sem.acquire(timeout=wait):
+                    raise BackendBusy(f"{name} busy (queue wait > {wait}s for {purpose})")
+                if wait is None:
+                    sem.acquire()
+                try:
                     try:
                         text = fn(system, user, max_tokens, temperature, purpose=purpose, json_mode=json_mode)
                     except TypeError:  # simple test backends: (system, user, max_tokens, temperature)
                         text = fn(system, user, max_tokens, temperature)
+                finally:
+                    sem.release()
                 if not text:
                     raise RuntimeError("empty")
             except Exception as exc:  # noqa: BLE001 - any backend failure cascades
                 with self._lock:
                     st.calls += 1
                     st.failures += 1
-                    if _QUOTA_RE.search(str(exc)):
+                    if isinstance(exc, BackendBusy):
+                        pass  # capacity, not a fault: never trips the breaker
+                    elif _QUOTA_RE.search(str(exc)):
                         br.quota()
                         st.quota_hits += 1
                     else:

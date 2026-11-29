@@ -461,7 +461,8 @@ class Orchestrator:
                 mem.preferred_followup = want.value
                 if self.ctx.now:
                     mem.next_contact_at = (self.ctx.now + self._post_voice_gap()).isoformat()
-        if self.understander is not None:
+        if self.understander is not None and channel != Channel.VOICE:
+            # (voice turns have a ~60 s session timeout: regex reading only, the strategist still decides)
             obs = self.understander.observe(text, channel, mem.recent_turns[:-1])
         else:
             obs = observe(text, channel)
@@ -843,7 +844,7 @@ class Orchestrator:
             if call_id:
                 res = self.gw.call_turn(lead, call_id, text)
             else:
-                res = self.gw.start_call(lead, text)
+                res = self.gw.start_call(lead, text, adapt=lambda g: self._adapt_opening(lead, g, text))
                 if res.sent:
                     self.stats.calls += 1
                     self._voice_conversation(lead, res)
@@ -857,6 +858,19 @@ class Orchestrator:
             self.gw.end_call(lead, call_id, disposition="completed")
             res.call_open = False
         return res
+
+    def _adapt_opening(self, lead: Lead, greeting: str, opening: str) -> str:
+        """Answer the question the customer asked in the pickup greeting first, then the planned opening."""
+        from gc_agent.agent.answerer import _fit, answers_for
+        mem = LeadMemory.of(lead)
+        mem.recent_turns = (mem.recent_turns + [f"[voice|customer] {greeting[:240]}"])[-6:]
+        mem.save_into(lead)
+        lang = detect_turn_language(lead, mem, None)
+        extra = answers_for(greeting, opening, self.catalog, self._active_quote(mem), lang)
+        if not extra:
+            return opening
+        lead_in = "Hemen yanıtlayayım: " if lang == "tr" else "Let me answer that right away: "
+        return _fit(lead_in + " ".join(extra), opening, Channel.VOICE, lang)
 
     def _voice_conversation(self, lead: Lead, opened: SendResult) -> None:
         """Drive a live AI-to-AI voice session turn by turn and hand off to WhatsApp if unfinished (sc_13)."""
